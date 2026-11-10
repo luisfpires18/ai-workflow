@@ -1,5 +1,6 @@
 {
   "enabledPlugins": {
+    "ponytail@ponytail": true,
     "godot@awesome-gamedev-agent-skills": false,
     "unity@awesome-gamedev-agent-skills": false,
     "unreal@awesome-gamedev-agent-skills": false,
