@@ -23,6 +23,7 @@
     "security-guidance@claude-plugins-official": false,
     "ebitengine@awesome-gamedev-agent-skills": false,
     "other-engines@awesome-gamedev-agent-skills": false,
-    "web-engines@awesome-gamedev-agent-skills": false
+    "web-engines@awesome-gamedev-agent-skills": false,
+    "unity-perf@anthropic-plugin-directory": false
   }
 }
