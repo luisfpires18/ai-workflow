@@ -10,6 +10,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `SETUP.md` | Everything installed on the main PC, where it lives, and the commands to reproduce it on another PC |
 | `skills/` | Copies of installed skills that have no public source, for `SETUP.md` |
 | `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
+| `scripts/session.sh` | Lets one Claude session hold a repository folder at a time |
 | `scripts/review.sh` | Runs one Codex review of a PR and posts it |
 | `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |
 | `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
@@ -35,6 +36,7 @@ Edit it here, once. Every repository reads the current version at the start of e
 |---|---|
 | `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and checks everything on a new PC (`SETUP.md` steps) |
 | `Run milestone #<tracker>.` | Claude starts a loop and works through every task in the tracker unattended |
+| `Codex usage?` | Runs `review.sh --usage`: plan usage and the weekly reset time |
 | `Status of milestone #<tracker>.` | Tasks done, in review, blocked, and the next one |
 | `Start #<issue>.` | One task through the full flow: branch, implement, test, report, Codex review, merge |
 | `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` on that PR and acts on the verdict |

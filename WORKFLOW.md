@@ -16,6 +16,14 @@ Claude does not create Issues unless the owner asks. ChatGPT is optional: the ow
 2. Retrieve the active Issue and PR from GitHub, including the full scope and approval boundaries. `STATE.md` can lag; GitHub is current.
 3. Summarize the state and the next step. A queued task is not permission to start it.
 
+### One session per folder
+Two sessions in one repository folder share its checked-out branch and `.ai/tmp/`, so one silently breaks the other's work. Before changing anything in the folder (switching branches, committing, running `review.sh`):
+1. Pick a session ID once, for example `claude-<yyyymmdd-hhmm>`, and keep using it.
+2. Fetch `scripts/session.sh` from this repository to `.ai/tmp/session.sh` and run `bash .ai/tmp/session.sh claim <id>`. Exit 3 (`BUSY`) means another session holds the folder: do not touch it; tell the owner, and work only read-only.
+3. Before each branch switch or review, run `bash .ai/tmp/session.sh check <id>`, and pass `AI_SESSION=<id>` to `review.sh`.
+4. At the end of the session (or of a milestone run), run `bash .ai/tmp/session.sh release <id>`.
+A lock untouched for 2 hours counts as abandoned.
+
 ## Issue scope and authorization
 The active Issue is the source of truth for what work is authorized.
 - **Investigation or planning Issue:** authorizes the inspection, analysis and written plan it requests. Deliver the plan as a design document in a draft PR, so Codex can review it; put open numbers and choices under "TBD" or "Owner decision" instead of inventing them. It does not authorize implementation, project or save changes, commits or pushes unless it says so.
@@ -46,9 +54,11 @@ The loop re-enters the session whenever a turn ends, so the run continues task a
 
 Before the first task, and before each new task:
 - Check the repository's tool preconditions in `.ai/PROJECT.md` (for Unity: the editor must be closed).
-- Read the `CODEX USAGE` line that `review.sh` prints. At 97% or more of the weekly limit, start no new task: finish the current one if its review already passed, post the milestone summary noting the limit, and stop the loop.
+- Run `bash .ai/tmp/review.sh --usage`. It prints `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>`.
 
-The run stops the loop when the milestone summary is posted.
+**Pausing for the Codex limit.** At 97% or more of the weekly limit, start no new task (finish the current one only if its review already passed). Post a pause note on the tracker with the reset time, and keep the loop alive: at each wake-up, if the reset time has not passed, do nothing and wait again (up to an hour per wait). Once it has passed, continue the run. The usage figures only refresh after the next Codex run, so after the reset time trust the clock, not the old percentage.
+
+The run stops the loop only when the milestone summary is posted.
 
 ## Plan
 Discuss scope, acceptance criteria, tests and evidence. A plan is approved only when the owner says so. The owner creates or approves the Issue.
@@ -56,7 +66,7 @@ Discuss scope, acceptance criteria, tests and evidence. A plan is approved only 
 ## Implement
 - Check `git status` first. Preserve unrelated work: never stash, reset, delete or commit it.
 - Use a feature branch targeting the integration branch named in `.ai/PROJECT.md`. Never change the branch strategy.
-- Run the checks `.ai/PROJECT.md` prescribes for a task, A milestone run may continue unattended; nothing outside this workflow may.
+- Run the checks `.ai/PROJECT.md` prescribes for a task. A milestone run may continue unattended; nothing outside this workflow may.
 - Report each verification level separately (for example compile, automated tests, runtime check, visual inspection, packaged build). Passing one never proves another.
 
 ## Evidence and handoff

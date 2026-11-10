@@ -5,12 +5,13 @@
 # Exit: 0 ACCEPTED, 10 NEED CHANGES, 11 DECLINED, 20 cap reached, 30 failed runs, 2 usage/setup error.
 set -euo pipefail
 
-PR=${1:?usage: review.sh <PR> <ISSUE> [effort]}
-ISSUE=${2:?usage: review.sh <PR> <ISSUE> [effort]}
+PR=${1:?usage: review.sh <PR> <ISSUE> [effort]  |  review.sh --usage}
+ISSUE=${2:-}
 EFFORT=${3:-low}
 MODEL=gpt-6-luna
 CAP=15
 ATTEMPTS=3
+RUN_LIMIT=900 # seconds per Codex run; a hung run becomes a failed run instead of blocking
 MARK='<!-- codex-review -->'
 SHARED=luisfpires18/ai-workflow
 
@@ -30,8 +31,19 @@ for line in open(sys.argv[1], encoding="utf-8"):
 if limits:
     p, s = limits.get("primary") or {}, limits.get("secondary") or {}
     print(f"CODEX USAGE: 5h {p.get('used_percent', '?'):.0f}%, week {s.get('used_percent', '?'):.0f}%")
+    if s.get("resets_at"):
+        import datetime
+        at = datetime.datetime.fromtimestamp(s["resets_at"], datetime.timezone.utc)
+        print(f"CODEX WEEK RESETS: {at:%Y-%m-%dT%H:%M:%SZ} (epoch {s['resets_at']})")
 PY
 }
+[ "$PR" = --usage ] && { codex_usage; exit 0; }
+[ -n "$ISSUE" ] || die "usage: review.sh <PR> <ISSUE|none> [effort]"
+
+# The folder belongs to one session at a time (scripts/session.sh). Refuse to run for another session.
+if [ -f .ai/tmp/session.lock ] && [ -n "${AI_SESSION:-}" ] && [ "$(cut -d' ' -f1 .ai/tmp/session.lock)" != "$AI_SESSION" ]; then
+  die "this folder is held by session $(cut -d' ' -f1 .ai/tmp/session.lock); see scripts/session.sh"
+fi
 command -v gh >/dev/null || die "gh not found"
 command -v codex >/dev/null || die "codex not found"
 [ -f .ai/PROJECT.md ] || die "run from the repository root (.ai/PROJECT.md missing)"
@@ -134,7 +146,7 @@ EOF
 out="$dir/codex-review.md"
 for attempt in $(seq 1 "$ATTEMPTS"); do
   rm -f "$out"
-  if codex exec -m "$MODEL" -c model_reasoning_effort="$EFFORT" -s read-only -o "$out" "$prompt" < /dev/null > "$dir/codex-run-$attempt.log" 2>&1 \
+  if timeout "$RUN_LIMIT" codex exec -m "$MODEL" -c model_reasoning_effort="$EFFORT" -s read-only -o "$out" "$prompt" < /dev/null > "$dir/codex-run-$attempt.log" 2>&1 \
      && grep -qE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$out"; then
     status=$(grep -oE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$out" | tail -1 | sed 's/REVIEW STATUS: //')
     { echo "$MARK"; echo "## Codex review, round $round of $CAP"; echo; echo "\`codex exec -m $MODEL -c model_reasoning_effort=\"$EFFORT\" -s read-only\`, head \`$(git rev-parse --short HEAD)\`."; echo; cat "$out"; } > "$dir/comment.md"
