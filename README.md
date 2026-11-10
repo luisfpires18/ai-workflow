@@ -6,6 +6,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 |---|---|
 | `WORKFLOW.md` | Roles, authorization, implement, handoff, review, close-out |
 | `REVIEW.md` | The exact Codex command, prompt and verdict format |
+| `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
 | `modules/` | Optional rules a repository opts into from its `.ai/PROJECT.md` |
 | `templates/` | Starting files for a repository |
 
