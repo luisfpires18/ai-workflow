@@ -93,7 +93,7 @@ for tag in $tags; do
   index_folder "$media/release/$tag" "release $tag"
 done
 # 2. Media the PR adds or changes in the repository (copied from the checked-out head).
-gh pr diff "$PR" --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' | while IFS= read -r f; do
+{ gh pr diff "$PR" --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' || true; } | while IFS= read -r f; do
   [ -f "$f" ] || continue # deleted by the PR
   mkdir -p "$media/pr/$(dirname "$f")"
   cp "$f" "$media/pr/$f"
