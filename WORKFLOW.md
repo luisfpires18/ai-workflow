@@ -36,9 +36,11 @@ The start authorization carries across sessions. A review verdict neither revoke
 The owner approves at milestone boundaries only. "Start milestone #N" (the tracker Issue) authorizes every child task in that tracker, in checklist order, without further owner direction:
 - Each task follows this workflow: branch, implement, test, report, Codex review, close-out.
 - Planning tasks inside the milestone: Codex ACCEPTED counts as the owner's approval; merge and continue. Open numbers stay marked TBD.
+- Owner checks inside a task (acceptance criteria such as "owner reviews behaviour and evidence, then accepts", or an owner playtest) are deferred to the milestone end. They never block a task: Codex reviews everything else, and the task merges on ACCEPTED. Each PR lists its deferred owner checks (what to play or look at, and where); the milestone summary collects them for the owner.
+- Run reviews with `MILESTONE_RUN=<tracker>` so Codex applies this rule.
 - After a close-out, start the next unticked task in the tracker. Skip a task whose dependency is blocked; take it up again once the blocker clears.
 - A stop (15-review cap, 3 failed Codex runs, DECLINED, a scope change, or a real blocker) halts only that task: report it on its PR or Issue and continue with the next independent task.
-- When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD) and stop. Closing the milestone and starting the next one need the owner.
+- When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD, and the deferred owner checks of every task as one checklist) and stop. Closing the milestone and starting the next one need the owner.
 
 ### Running one unattended
 The owner says "Run milestone #<tracker>" in a Claude Code desktop session in the repository. Claude then starts the loop itself, by invoking the `loop` skill with no interval and this prompt:

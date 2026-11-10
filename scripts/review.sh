@@ -114,6 +114,8 @@ done
 # Images pasted into PR comments (github.com/user-attachments) cannot be downloaded here; put evidence in the repository or a release.
 has_media=$(grep -c '^- ' "$media/index.md" || true)
 
+milestone_line=""
+[ -n "${MILESTONE_RUN:-}" ] && milestone_line="This PR is part of milestone run #$MILESTONE_RUN. Acceptance criteria that need the owner (owner review, acceptance or playtest) are deferred to the milestone end: do not block on them. Check that the PR lists them as deferred owner checks; require that list if it is missing. Review everything else as usual."
 media_line="There is no evidence media for this PR."
 [ "$has_media" -gt 0 ] && media_line="Evidence media is in .ai/tmp/media/ (index.md lists it). View each image with your image tool and check it against the PR's claims. Videos are sampled frames only."
 
@@ -132,6 +134,7 @@ Review the PR against the Issue:
 - Earlier review comments on this PR: are their required changes done?
 State for each check whether you inspected code, viewed media, relied on a reported result, or executed something.
 If you could not read a file you needed, say so and do not give a verdict.
+$milestone_line
 
 End with exactly this block and nothing after it:
 
