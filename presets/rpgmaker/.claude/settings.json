@@ -1,12 +1,28 @@
 {
   "enabledPlugins": {
     "ponytail@ponytail": true,
-    "godot@awesome-gamedev-agent-skills": false,
+    "caveman@caveman": true,
+    "context-mode@context-mode": true,
+    "humanizer@humanizer": true,
+    "genres@awesome-gamedev-agent-skills": true,
+    "disciplines@awesome-gamedev-agent-skills": true,
+    "workflows@awesome-gamedev-agent-skills": true,
+    "router@awesome-gamedev-agent-skills": true,
+    "taste-skill@local-desktop-app-uploads": false,
+    "impeccable@local-desktop-app-uploads": false,
+    "frontend-design@claude-plugins-official": false,
+    "superdesign@claude-plugins-official": false,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": false,
     "unity@awesome-gamedev-agent-skills": false,
+    "godot@awesome-gamedev-agent-skills": false,
+    "godot-agent-kit@godot-agent-kit": false,
     "unreal@awesome-gamedev-agent-skills": false,
-    "web-engines@awesome-gamedev-agent-skills": false,
-    "other-engines@awesome-gamedev-agent-skills": false,
+    "rpgmaker-mz@rpgmaker-mz-mcp": true,
+    "gamedev@awesome-gamedev-agent-skills": false,
+    "playwright@claude-plugins-official": false,
+    "security-guidance@claude-plugins-official": false,
     "ebitengine@awesome-gamedev-agent-skills": false,
-    "godot-agent-kit@godot-agent-kit": false
+    "other-engines@awesome-gamedev-agent-skills": false,
+    "web-engines@awesome-gamedev-agent-skills": false
   }
 }

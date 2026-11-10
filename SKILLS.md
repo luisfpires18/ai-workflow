@@ -1,6 +1,6 @@
 # Claude plugins and skills
 
-Last updated: 2026-11-09. Status comes from `claude plugin list`, `claude mcp list`, `~/.claude/skills` and PATH on this machine.
+Last updated: 2026-11-10. Per-repo bundles: `presets/README.md`. Status comes from `claude plugin list`, `claude mcp list`, `~/.claude/skills` and PATH on this machine.
 
 Total entries: 🟢 40 installed, 🔴 25 not installed.
 
@@ -147,8 +147,8 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
-| **gamedev** | 🟢 Installed, enabled | 🟩 Keep | [repo](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) | 🔍 Signals only: Apache-2.0, 8k stars, no hook file | All engines | Router and engine, genre, discipline and shipping skills. |
-| **`godot`, `unity`, `unreal`, `web-engines`, `other-engines`, `genres`, `disciplines`, `workflows`, `router`, `ebitengine`** | 🟢 Installed, enabled | 🟥 **Remove**, `gamedev` duplicates them | [repo](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) | 🔍 Same as above | All engines | Same skills split into smaller plugins. |
+| **gamedev** | 🟢 Installed, off in every preset | 🟥 Off per repo: bundles every engine, so a Unity repo would load Godot and Unreal skills | [repo](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) | 🔍 Signals only: Apache-2.0, 8k stars, no hook file | All engines | Router and engine, genre, discipline and shipping skills. |
+| **`godot`, `unity`, `unreal`, `web-engines`, `other-engines`, `genres`, `disciplines`, `workflows`, `router`, `ebitengine`** | 🟢 Installed, on per preset | 🟩 **Keep**: per-engine split of `gamedev`, so each repo loads only its engine (`presets/`) | [repo](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) | 🔍 Same as above | All engines | Same skills split into smaller plugins. |
 | **GameDevelopmentAudit (11 skills)** | 🟢 Installed | 🟩 Keep | [repo](https://github.com/Lagunaswift/GameDevelopmentAudit) | ✅ Reviewed: MIT, no scripts | Game design, any engine | Feel, emotion, elegance, skill curve, reward and playtest audits. |
 | **`game-review`** | 🟢 Installed | 🟩 Keep | [repo](https://github.com/fagemx/gstack-game/tree/main/skills/game-review) | ✅ Reviewed: writes local logs to `~/.gstack`, Codex second opinion if installed | GDD review, any engine | Scored design document review. |
 

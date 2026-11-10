@@ -1,21 +1,36 @@
-# Engine presets
+# Presets
 
-Each preset is a `.claude/settings.json` that turns off the engine plugins a repository does not use, so their skills do not load there. `scripts/adopt.sh` copies it in.
+Each preset is a `.claude/settings.json` that lists every installed plugin explicitly, on or off. `scripts/adopt.sh` copies it in, or merges it into an existing file (entries that are on are always forced on).
 
-| Preset | Keeps | Skills to list in `.ai/PROJECT.md` | MCP servers to add per repository |
-|---|---|---|---|
-| `unity` | `unity@awesome-gamedev-agent-skills` | Unity plugin (official), `unity-perf`, `gamedev`, `GameDevelopmentAudit` | `unity-mcp` |
-| `godot` | `godot@…`, `godot-agent-kit` | Godot genre skills, `gamedev`, `GameDevelopmentAudit` | `godot`, `godot-playtest` |
-| `unreal` | `unreal@…` | Unreal Engine Skills (official), `gamedev` | Unreal editor MCP from that plugin |
-| `rpgmaker` | `rpgmaker-mz` | `gamedev` | provided by the `rpgmaker-mz` plugin |
-| `web` | `web-engines@…`; forces on `taste-skill`, `impeccable` | Taste, Impeccable (mandatory), `playwright-cli` | None |
+## Bundles
+| Bundle | Plugins | Standalone skills and MCP servers |
+|---|---|---|
+| **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit`; RTK hook; built-in anthropic-skills |
+| **Game** (every game) | `genres`, `disciplines`, `workflows`, `router` (all `@awesome-gamedev-agent-skills`) | GameDevelopmentAudit, `game-review` |
+| **Assets and audio** (every game) | — | `blender-image-to-3d`, Meshy MCP, ElevenLabs `sound-effects`, `music`, `text-to-speech` |
+| **Unity** | `unity@awesome-gamedev-agent-skills` | official Unity plugin, `unity-perf`; `unity-mcp` |
+| **Godot** | `godot@awesome-gamedev-agent-skills`, `godot-agent-kit` | 7 Godot genre skills; `godot`, `godot-playtest` MCP |
+| **Unreal** | `unreal@awesome-gamedev-agent-skills` | official Unreal Engine Skills and its MCP |
+| **RPG Maker** | `rpgmaker-mz` (includes its MCP) | — |
+| **Frontend** | `taste-skill`, `impeccable` (both mandatory), `frontend-design` | `web-design-guidelines`, `playwright-cli`, animation pack, `awesome-design-md`, `huashu-design` |
+| **Cloud** | — | Azure MCP |
 
-All presets force `ponytail` on (mandatory) and keep the general plugins (`gamedev`, Caveman, Ponytail, Humanizer, design plugins). Edit a repository's copy to turn off more.
+Off everywhere: `gamedev` (it bundles every engine, so it would load Godot and Unreal skills in a Unity repo), `playwright` (`playwright-cli` covers it), `security-guidance`, `ebitengine`, `other-engines`, `web-engines`, `superdesign`, `ui-ux-pro-max` (overlap Taste and Impeccable). Turn one on in a repository's copy when a project needs it, for example `web-engines` for PixiJS.
 
-## Moving MCP servers into a repository
-Engine MCP servers are installed for your whole user account today, so they start in every repository. To limit one to a repository, remove it at user level and add it with `claude mcp add --scope local <name> -- <command>` from inside that repository (local scope is not committed, because the commands contain your own paths).
+## Presets and repositories
+| Preset | Bundles | Repositories |
+|---|---|---|
+| `unity` | Core, Game, Assets and audio, Unity | woo-runeforge, woo-rts |
+| `godot` | Core, Game, Assets and audio, Godot | woo-arsenal |
+| `unreal` | Core, Game, Assets and audio, Unreal | woo-3d |
+| `rpgmaker` | Core, Game, Assets and audio, RPG Maker | rpg_woo |
+| `web` | Core, Frontend | nextvision, lp_hub, rtub, lorevolve |
 
-## Standalone skills
-Skills in `~/.claude/skills/` load everywhere. Move an engine-specific one into the repository's `.claude/skills/` to load it only there.
+rtub and lorevolve also use the **Cloud** bundle (Azure).
 
-Plugin IDs were read from `claude plugin list` on 2026-11-10. The official Unity, `unity-perf` and Unreal plugins are installed under other IDs; add them here once confirmed.
+## What settings cannot switch
+- **Standalone skills** in `~/.claude/skills/` load in every repository. Engine-specific ones (the Godot genre skills) belong in that repository's `.claude/skills/` folder.
+- **MCP servers** installed for your whole account start everywhere. To limit one, remove it at user level and add it inside the repository with `claude mcp add --scope local <name> -- <command>` (local scope stays out of git because the commands contain your own paths). Candidates: `unity-mcp`, `godot`, `godot-playtest`, Azure.
+- **Plugins synced from claude.ai** (the official Unity, `unity-perf` and Unreal Engine Skills) do not appear in `claude plugin list`, so they are not in these files yet. Their IDs are still to be confirmed.
+
+Plugin IDs read from `~/.claude/plugins/installed_plugins.json` on 2026-11-10.
