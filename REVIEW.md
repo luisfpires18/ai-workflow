@@ -20,6 +20,14 @@ gh pr comment <PR> -F .ai/tmp/codex-review.md
 - `.ai/tmp/` must be in `.gitignore`.
 - Each repository may raise the effort in `.ai/PROJECT.md` (for example `medium` for risky changes).
 
+## Media
+Codex cannot download PR attachments or release assets: its read-only sandbox has no network, and its GitHub connector returns 404 for draft-release files (tested 2026-11-10). It can view local image files. So when the PR has screenshot or video evidence, Claude first:
+1. Downloads each image into `.ai/tmp/media/` (for example `gh release download <tag> -p '*.png' -D .ai/tmp/media`).
+2. For each video, extracts frames into `.ai/tmp/media/` with the project's ffmpeg (for example one frame per second, plus the first and last frame) and lists their timestamps in `.ai/tmp/media/index.md`.
+3. Adds to the prompt: `Evidence media is in .ai/tmp/media/ (index.md lists it). View each image with your image tool and check it against the PR's claims.`
+
+Codex's review then states which files it viewed. Video review is by sampled frames only; it never counts as continuous playback.
+
 ## Prompt
 ```text
 You are the independent reviewer for this repository. Read, from GitHub, the shared workflow
