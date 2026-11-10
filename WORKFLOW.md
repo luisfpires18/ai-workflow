@@ -67,6 +67,7 @@ Discuss scope, acceptance criteria, tests and evidence. A plan is approved only 
 - Check `git status` first. Preserve unrelated work: never stash, reset, delete or commit it.
 - Use a feature branch targeting the integration branch named in `.ai/PROJECT.md`. Never change the branch strategy.
 - Run the checks `.ai/PROJECT.md` prescribes for a task. A milestone run may continue unattended; nothing outside this workflow may.
+- A PR that changes only documentation, workflow files or editor/agent settings (nothing the game or app builds or runs) needs no tests; its report says so in one line.
 - Report each verification level separately (for example compile, automated tests, runtime check, visual inspection, packaged build). Passing one never proves another.
 
 ## Evidence and handoff
