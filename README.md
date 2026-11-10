@@ -1,6 +1,6 @@
 # ai-workflow
 
-One workflow for all of luisfpires18's repositories: the owner plans and writes Issues, Claude Code implements, Codex reviews (read-only), and Claude merges on Codex's ACCEPTED, with a hard cap of 5 reviews per PR.
+One workflow for all of luisfpires18's repositories: the owner plans and writes Issues, Claude Code implements, Codex reviews (read-only), and Claude merges on Codex's ACCEPTED, with a hard cap of 15 reviews per PR.
 
 | Path | Holds |
 |---|---|

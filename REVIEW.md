@@ -17,7 +17,7 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached, `3
 
 ## What the script does
 1. Checks that `gh` and `codex` exist and that the local branch is the PR head, matching origin.
-2. Counts earlier Codex reviews on the PR (comments starting with `<!-- codex-review -->`). At 5, it stops: cap reached.
+2. Counts earlier Codex reviews on the PR (comments starting with `<!-- codex-review -->`). At 15, it stops: cap reached.
 3. Saves the review inputs to `.ai/tmp/review/`: PR body and comments, diff, Issue, and the shared `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/`. Codex's GitHub access is unreliable (proxy refusals, connector 404s), so it reads only local files.
 4. Collects evidence media into `.ai/tmp/media/`: images and videos from release tags linked in the PR, and those the PR adds or changes in the repository. Each video becomes sampled frames (one every 5 s, at most 24) with ffmpeg. Codex cannot fetch media itself, but it can view local images (tested 2026-11-10). Images pasted into PR comments cannot be collected: put evidence in the repository or a release.
 5. Runs `codex exec -m gpt-6-luna -s read-only` with the review prompt, which ends in the block below.
@@ -29,14 +29,14 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached, `3
 ## Verdict block
 ```text
 REVIEW STATUS: ACCEPTED | NEED CHANGES | DECLINED
-ROUND: <n> of 5
+ROUND: <n> of 15
 SCOPE: <Issue/PR and approved scope reviewed>
 FINDINGS: <specific evidence; what was and was not verified>
 REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 ```
 
 ## Counting and failures
-- Only a run that ends in a valid `REVIEW STATUS` block counts toward the cap of 5.
+- Only a run that ends in a valid `REVIEW STATUS` block counts toward the cap of 15.
 - A run without one (crash, timeout, Codex unable to read an input) does not count and is not posted. The script retries up to 3 times, then exits `30`. Fix the cause if it is on Claude's side and run again; otherwise report the logs in `.ai/tmp/review/` to the owner.
 - Never review the work yourself in Codex's place, and never edit its verdict.
 

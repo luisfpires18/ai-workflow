@@ -29,7 +29,7 @@ The owner approves at milestone boundaries only. "Start milestone #N" (the track
 - Each task follows this workflow: branch, implement, test, report, Codex review, close-out.
 - Planning tasks inside the milestone: Codex ACCEPTED counts as the owner's approval; merge and continue. Open numbers stay marked TBD.
 - After a close-out, start the next unticked task in the tracker. Skip a task whose dependency is blocked; take it up again once the blocker clears.
-- A stop (5-review cap, 3 failed Codex runs, DECLINED, a scope change, or a real blocker) halts only that task: report it on its PR or Issue and continue with the next independent task.
+- A stop (15-review cap, 3 failed Codex runs, DECLINED, a scope change, or a real blocker) halts only that task: report it on its PR or Issue and continue with the next independent task.
 - When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD) and stop. Closing the milestone and starting the next one need the owner.
 
 ### Running one unattended
@@ -74,7 +74,7 @@ After publishing the report, Claude runs the Codex review as described in `REVIE
 
 A correction that would change scope, deploy, or start another task is never made from a verdict; report it to the owner instead.
 
-**Hard cap: 5 reviews per PR.** If the 5th review is not ACCEPTED, stop: something is wrong with the task, the Issue or the review. Report the full history to the owner and wait (in a milestone run, move on to the next independent task).
+**Hard cap: 15 reviews per PR.** If the 15th review is not ACCEPTED, stop: something is wrong with the task, the Issue or the review. Report the full history to the owner and wait (in a milestone run, move on to the next independent task).
 
 ## Close-out
 On ACCEPTED, Claude does, without asking:
