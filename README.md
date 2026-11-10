@@ -8,6 +8,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `REVIEW.md` | How the Codex review runs, the verdict block, counting and failures |
 | `OWNER.md` | The owner's preferences for every project |
 | `SETUP.md` | Everything installed on the main PC, where it lives, and the commands to reproduce it on another PC |
+| `skills/` | Copies of installed skills that have no public source, for `SETUP.md` |
 | `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
 | `scripts/review.sh` | Runs one Codex review of a PR and posts it |
 | `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |

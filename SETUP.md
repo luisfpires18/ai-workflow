@@ -2,17 +2,37 @@
 
 Everything installed on the main PC (VICTUS), so another PC (UFO) can match it. Kept current: any plugin, skill, MCP server or tool installed for this workflow is added here and to `SKILLS.md` in the same change. `presets/` decides which of them each repository loads.
 
+## For Claude: "Set up this PC using luisfpires18/ai-workflow"
+Follow these steps in order. Each step is idempotent: check first, and skip what is already present. Do not ask before routine installs; this request authorizes everything below.
+
+1. **Check the basics.** Run `gh auth status`, `node -v`, `python --version`, `ffmpeg -version`, `codex --version`, `claude --version`. Install anything missing with the `winget` and `npm` lines in "Tools". `gh auth login` and `codex login` open a browser: ask the owner to complete them, then continue.
+2. **Get this repository.** `gh repo clone luisfpires18/ai-workflow` into a temporary folder (not a project folder).
+3. **Plugins.** Read `claude plugin marketplace list` and `claude plugin list`. Add each missing marketplace and install each missing plugin from "Plugins". Run one `install` per plugin.
+4. **Taste and Impeccable** (gap: on VICTUS they were uploaded by hand). Install them from their repositories:
+   - If the repository is a plugin marketplace: `claude plugin marketplace add <repo>` then `claude plugin install <name>@<marketplace>`.
+   - Otherwise copy its skill folder(s) into `~/.claude/skills/`.
+   Then compare the new IDs with `taste-skill@local-desktop-app-uploads` and `impeccable@local-desktop-app-uploads` in `presets/*/.claude/settings.json`. If they differ, add the new IDs to every preset (true in `web`, false elsewhere), keep the old ones, and push to `main` with a note in `SKILLS.md`.
+5. **Standalone skills.** For each row in "Standalone skills", skip it if `~/.claude/skills/<name>` exists. Otherwise:
+   - `npx skills add <repo>` for the skills-CLI rows;
+   - `git clone` or download the listed folder for the GitHub rows;
+   - copy from this repository's `skills/` folder for the rows marked "this repo". These have no public source, so this repository holds the copy.
+6. **MCP servers.** Read `claude mcp list`. Add Meshy and Azure if missing. For `unity-mcp` and `godot-playtest`, add them only if the tool is installed on this PC (Unity's AI package; the godot-playtest repository); otherwise list them in the report as skipped.
+7. **Keys.** Never type or invent API keys. List what needs one (Meshy, ElevenLabs) and ask the owner to set it.
+8. **Codex config.** If `~/.codex/config.toml` is missing, create it with the defaults in "Tools".
+9. **Memory.** Claude memory does not move between PCs. Do not recreate it; the durable rules are in `OWNER.md` and `WORKFLOW.md`.
+10. **Verify and report.** Re-run `claude plugin list`, `claude mcp list` and `ls ~/.claude/skills`, compare with this file, and report to the owner: installed, already present, skipped and why, and what still needs the owner (logins, keys). Changes take effect in a new Claude session.
+
 ## Where things live on a PC
-| What | Location | Recreate with |
-|---|---|---|
-| Plugins and their on/off state | `~/.claude/plugins/installed_plugins.json`, `~/.claude/settings.json` (`enabledPlugins`) | "Plugins" below |
-| Plugin marketplaces | `~/.claude/plugins/known_marketplaces.json` | "Plugins" below |
-| Standalone skills | `~/.claude/skills/<name>/SKILL.md`; installer lock `~/.agents/.skill-lock.json` | "Standalone skills" below |
-| MCP servers (user scope) | `~/.claude.json` | "MCP servers" below |
-| Per-repository settings | `<repo>/.claude/settings.json` (committed) | comes with `git clone` |
-| Claude memory | `~/.claude/projects/<path-of-repo>/memory/` (per PC, per folder) | not synced; durable rules belong in this repo instead |
-| Codex | `~/.codex/config.toml`, login in `~/.codex/` | "Tools" below |
-| claude.ai connectors (Figma, Gmail, Drive, Calendar, Cloudflare, Notion, LorEvolve) | your claude.ai account | already there when you sign in |
+| What | Location |
+|---|---|
+| Plugins and their on/off state | `~/.claude/plugins/installed_plugins.json`, `~/.claude/settings.json` (`enabledPlugins`) |
+| Plugin marketplaces | `~/.claude/plugins/known_marketplaces.json` |
+| Standalone skills | `~/.claude/skills/<name>/SKILL.md`; skills-CLI lock `~/.agents/.skill-lock.json` |
+| MCP servers (user scope) | `~/.claude.json` |
+| Per-repository settings | `<repo>/.claude/settings.json` (committed; comes with `git clone`) |
+| Claude memory | `~/.claude/projects/<path-of-repo>/memory/` (per PC, per folder; not synced) |
+| Codex | `~/.codex/config.toml`, login in `~/.codex/` |
+| claude.ai connectors (Figma, Gmail, Drive, Calendar, Cloudflare, Notion, LorEvolve) | your claude.ai account; already there when you sign in |
 
 ## Tools
 ```bash
@@ -21,9 +41,15 @@ gh auth login
 npm install -g @openai/codex
 codex login                      # Sign in with ChatGPT
 ```
-Codex defaults used here (`~/.codex/config.toml`): `model = "gpt-6-luna"`, `model_reasoning_effort = "medium"`. Reviews set their own model and effort.
+Codex defaults (`~/.codex/config.toml`):
+```toml
+model = "gpt-6-luna"
+model_reasoning_effort = "medium"
+```
+Reviews set their own model and effort in `scripts/review.sh`.
 
 ## Plugins
+Marketplaces:
 ```bash
 claude plugin marketplace add JuliusBrussee/caveman
 claude plugin marketplace add https://github.com/blader/humanizer.git
@@ -34,53 +60,50 @@ claude plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
 claude plugin marketplace add https://github.com/gamedev-skills/awesome-gamedev-agent-skills.git
 claude plugin marketplace add kotaroyamazaki/godot-agent-kit
 claude plugin marketplace add mksglu/context-mode
-
-claude plugin install ponytail@ponytail caveman@caveman context-mode@context-mode humanizer@humanizer
-claude plugin install genres@awesome-gamedev-agent-skills disciplines@awesome-gamedev-agent-skills workflows@awesome-gamedev-agent-skills router@awesome-gamedev-agent-skills
-claude plugin install unity@awesome-gamedev-agent-skills godot@awesome-gamedev-agent-skills unreal@awesome-gamedev-agent-skills
-claude plugin install godot-agent-kit@godot-agent-kit rpgmaker-mz@rpgmaker-mz-mcp
-claude plugin install unity-perf@anthropic-plugin-directory
-claude plugin install frontend-design@claude-plugins-official ui-ux-pro-max@ui-ux-pro-max-skill superdesign@claude-plugins-official
 ```
-If `install` takes one plugin at a time on your version, run one line per plugin.
+`anthropic-plugin-directory` is built in.
 
-Not needed (off in every preset, safe to skip): `gamedev`, `ebitengine`, `other-engines`, `web-engines`, `playwright`, `security-guidance`.
+Plugins (one `install` each):
+| Bundle | Plugins |
+|---|---|
+| Core | `ponytail@ponytail`, `caveman@caveman`, `context-mode@context-mode`, `humanizer@humanizer` |
+| Game | `genres@awesome-gamedev-agent-skills`, `disciplines@awesome-gamedev-agent-skills`, `workflows@awesome-gamedev-agent-skills`, `router@awesome-gamedev-agent-skills` |
+| Engines | `unity@awesome-gamedev-agent-skills`, `unity-perf@anthropic-plugin-directory`, `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit`, `unreal@awesome-gamedev-agent-skills`, `rpgmaker-mz@rpgmaker-mz-mcp` |
+| Frontend | `frontend-design@claude-plugins-official`; Taste and Impeccable (step 4) |
+| Optional, off in every preset | `ui-ux-pro-max@ui-ux-pro-max-skill`, `superdesign@claude-plugins-official` |
 
-**Taste and Impeccable** were uploaded through the desktop app (`@local-desktop-app-uploads`). On a new PC, install them from their repositories ([Taste](https://github.com/Leonxlnx/taste-skill), [Impeccable](https://github.com/pbakaus/impeccable)), then update their IDs in `presets/` if the marketplace name differs.
+Not needed (off in every preset): `gamedev`, `ebitengine`, `other-engines`, `web-engines`, `playwright`, `security-guidance`.
 
-**Synced from claude.ai** (no install command; appear in the desktop app when signed in): official Unity plugin, Unreal Engine Skills.
+**Taste and Impeccable** sources: https://github.com/Leonxlnx/taste-skill, https://github.com/pbakaus/impeccable.
+
+**Synced from claude.ai** (no install; appear in the desktop app when signed in): official Unity plugin, Unreal Engine Skills.
 
 ## Standalone skills
-Installed with the skills CLI (`~/.agents/.skill-lock.json`):
-```bash
-npx skills add vercel-labs/agent-skills        # web-design-guidelines
-npx skills add wearescientist/awesome-design-md
-npx skills add microsoft/playwright-cli
-npx skills add pixijs/pixijs-skills            # 27 PixiJS skills
-```
-Copied by hand into `~/.claude/skills/` (sources from `SKILLS.md`):
-| Skills | Source |
+| Skills | Install |
 |---|---|
-| GameDevelopmentAudit (11: `game-feel-audit`, `elegance-audit`, …) | https://github.com/Lagunaswift/GameDevelopmentAudit |
+| `web-design-guidelines` | `npx skills add vercel-labs/agent-skills` |
+| `awesome-design-md` | `npx skills add wearescientist/awesome-design-md` |
+| `playwright-cli` | `npx skills add microsoft/playwright-cli` |
+| PixiJS (27, `pixijs*`) | `npx skills add pixijs/pixijs-skills` |
+| GameDevelopmentAudit (11: `game-feel-audit`, `elegance-audit`, `emotion-engine-audit`, `skill-curve-audit`, `reward-psychology-audit`, `decision-flow-audit`, `game-interface-audit`, `multiplayer-dynamics-audit`, `game-design-director`, `game-narrative-tools`, `playtest-protocol`) | https://github.com/Lagunaswift/GameDevelopmentAudit |
 | `game-review` | https://github.com/fagemx/gstack-game/tree/main/skills/game-review |
-| Godot genre skills (7: `godot-ability-system`, …) | https://github.com/thedivergentai/Game-Dev-Agentic-Skills |
+| Godot genre skills (7: `godot-ability-system`, `godot-audio-systems`, `godot-combat-system`, `godot-genre-action-rpg`, `godot-genre-rts`, `godot-procedural-generation`, `godot-tilemap-mastery`) | https://github.com/thedivergentai/Game-Dev-Agentic-Skills |
 | `blender-image-to-3d` | https://github.com/majidmanzarpour/blender-game-skills |
 | ElevenLabs `sound-effects`, `music`, `text-to-speech`, `setup-api-key` | https://github.com/elevenlabs/skills |
-| `code-audit`, `tech-debt-audit`, animation and UI pack, `huashu-design` | source not recorded: copy the folders from VICTUS `~/.claude/skills/` |
-
-Simplest on a new PC: copy the whole `~/.claude/skills/` folder from VICTUS.
+| `tech-debt-audit` | `curl -o ~/.claude/skills/tech-debt-audit/SKILL.md https://raw.githubusercontent.com/ksimback/tech-debt-skill/main/SKILL.md` (create the folder first) |
+| `huashu-design` | `git clone https://github.com/alchaincyf/huashu-design ~/.claude/skills/huashu-design` |
+| `code-audit`, animation and UI pack (`animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `improve-animations`, `review-animations`, `find-animation-opportunities`, `emil-design-eng`, `apple-design`, `ask-sonner`, `break-ui`, `pick-ui-library`, `prototype`, `mobile-native`, `write-swift`) | this repo: copy `skills/<name>` to `~/.claude/skills/<name>` |
 
 ## MCP servers (user scope)
 ```bash
 claude mcp add --scope user meshy-mcp-server -- npx -y @meshy-ai/meshy-mcp-server
 claude mcp add --scope user azure -- npx -y @azure/mcp@latest server start
 ```
-Machine-specific (install the tool first, then point at its path on that PC):
-- `unity-mcp`: Unity's relay, `~/.unity/relay/relay_win.exe --mcp` (installed by the Unity AI package).
-- `godot-playtest`: `node ~/.claude/mcp-servers/godot-playtest/node_modules/godot-playtest-mcp/dist/index.js`, from https://github.com/64ix/godot-playtest.
-- `rpgmaker-mz` and `context-mode` come with their plugins.
+Only if the tool is installed on that PC:
+- `unity-mcp`: `claude mcp add --scope user unity-mcp -- <home>/.unity/relay/relay_win.exe --mcp` (the relay comes with Unity's AI package).
+- `godot-playtest`: install https://github.com/64ix/godot-playtest under `~/.claude/mcp-servers/godot-playtest`, then `claude mcp add --scope user godot-playtest -- node <home>/.claude/mcp-servers/godot-playtest/node_modules/godot-playtest-mcp/dist/index.js`.
 
-Meshy needs its API key; ElevenLabs needs its key when used.
+`rpgmaker-mz` and `context-mode` come with their plugins. Meshy and ElevenLabs need the owner's API keys.
 
 ## Other tools from `SKILLS.md`
-RTK (`rtk`, Bash hook), Graphify CLI: install from their repositories listed in `SKILLS.md` if wanted.
+RTK (`rtk`, Bash hook) and the Graphify CLI: optional; install from the repositories listed in `SKILLS.md` if the owner wants them.
