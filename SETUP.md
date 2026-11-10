@@ -68,7 +68,7 @@ Plugins (one `install` each):
 |---|---|
 | Core | `ponytail@ponytail`, `caveman@caveman`, `context-mode@context-mode`, `humanizer@humanizer` |
 | Game | `genres@awesome-gamedev-agent-skills`, `disciplines@awesome-gamedev-agent-skills`, `workflows@awesome-gamedev-agent-skills`, `router@awesome-gamedev-agent-skills` |
-| Engines | `unity@awesome-gamedev-agent-skills`, `unity-perf@anthropic-plugin-directory`, `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit`, `unreal@awesome-gamedev-agent-skills`, `rpgmaker-mz@rpgmaker-mz-mcp` |
+| Engines | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory`, `unity-perf@anthropic-plugin-directory`, `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit`, `unreal@awesome-gamedev-agent-skills`, `unreal-engine-skills@anthropic-plugin-directory`, `rpgmaker-mz@rpgmaker-mz-mcp` |
 | Frontend | `frontend-design@claude-plugins-official`; Taste and Impeccable (step 4) |
 | Optional, off in every preset | `ui-ux-pro-max@ui-ux-pro-max-skill`, `superdesign@claude-plugins-official` |
 
@@ -76,7 +76,6 @@ Not needed (off in every preset): `gamedev`, `ebitengine`, `other-engines`, `web
 
 **Taste and Impeccable** sources: https://github.com/Leonxlnx/taste-skill, https://github.com/pbakaus/impeccable.
 
-**Synced from claude.ai** (no install; appear in the desktop app when signed in): official Unity plugin, Unreal Engine Skills.
 
 ## Standalone skills
 | Skills | Install |

@@ -188,7 +188,7 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
-| **Unity plugin** | 🟢 Installed, enabled | 🟩 Keep | [repo](https://github.com/unity-technologies/unity-agent-plugin) | 🏅 Official | Unity | 33 skills for UI, URP, navigation, audio and more. |
+| **Unity plugin** | 🟢 Installed v0.1.9-beta (`unity@anthropic-plugin-directory`, user scope, 2026-11-10) | 🟩 Keep. On in the `unity` preset only. Same plugin name as `unity@awesome-gamedev-agent-skills` | [repo](https://github.com/unity-technologies/unity-agent-plugin) | 🏅 Official | Unity | 33 skills for UI, URP, navigation, audio and more. |
 | **unity-perf** | 🟢 Installed v1.1.0 (`unity-perf@anthropic-plugin-directory`, user scope, 2026-11-10) | 🟩 Keep. On in the `unity` preset only | [repo](https://github.com/tianzhiying/unity-perf) | 🔍 Directory listed, review state "none", community author | Unity | Performance, zero-GC and C# standards. |
 | **unity-mcp** | 🟡 Connected, tool fetch timed out | 🟨 Check when Unity is open | Local relay | ❔ Not reviewed | Unity | Editor control. |
 
@@ -200,7 +200,7 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
-| **Unreal Engine Skills** | 🟢 Installed, enabled | 🟩 Keep. Align with woo-3d issue #40 | [repo](https://github.com/epicgames/unreal-engine-skills-for-claude-code-plugin) | 🏅 Official. Session hook | Unreal | Controls Unreal Editor through MCP. |
+| **Unreal Engine Skills** | 🟢 Installed v3.1.1 (`unreal-engine-skills@anthropic-plugin-directory`, user scope, 2026-11-10) | 🟩 Keep. On in the `unreal` preset only. Align with woo-3d issue #40 | [repo](https://github.com/epicgames/unreal-engine-skills-for-claude-code-plugin) | 🏅 Official. Session hook | Unreal | Controls Unreal Editor through MCP. |
 
 ---
 

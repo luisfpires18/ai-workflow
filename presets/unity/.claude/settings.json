@@ -24,6 +24,8 @@
     "ebitengine@awesome-gamedev-agent-skills": false,
     "other-engines@awesome-gamedev-agent-skills": false,
     "web-engines@awesome-gamedev-agent-skills": false,
-    "unity-perf@anthropic-plugin-directory": true
+    "unity-perf@anthropic-plugin-directory": true,
+    "unity@anthropic-plugin-directory": true,
+    "unreal-engine-skills@anthropic-plugin-directory": false
   }
 }

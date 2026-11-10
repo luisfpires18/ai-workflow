@@ -8,9 +8,9 @@ Each preset is a `.claude/settings.json` that lists every installed plugin expli
 | **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit`; RTK hook; built-in anthropic-skills |
 | **Game** (every game) | `genres`, `disciplines`, `workflows`, `router` (all `@awesome-gamedev-agent-skills`) | GameDevelopmentAudit, `game-review` |
 | **Assets and audio** (every game) | — | `blender-image-to-3d`, Meshy MCP, ElevenLabs `sound-effects`, `music`, `text-to-speech` |
-| **Unity** | `unity@awesome-gamedev-agent-skills`, `unity-perf@anthropic-plugin-directory` | official Unity plugin; `unity-mcp` |
+| **Unity** | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory` (official), `unity-perf@anthropic-plugin-directory` | `unity-mcp` |
 | **Godot** | `godot@awesome-gamedev-agent-skills`, `godot-agent-kit` | 7 Godot genre skills; `godot`, `godot-playtest` MCP |
-| **Unreal** | `unreal@awesome-gamedev-agent-skills` | official Unreal Engine Skills and its MCP |
+| **Unreal** | `unreal@awesome-gamedev-agent-skills`, `unreal-engine-skills@anthropic-plugin-directory` (official) | its editor MCP |
 | **RPG Maker** | `rpgmaker-mz` (includes its MCP) | — |
 | **Frontend** | `taste-skill`, `impeccable` (both mandatory), `frontend-design` | `web-design-guidelines`, `playwright-cli`, animation pack, `awesome-design-md`, `huashu-design` |
 | **Cloud** | — | Azure MCP |
@@ -31,6 +31,5 @@ rtub and lorevolve also use the **Cloud** bundle (Azure).
 ## What settings cannot switch
 - **Standalone skills** in `~/.claude/skills/` load in every repository. Engine-specific ones (the Godot genre skills) belong in that repository's `.claude/skills/` folder.
 - **MCP servers** installed for your whole account start everywhere. To limit one, remove it at user level and add it inside the repository with `claude mcp add --scope local <name> -- <command>` (local scope stays out of git because the commands contain your own paths). Candidates: `unity-mcp`, `godot`, `godot-playtest`, Azure.
-- **Plugins synced from claude.ai** (the official Unity and Unreal Engine Skills) do not appear in `claude plugin list`, so they are not in these files yet. Their IDs are still to be confirmed.
 
 Plugin IDs read from `~/.claude/plugins/installed_plugins.json` on 2026-11-10.
