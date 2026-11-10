@@ -5,6 +5,7 @@ Before acting, read the shared workflow from GitHub:
 ```bash
 gh api repos/luisfpires18/ai-workflow/contents/WORKFLOW.md -H "Accept: application/vnd.github.raw"
 gh api repos/luisfpires18/ai-workflow/contents/REVIEW.md -H "Accept: application/vnd.github.raw"
+gh api repos/luisfpires18/ai-workflow/contents/OWNER.md -H "Accept: application/vnd.github.raw"
 ```
 
 Also read each module listed in `.ai/PROJECT.md` (`modules/<name>.md` in luisfpires18/ai-workflow, fetched the same way). Then read `.ai/PROJECT.md` and `.ai/STATE.md`, and retrieve the active Issue/PR.

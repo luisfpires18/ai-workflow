@@ -2,23 +2,29 @@
 
 One workflow for all of luisfpires18's repositories: the owner plans and writes Issues, Claude Code implements, Codex reviews (read-only), and Claude merges on Codex's ACCEPTED, with a hard cap of 5 reviews per PR.
 
-| File | Holds |
+| Path | Holds |
 |---|---|
 | `WORKFLOW.md` | Roles, authorization, implement, handoff, review, close-out |
-| `REVIEW.md` | The exact Codex command, prompt and verdict format |
+| `REVIEW.md` | How the Codex review runs, the verdict block, counting and failures |
+| `OWNER.md` | The owner's preferences for every project |
 | `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
+| `scripts/review.sh` | Runs one Codex review of a PR and posts it |
+| `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |
+| `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
 | `modules/` | Optional rules a repository opts into from its `.ai/PROJECT.md` |
-| `templates/` | Starting files for a repository |
+| `templates/` | `CLAUDE.md`, `AGENTS.md`, `.ai/` files and GitHub Issue/PR templates |
+| `prompts/` | Prompts for ChatGPT, such as turning a brainstorm into Issues |
 
 ## Adopt in a repository
-1. Copy `templates/CLAUDE.md` and `templates/AGENTS.md` to the repository root. Fill in its hard rules.
-2. Copy `templates/.ai/PROJECT.md` and `STATE.md` into `.ai/` and fill them in. List the modules it uses.
-3. Add `.ai/tmp/` to `.gitignore`.
-4. Delete any old `.ai/WORKFLOW.md`; project-specific rules from it move into `.ai/PROJECT.md`.
+```bash
+bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
+```
+It never overwrites existing files; the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
 
 ## Requirements
 - `gh` signed in with access to this repository.
-- Codex CLI installed and signed in with ChatGPT (`codex login`), with the GitHub connector enabled.
+- Codex CLI installed and signed in with ChatGPT (`codex login`).
+- `ffmpeg` on PATH for video evidence.
 
 ## Changing a rule
 Edit it here, once. Every repository reads the current version at the start of each session.
