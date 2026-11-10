@@ -43,8 +43,12 @@ if [ "$ISSUE" = none ]; then
 else
   gh issue view "$ISSUE" --json title,body,comments > "$dir/issue.json"
 fi
-for f in WORKFLOW.md REVIEW.md; do
+mkdir -p "$dir/modules"
+for f in WORKFLOW.md REVIEW.md OWNER.md; do
   gh api "repos/$SHARED/contents/$f" -H "Accept: application/vnd.github.raw" > "$dir/$f"
+done
+for m in $(gh api "repos/$SHARED/contents/modules" -q '.[].name'); do
+  gh api "repos/$SHARED/contents/modules/$m" -H "Accept: application/vnd.github.raw" > "$dir/modules/$m"
 done
 
 # Media: images and videos from release tags named in the PR body or comments.
@@ -73,7 +77,8 @@ media_line="There is no evidence media for this PR."
 
 prompt=$(cat <<EOF
 You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
-Read .ai/tmp/review/WORKFLOW.md and .ai/tmp/review/REVIEW.md (the shared workflow), then .ai/PROJECT.md and .ai/STATE.md.
+Read the shared workflow in .ai/tmp/review/: WORKFLOW.md, REVIEW.md, OWNER.md, and the modules in
+.ai/tmp/review/modules/ that .ai/PROJECT.md lists. Then read .ai/PROJECT.md and .ai/STATE.md.
 Read PR #$PR from .ai/tmp/review/pr.json (body, all comments) and .ai/tmp/review/pr.diff, and Issue #$ISSUE from
 .ai/tmp/review/issue.json, including its scope and approval boundaries. The checked-out branch is the PR's head.
 $media_line

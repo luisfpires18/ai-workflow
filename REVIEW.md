@@ -18,7 +18,7 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached, `3
 ## What the script does
 1. Checks that `gh` and `codex` exist and that the local branch is the PR head, matching origin.
 2. Counts earlier Codex reviews on the PR (comments starting with `<!-- codex-review -->`). At 5, it stops: cap reached.
-3. Saves the review inputs to `.ai/tmp/review/`: PR body and comments, diff, Issue, and this repository's `WORKFLOW.md` and `REVIEW.md`. Codex's GitHub access is unreliable (proxy refusals, connector 404s), so it reads only local files.
+3. Saves the review inputs to `.ai/tmp/review/`: PR body and comments, diff, Issue, and the shared `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/`. Codex's GitHub access is unreliable (proxy refusals, connector 404s), so it reads only local files.
 4. Downloads images and videos from release tags linked in the PR into `.ai/tmp/media/`, and turns each video into sampled frames (one every 5 s, at most 24) with ffmpeg. Codex cannot fetch release assets itself, but it can view local images (tested 2026-11-10).
 5. Runs `codex exec -m gpt-6-luna -s read-only` with the review prompt, which ends in the block below.
 6. Posts Codex's text unchanged as a PR comment, marked so later rounds can count it.
