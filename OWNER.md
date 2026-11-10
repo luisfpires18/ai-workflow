@@ -9,5 +9,6 @@ Apply in every repository unless its `.ai/PROJECT.md` says otherwise. Project-sp
 - **Never risk the machine.** Avoid heavy operations (clean reimports, full rebuilds) unless the owner asks; they have crashed this PC before.
 - **One checkout per repository.** Work in branches, never in a second folder or `git worktree`.
 - **Ponytail is mandatory.** The `ponytail` plugin stays enabled in every repository; presets force it on and no project may turn it off.
+- **Taste and Impeccable are mandatory for frontend projects.** The `web` preset forces `taste-skill` and `impeccable` on; any repository with a web or app UI uses both for UI work.
 - **Plain, short reports.** Lead with the result, then what was and was not verified.
 - **Names and lore:** never introduce names that copy another game. Never change existing lore without the owner.

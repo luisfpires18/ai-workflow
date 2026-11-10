@@ -1,6 +1,8 @@
 {
   "enabledPlugins": {
     "ponytail@ponytail": true,
+    "taste-skill@local-desktop-app-uploads": true,
+    "impeccable@local-desktop-app-uploads": true,
     "godot@awesome-gamedev-agent-skills": false,
     "unity@awesome-gamedev-agent-skills": false,
     "unreal@awesome-gamedev-agent-skills": false,
