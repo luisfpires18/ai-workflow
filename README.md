@@ -29,3 +29,15 @@ It never overwrites existing files, except that it merges the preset into an exi
 
 ## Changing a rule
 Edit it here, once. Every repository reads the current version at the start of each session.
+
+## Prompts
+| Say | What happens |
+|---|---|
+| `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and checks everything on a new PC (`SETUP.md` steps) |
+| `Run milestone #<tracker>.` | Claude starts a loop and works through every task in the tracker unattended |
+| `Status of milestone #<tracker>.` | Tasks done, in review, blocked, and the next one |
+| `Start #<issue>.` | One task through the full flow: branch, implement, test, report, Codex review, merge |
+| `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` on that PR and acts on the verdict |
+| `Adopt ai-workflow in <repo> with the <preset> preset.` | Runs `scripts/adopt.sh`, then finishes the migration by hand (CLAUDE.md, PROJECT.md, old WORKFLOW.md) |
+| `I installed <plugin/skill/MCP>; record it.` | Updates `SKILLS.md`, `SETUP.md` and the presets |
+| `Change the shared rule: <rule>.` | Edits this repository; every project picks it up in its next session |

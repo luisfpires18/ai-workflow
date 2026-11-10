@@ -33,21 +33,20 @@ The owner approves at milestone boundaries only. "Start milestone #N" (the track
 - When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD) and stop. Closing the milestone and starting the next one need the owner.
 
 ### Running one unattended
-The owner starts it in one Claude Code desktop session in the repository, with:
+The owner says "Run milestone #<tracker>" in a Claude Code desktop session in the repository. Claude then starts the loop itself, by invoking the `loop` skill with no interval and this prompt:
 
 ```text
-/loop Run milestone #<tracker> following the shared workflow's "Milestone run".
+Run milestone #<tracker> following the shared workflow's "Milestone run".
 ```
 
-`/loop` re-enters the session if a turn ends, so the run continues task after task; context is compacted automatically. Each iteration (a wake-up, a new session, or after compaction) resumes from GitHub alone:
+The loop re-enters the session whenever a turn ends, so the run continues task after task without the owner; context is compacted automatically. Each iteration (a wake-up, a new session, or after compaction) resumes from GitHub alone:
 1. Read the tracker. Find the first unticked task, and any open PR for it.
 2. If that PR exists, continue it (fix, review or close out); otherwise start the task.
 3. After each close-out, check the stop conditions below, then go on.
 
 Before the first task, and before each new task:
-- Ask the app to keep the PC awake for the run.
 - Check the repository's tool preconditions in `.ai/PROJECT.md` (for Unity: the editor must be closed).
-- Read the `CODEX USAGE` line that `review.sh` prints. At 90% or more of the weekly limit, start no new task: finish the current one if its review already passed, post the milestone summary noting the limit, and stop the loop.
+- Read the `CODEX USAGE` line that `review.sh` prints. At 97% or more of the weekly limit, start no new task: finish the current one if its review already passed, post the milestone summary noting the limit, and stop the loop.
 
 The run stops the loop when the milestone summary is posted.
 
