@@ -37,9 +37,9 @@ plugins = target.setdefault("enabledPlugins", {})
 for name, on in preset["enabledPlugins"].items():
     if on or name not in plugins:
         plugins[name] = on
-open(sys.argv[2], "w", encoding="utf-8", newline="
-").write(json.dumps(target, indent=2) + "
-")
+with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
+    json.dump(target, f, indent=2)
+    f.write(chr(10))
 PY
     added+=(".claude/settings.json: merged $PRESET preset")
   else
