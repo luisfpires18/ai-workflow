@@ -18,7 +18,7 @@ Claude does not create Issues unless the owner asks. ChatGPT is optional: the ow
 
 ## Issue scope and authorization
 The active Issue is the source of truth for what work is authorized.
-- **Investigation or planning Issue:** authorizes the inspection, analysis and written plan it requests. It does not authorize implementation, project or save changes, commits or pushes unless it says so.
+- **Investigation or planning Issue:** authorizes the inspection, analysis and written plan it requests. Deliver the plan as a design document in a draft PR, so Codex can review it; put open numbers and choices under "TBD" or "Owner decision" instead of inventing them. It does not authorize implementation, project or save changes, commits or pushes unless it says so.
 - **Implementation Issue:** start only when the owner directs it. That start authorizes the complete in-scope delivery: scoped commits, pushing the feature branch, opening and updating a draft PR, publishing required evidence, running the Codex review, making its in-scope corrections, and merging on ACCEPTED. Do not ask again for these routine steps unless the Issue withholds them.
 - **Unclear scope or a real blocker:** do the authorized independent work first, publish the findings and the exact decision needed, then ask only that decision.
 
@@ -42,7 +42,7 @@ Mark each check as personally executed, reported, code inspection, image-inspect
 
 ## Review
 After publishing the report, Claude runs the Codex review as described in `REVIEW.md`. Codex's verdict is the review decision:
-- **ACCEPTED:** go to close-out.
+- **ACCEPTED:** go to close-out. Exception: for an investigation or planning Issue, or any Issue whose acceptance criteria require owner approval, ACCEPTED only means the plan is complete and in scope. Mark the PR ready, ask the owner to approve, and merge only after the owner says so.
 - **NEED CHANGES:** the verdict itself authorizes the listed in-scope corrections. Make them, verify them, push, report on the PR, and review again.
 - **DECLINED:** stop and report to the owner.
 
