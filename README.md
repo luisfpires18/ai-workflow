@@ -18,7 +18,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 ```bash
 bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
 ```
-It never overwrites existing files; the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
+It never overwrites existing files, except that it merges the preset into an existing `.claude/settings.json` (mandatory plugins forced on); the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
 
 ## Requirements
 - `gh` signed in with access to this repository.

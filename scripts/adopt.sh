@@ -27,9 +27,24 @@ place "$here/templates/.ai/STATE.md" .ai/STATE.md
 place "$here/templates/.github/ISSUE_TEMPLATE/task.md" .github/ISSUE_TEMPLATE/task.md
 place "$here/templates/.github/PULL_REQUEST_TEMPLATE.md" .github/PULL_REQUEST_TEMPLATE.md
 if [ "$PRESET" != none ]; then
-  for f in $(cd "$here/presets/$PRESET" && find . -type f ! -name README.md | sed 's#^\./##'); do
-    place "$here/presets/$PRESET/$f" "$f"
-  done
+  preset_settings="$here/presets/$PRESET/.claude/settings.json"
+  if [ -e .claude/settings.json ]; then
+    # Merge: mandatory plugins (true in the preset) are always forced on; other preset entries only fill gaps.
+    python - "$preset_settings" .claude/settings.json <<'PY'
+import json, sys
+preset, target = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
+plugins = target.setdefault("enabledPlugins", {})
+for name, on in preset["enabledPlugins"].items():
+    if on or name not in plugins:
+        plugins[name] = on
+open(sys.argv[2], "w", encoding="utf-8", newline="
+").write(json.dumps(target, indent=2) + "
+")
+PY
+    added+=(".claude/settings.json: merged $PRESET preset")
+  else
+    place "$preset_settings" .claude/settings.json
+  fi
 fi
 grep -qxF '.ai/tmp/' .gitignore 2>/dev/null || { echo '.ai/tmp/' >> .gitignore; added+=(".gitignore: .ai/tmp/"); }
 
