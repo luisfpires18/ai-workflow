@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs one Codex review of a PR, as REVIEW.md describes, and posts it on the PR.
-# Usage: review.sh <PR> <ISSUE> [effort]     (run from the repository root, on the PR's head branch)
+# Usage: review.sh <PR> <ISSUE|none> [effort]     (run from the repository root, on the PR's head branch)
+# Use "none" only for owner-directed PRs without an Issue; the PR body is then the scope.
 # Exit: 0 ACCEPTED, 10 NEED CHANGES, 11 DECLINED, 20 cap reached, 30 failed runs, 2 usage/setup error.
 set -euo pipefail
 
@@ -37,7 +38,11 @@ rm -rf "$dir" "$media"
 mkdir -p "$dir" "$media"
 gh pr view "$PR" --json title,body,comments,reviews,headRefName,headRefOid > "$dir/pr.json"
 gh pr diff "$PR" > "$dir/pr.diff"
-gh issue view "$ISSUE" --json title,body,comments > "$dir/issue.json"
+if [ "$ISSUE" = none ]; then
+  echo '{"note":"No Issue: owner-directed PR. The PR body states the scope."}' > "$dir/issue.json"
+else
+  gh issue view "$ISSUE" --json title,body,comments > "$dir/issue.json"
+fi
 for f in WORKFLOW.md REVIEW.md; do
   gh api "repos/$SHARED/contents/$f" -H "Accept: application/vnd.github.raw" > "$dir/$f"
 done
