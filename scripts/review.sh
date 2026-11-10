@@ -15,6 +15,23 @@ MARK='<!-- codex-review -->'
 SHARED=luisfpires18/ai-workflow
 
 die() { echo "review.sh: $*" >&2; exit 2; }
+
+# Prints Codex's plan usage from the newest session log, e.g. "CODEX USAGE: 5h 11%, week 81%".
+codex_usage() {
+  local log
+  log=$(find "${CODEX_HOME:-$HOME/.codex}/sessions" -type f -name 'rollout-*.jsonl' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-)
+  [ -n "$log" ] || return 0
+  python - "$log" <<'PY' || true
+import json, sys
+limits = None
+for line in open(sys.argv[1], encoding="utf-8"):
+    if '"rate_limits"' in line:
+        limits = json.loads(line).get("payload", {}).get("rate_limits") or limits
+if limits:
+    p, s = limits.get("primary") or {}, limits.get("secondary") or {}
+    print(f"CODEX USAGE: 5h {p.get('used_percent', '?'):.0f}%, week {s.get('used_percent', '?'):.0f}%")
+PY
+}
 command -v gh >/dev/null || die "gh not found"
 command -v codex >/dev/null || die "codex not found"
 [ -f .ai/PROJECT.md ] || die "run from the repository root (.ai/PROJECT.md missing)"
@@ -53,23 +70,36 @@ done
 
 # Media: images and videos from release tags named in the PR body or comments.
 echo "# Evidence media" > "$media/index.md"
-tags=$(grep -oE 'releases/tag/[A-Za-z0-9._-]+' "$dir/pr.json" | sed 's#releases/tag/##' | sort -u || true)
-for tag in $tags; do
-  gh release download "$tag" -D "$media/$tag" -p '*.png' -p '*.jpg' -p '*.jpeg' -p '*.mp4' -p '*.webm' --clobber 2>/dev/null || continue
-  for v in "$media/$tag"/*.mp4 "$media/$tag"/*.webm; do
-    [ -f "$v" ] || continue
-    command -v ffmpeg >/dev/null || { echo "- $v: video not sampled, ffmpeg missing" >> "$media/index.md"; continue; }
+# index_folder <dir> <origin>: lists images and turns videos into sampled frames.
+index_folder() {
+  local d=$1 origin=$2 v i out
+  while IFS= read -r v; do
+    if ! command -v ffmpeg >/dev/null; then echo "- $v ($origin): video not sampled, ffmpeg missing" >> "$media/index.md"; continue; fi
     out="${v%.*}_frames"
     mkdir -p "$out"
     # shortcut: one frame every 5 s, at most 24; raise for long clips if a review needs more.
     ffmpeg -loglevel error -i "$v" -vf fps=1/5 -frames:v 24 "$out/t%03d.jpg"
-    echo "- $v: sampled frames in $out (frame N is at about (N-1)*5 s)" >> "$media/index.md"
-    rm -f "$v" # frames are what Codex views; the original stays in the release.
-  done
-  for i in "$media/$tag"/*.png "$media/$tag"/*.jpg "$media/$tag"/*.jpeg; do
-    [ -f "$i" ] && echo "- $i" >> "$media/index.md"
-  done
+    echo "- $v ($origin): sampled frames in $out (frame N is at about (N-1)*5 s)" >> "$media/index.md"
+    rm -f "$v" # frames are what Codex views; the original stays in its release or the repository.
+  done < <(find "$d" -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mov' \))
+  while IFS= read -r i; do
+    echo "- $i ($origin)" >> "$media/index.md"
+  done < <(find "$d" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' -o -iname '*.webp' \) ! -path '*_frames/*')
+}
+# 1. Release assets from tags linked in the PR body or comments.
+tags=$(grep -oE 'releases/tag/[A-Za-z0-9._-]+' "$dir/pr.json" | sed 's#releases/tag/##' | sort -u || true)
+for tag in $tags; do
+  gh release download "$tag" -D "$media/release/$tag" -p '*.png' -p '*.jpg' -p '*.jpeg' -p '*.mp4' -p '*.webm' --clobber 2>/dev/null || continue
+  index_folder "$media/release/$tag" "release $tag"
 done
+# 2. Media the PR adds or changes in the repository (copied from the checked-out head).
+gh pr diff "$PR" --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' | while IFS= read -r f; do
+  [ -f "$f" ] || continue # deleted by the PR
+  mkdir -p "$media/pr/$(dirname "$f")"
+  cp "$f" "$media/pr/$f"
+done
+[ -d "$media/pr" ] && index_folder "$media/pr" "committed in the PR"
+# Images pasted into PR comments (github.com/user-attachments) cannot be downloaded here; put evidence in the repository or a release.
 has_media=$(grep -c '^- ' "$media/index.md" || true)
 
 media_line="There is no evidence media for this PR."
@@ -110,6 +140,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
     { echo "$MARK"; echo "## Codex review, round $round of $CAP"; echo; echo "\`codex exec -m $MODEL -c model_reasoning_effort=\"$EFFORT\" -s read-only\`, head \`$(git rev-parse --short HEAD)\`."; echo; cat "$out"; } > "$dir/comment.md"
     gh pr comment "$PR" -F "$dir/comment.md" >/dev/null
     echo "REVIEW STATUS: $status (round $round of $CAP)"
+    codex_usage
     case "$status" in
       ACCEPTED) exit 0 ;;
       "NEED CHANGES") exit 10 ;;

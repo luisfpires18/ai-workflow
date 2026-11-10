@@ -14,7 +14,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |
 | `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
 | `modules/` | Optional rules a repository opts into from its `.ai/PROJECT.md` |
-| `templates/` | `CLAUDE.md`, `AGENTS.md`, `.ai/` files and GitHub Issue/PR templates |
+| `templates/` | `CLAUDE.md`, `.ai/` files and GitHub Issue/PR templates |
 
 ## Adopt in a repository
 ```bash

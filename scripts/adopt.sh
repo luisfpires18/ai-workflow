@@ -21,7 +21,6 @@ place() { # place <source> <destination>
   if [ -e "$2" ]; then skipped+=("$2"); else mkdir -p "$(dirname "$2")"; cp "$1" "$2"; added+=("$2"); fi
 }
 place "$here/templates/CLAUDE.md" CLAUDE.md
-place "$here/templates/AGENTS.md" AGENTS.md
 place "$here/templates/.ai/PROJECT.md" .ai/PROJECT.md
 place "$here/templates/.ai/STATE.md" .ai/STATE.md
 place "$here/templates/.github/ISSUE_TEMPLATE/task.md" .github/ISSUE_TEMPLATE/task.md

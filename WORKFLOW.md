@@ -1,6 +1,6 @@
 # Shared AI workflow
 
-Applies to every repository that links here from its `CLAUDE.md` or `AGENTS.md`. The repository's own `.ai/PROJECT.md` and `CLAUDE.md` override this file where they differ.
+Applies to every repository that links here from its `CLAUDE.md`. The repository's own `.ai/PROJECT.md` and `CLAUDE.md` override this file where they differ.
 
 ## Roles
 | Role | Who | Does |
@@ -31,6 +31,25 @@ The owner approves at milestone boundaries only. "Start milestone #N" (the track
 - After a close-out, start the next unticked task in the tracker. Skip a task whose dependency is blocked; take it up again once the blocker clears.
 - A stop (5-review cap, 3 failed Codex runs, DECLINED, a scope change, or a real blocker) halts only that task: report it on its PR or Issue and continue with the next independent task.
 - When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD) and stop. Closing the milestone and starting the next one need the owner.
+
+### Running one unattended
+The owner starts it in one Claude Code desktop session in the repository, with:
+
+```text
+/loop Run milestone #<tracker> following the shared workflow's "Milestone run".
+```
+
+`/loop` re-enters the session if a turn ends, so the run continues task after task; context is compacted automatically. Each iteration (a wake-up, a new session, or after compaction) resumes from GitHub alone:
+1. Read the tracker. Find the first unticked task, and any open PR for it.
+2. If that PR exists, continue it (fix, review or close out); otherwise start the task.
+3. After each close-out, check the stop conditions below, then go on.
+
+Before the first task, and before each new task:
+- Ask the app to keep the PC awake for the run.
+- Check the repository's tool preconditions in `.ai/PROJECT.md` (for Unity: the editor must be closed).
+- Read the `CODEX USAGE` line that `review.sh` prints. At 90% or more of the weekly limit, start no new task: finish the current one if its review already passed, post the milestone summary noting the limit, and stop the loop.
+
+The run stops the loop when the milestone summary is posted.
 
 ## Plan
 Discuss scope, acceptance criteria, tests and evidence. A plan is approved only when the owner says so. The owner creates or approves the Issue.
