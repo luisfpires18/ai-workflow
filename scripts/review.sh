@@ -62,7 +62,7 @@ if [ "$round" -gt "$CAP" ]; then
 fi
 
 dir=.ai/tmp/review
-media=.ai/tmp/media
+media="$(pwd -W 2>/dev/null || pwd)/.ai/tmp/media" # absolute, in Windows form under Git Bash, so Codex's view_image can open it
 rm -rf "$dir" "$media"
 mkdir -p "$dir" "$media"
 gh pr view "$PR" --json title,body,comments,reviews,headRefName,headRefOid > "$dir/pr.json"
@@ -117,7 +117,7 @@ has_media=$(grep -c '^- ' "$media/index.md" || true)
 milestone_line=""
 [ -n "${MILESTONE_RUN:-}" ] && milestone_line="This PR is part of milestone run #$MILESTONE_RUN. Acceptance criteria that need the owner (owner review, acceptance or playtest) are deferred to the milestone end: do not block on them. Check that the PR lists them as deferred owner checks; require that list if it is missing. Review everything else as usual."
 media_line="There is no evidence media for this PR."
-[ "$has_media" -gt 0 ] && media_line="Evidence media is in .ai/tmp/media/ (index.md lists it). View each image with your image tool and check it against the PR's claims. Videos are sampled frames only."
+[ "$has_media" -gt 0 ] && media_line="Evidence media is listed in $media/index.md with absolute paths; video frames are in the listed _frames folders. View every image with your view_image tool, passing its absolute path. Do not use computer use, a browser or any other app to open images: view_image reads local files directly. Check each image against the PR's claims. Videos are sampled frames only."
 
 prompt=$(cat <<EOF
 You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
