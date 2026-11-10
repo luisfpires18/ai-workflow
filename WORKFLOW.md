@@ -1,0 +1,66 @@
+# Shared AI workflow
+
+Applies to every repository that links here from its `CLAUDE.md` or `AGENTS.md`. The repository's own `.ai/PROJECT.md` and `CLAUDE.md` override this file where they differ.
+
+## Roles
+| Role | Who | Does |
+|---|---|---|
+| Owner | the user | Brainstorms (often with ChatGPT) and creates the GitHub Issues. Approves plans and scope changes. Decides deployments and starting another task or milestone. |
+| Implementer | Claude Code | Investigates, implements and tests within the active Issue. Publishes reports. Runs the Codex review and acts on its verdict. Merges on ACCEPTED (see "Close-out"). |
+| Reviewer | Codex CLI, read-only | Independently reviews the PR against its Issue and returns one verdict. Never edits files. |
+
+Claude does not create Issues unless the owner asks. ChatGPT is optional: the owner may use it for brainstorming, planning and Issue writing.
+
+## Start of session
+1. Read this file, `REVIEW.md`, any modules listed in `.ai/PROJECT.md`, then `.ai/PROJECT.md` and `.ai/STATE.md`.
+2. Retrieve the active Issue and PR from GitHub, including the full scope and approval boundaries. `STATE.md` can lag; GitHub is current.
+3. Summarize the state and the next step. A queued task is not permission to start it.
+
+## Issue scope and authorization
+The active Issue is the source of truth for what work is authorized.
+- **Investigation or planning Issue:** authorizes the inspection, analysis and written plan it requests. It does not authorize implementation, project or save changes, commits or pushes unless it says so.
+- **Implementation Issue:** start only when the owner directs it. That start authorizes the complete in-scope delivery: scoped commits, pushing the feature branch, opening and updating a draft PR, publishing required evidence, running the Codex review, making its in-scope corrections, and merging on ACCEPTED. Do not ask again for these routine steps unless the Issue withholds them.
+- **Unclear scope or a real blocker:** do the authorized independent work first, publish the findings and the exact decision needed, then ask only that decision.
+
+The start authorization carries across sessions. A review verdict neither revokes nor creates it. Changing scope, deploying and starting another Issue or milestone always need the owner.
+
+## Plan
+Discuss scope, acceptance criteria, tests and evidence. A plan is approved only when the owner says so. The owner creates or approves the Issue.
+
+## Implement
+- Check `git status` first. Preserve unrelated work: never stash, reset, delete or commit it.
+- Use a feature branch targeting the integration branch named in `.ai/PROJECT.md`. Never change the branch strategy.
+- Run the checks `.ai/PROJECT.md` prescribes for a task, interactively. No background or autonomous Claude runs beyond this workflow.
+- Report each verification level separately (for example compile, automated tests, runtime check, visual inspection, packaged build). Passing one never proves another.
+
+## Evidence and handoff
+Before ending any session, publish one of these to GitHub: an investigation result, an implementation and test report, or a blocker report. Use the active PR, otherwise the Issue. Do not ask whether to post it.
+
+A report states: exact references (Issue, PR, commit), work done and not done, the actual commands and results, known limits, and the exact owner decision needed, if any. A draft PR body also has the Issue link and an evidence index. Do not use automatic closing keywords.
+
+Mark each check as personally executed, reported, code inspection, image-inspected or video-sampled. Never claim a check that did not run. If publishing fails, state the exact error, keep the report locally and never claim the handoff succeeded.
+
+## Review
+After publishing the report, Claude runs the Codex review as described in `REVIEW.md`. Codex's verdict is the review decision:
+- **ACCEPTED:** go to close-out.
+- **NEED CHANGES:** the verdict itself authorizes the listed in-scope corrections. Make them, verify them, push, report on the PR, and review again.
+- **DECLINED:** stop and report to the owner.
+
+A correction that would change scope, deploy, or start another task is never made from a verdict; report it to the owner instead.
+
+**Hard cap: 5 reviews per PR.** If the 5th review is not ACCEPTED, stop: something is wrong with the task, the Issue or the review. Report the full history to the owner and wait.
+
+## Close-out
+On ACCEPTED, Claude does, without asking:
+1. Mark the draft PR ready and merge it into the integration branch.
+2. Close the Issue and tick it in its tracker or parent Issue, if any.
+3. Update `.ai/STATE.md` (current and next pointers) in the same PR before merging, or in a small follow-up commit if the PR is already merged.
+4. Report the merge and the next queued task to the owner.
+
+Then stop. Starting the next task still needs the owner's direction. Deployments, scope changes, repository settings, and deleting branches, releases or evidence always need explicit owner direction.
+
+## Record locations
+Roadmap and milestones: GitHub Issues as named in `.ai/PROJECT.md`. Approved task plans: Issues. Reports, evidence and reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: `.ai/DECISIONS.md` or the linked Issues. Project facts and commands: `.ai/PROJECT.md`.
+
+## Model and effort
+Use the cheapest setting that does the task well. Do not ask the owner to switch models for routine work. The Codex review model and effort are fixed in `REVIEW.md`.
