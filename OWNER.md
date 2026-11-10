@@ -7,7 +7,7 @@ Apply in every repository unless its `.ai/PROJECT.md` says otherwise. Project-sp
 - **Keep checks proportionate.** During a task, run only the tests for the area you touched. Full suites and builds run at the end of a milestone unless the project says otherwise.
 - **No performance measurement until asked.** No profiling, frame-time tables or memory budgets in early milestones.
 - **Never risk the machine.** Avoid heavy operations (clean reimports, full rebuilds) unless the owner asks; they have crashed this PC before.
-- **One checkout per repository.** Work in branches, never in a second folder or `git worktree`.
+- **No clutter in the workspace.** Work in branches. Temporary clones outside the workspace (for example in the session scratch folder) are fine; delete them when done. Do not leave extra copies of a repository in `D:Workspace`.
 - **Ponytail is mandatory.** The `ponytail` plugin stays enabled in every repository; presets force it on and no project may turn it off.
 - **Taste and Impeccable are mandatory for frontend projects.** The `web` preset forces `taste-skill` and `impeccable` on; any repository with a web or app UI uses both for UI work.
 - **Record every install here.** Any plugin, skill, MCP server or tool installed or removed for this workflow is added in the same turn to `SKILLS.md`, `SETUP.md` and, if it affects loading, `presets/`.
