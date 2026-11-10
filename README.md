@@ -13,7 +13,6 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
 | `modules/` | Optional rules a repository opts into from its `.ai/PROJECT.md` |
 | `templates/` | `CLAUDE.md`, `AGENTS.md`, `.ai/` files and GitHub Issue/PR templates |
-| `prompts/` | Prompts for ChatGPT, such as turning a brainstorm into Issues |
 
 ## Adopt in a repository
 ```bash
