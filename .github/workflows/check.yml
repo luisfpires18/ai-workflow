@@ -1,0 +1,22 @@
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+      - name: ShellCheck
+        run: shellcheck -S error scripts/*.sh
+      - name: Preset JSON
+        run: |
+          for f in presets/*/.claude/settings.json; do
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['enabledPlugins']['ponytail@ponytail'] is True, 'ponytail must be on'" "$f"
+          done
+      - name: Frontend preset keeps Taste and Impeccable on
+        run: python3 -c "import json; p=json.load(open('presets/web/.claude/settings.json'))['enabledPlugins']; assert p['taste-skill@local-desktop-app-uploads'] and p['impeccable@local-desktop-app-uploads']"
+      - name: Files referenced by CLAUDE.md template exist
+        run: for f in WORKFLOW.md REVIEW.md OWNER.md SKILLS.md SETUP.md; do test -f "$f"; done
