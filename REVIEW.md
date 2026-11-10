@@ -15,10 +15,25 @@ EOF
 gh pr comment <PR> -F .ai/tmp/codex-review.md
 ```
 
-- `-s read-only`: Codex cannot change files. Its sandbox has no network for `gh`, so it reads GitHub through its own GitHub connector.
+- First prepare the inputs and media below.
+- `-s read-only`: Codex cannot change files, and its sandbox has no network.
 - `-o`: the final message is saved as written and posted unchanged, so the PR comment is Codex's own text.
 - `.ai/tmp/` must be in `.gitignore`.
 - Each repository may raise the effort in `.ai/PROJECT.md` (for example `medium` for risky changes).
+
+## Review inputs
+Codex's GitHub access is unreliable (proxy refusals, connector 404s), so Claude hands it everything as local files in `.ai/tmp/review/` before each run:
+
+```bash
+mkdir -p .ai/tmp/review
+gh pr view <PR> --json title,body,comments,reviews > .ai/tmp/review/pr.json
+gh pr diff <PR> > .ai/tmp/review/pr.diff
+gh issue view <ISSUE> --json title,body,comments > .ai/tmp/review/issue.json
+gh api repos/luisfpires18/ai-workflow/contents/WORKFLOW.md -H "Accept: application/vnd.github.raw" > .ai/tmp/review/WORKFLOW.md
+gh api repos/luisfpires18/ai-workflow/contents/REVIEW.md -H "Accept: application/vnd.github.raw" > .ai/tmp/review/REVIEW.md
+```
+
+Codex then reads only local files; it needs no GitHub access.
 
 ## Media
 Codex cannot download PR attachments or release assets: its read-only sandbox has no network, and its GitHub connector returns 404 for draft-release files (tested 2026-11-10). It can view local image files. So when the PR has screenshot or video evidence, Claude first:
@@ -30,9 +45,10 @@ Codex's review then states which files it viewed. Video review is by sampled fra
 
 ## Prompt
 ```text
-You are the independent reviewer for this repository. Read, from GitHub, the shared workflow
-luisfpires18/ai-workflow (WORKFLOW.md and REVIEW.md), then this repository's .ai/PROJECT.md and .ai/STATE.md.
-Read PR #<PR> (body, all comments, full diff) and Issue #<ISSUE>, including its scope and approval boundaries.
+You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
+Read .ai/tmp/review/WORKFLOW.md and REVIEW.md (the shared workflow), then .ai/PROJECT.md and .ai/STATE.md.
+Read PR #<PR> from .ai/tmp/review/pr.json (body, all comments) and pr.diff, and Issue #<ISSUE> from
+issue.json, including its scope and approval boundaries. The checked-out branch is the PR's head.
 
 Review the PR against the Issue:
 - Correctness of the changed code, including edge cases and failure paths.
@@ -51,6 +67,6 @@ REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 ```
 
 ## Acting on the verdict
-Claude reads the `REVIEW STATUS` line from `.ai/tmp/codex-review.md` and follows "Review" and "Close-out" in `WORKFLOW.md`. Count rounds from the earlier `REVIEW STATUS` comments on the PR. Hard cap: 5.
+Claude reads the `REVIEW STATUS` line from `.ai/tmp/codex-review.md` and follows "Review" and "Close-out" in `WORKFLOW.md`. **Counting toward the cap of 5:** only a run that ends with a valid `REVIEW STATUS` block counts as a review. Count them from the earlier `REVIEW STATUS` comments on the PR.
 
-If `codex` is missing, not signed in, or fails, report the exact error on the PR and to the owner. Do not review the work yourself in its place.
+**Failed runs** (no valid block: `codex` missing or signed out, a crash, a timeout, missing inputs, or Codex saying it could not read something it needed) do not count. Fix the cause if it is on Claude's side (for example missing input files) and run again. After 3 failed runs in a row, stop and report the exact errors on the PR and to the owner. Do not post failed runs as reviews, and do not review the work yourself in Codex's place.
