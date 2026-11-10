@@ -1,0 +1,10 @@
+{
+  "enabledPlugins": {
+    "unity@awesome-gamedev-agent-skills": false,
+    "unreal@awesome-gamedev-agent-skills": false,
+    "web-engines@awesome-gamedev-agent-skills": false,
+    "other-engines@awesome-gamedev-agent-skills": false,
+    "ebitengine@awesome-gamedev-agent-skills": false,
+    "rpgmaker-mz@rpgmaker-mz-mcp": false
+  }
+}

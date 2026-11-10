@@ -12,7 +12,7 @@ Applies to every repository that links here from its `CLAUDE.md` or `AGENTS.md`.
 Claude does not create Issues unless the owner asks. ChatGPT is optional: the owner may use it for brainstorming, planning and Issue writing.
 
 ## Start of session
-1. Read this file, `REVIEW.md`, any modules listed in `.ai/PROJECT.md`, then `.ai/PROJECT.md` and `.ai/STATE.md`.
+1. Read this file, `REVIEW.md`, `OWNER.md`, any modules listed in `.ai/PROJECT.md`, then `.ai/PROJECT.md` and `.ai/STATE.md`.
 2. Retrieve the active Issue and PR from GitHub, including the full scope and approval boundaries. `STATE.md` can lag; GitHub is current.
 3. Summarize the state and the next step. A queued task is not permission to start it.
 

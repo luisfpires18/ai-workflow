@@ -1,0 +1,11 @@
+{
+  "enabledPlugins": {
+    "godot@awesome-gamedev-agent-skills": false,
+    "unity@awesome-gamedev-agent-skills": false,
+    "unreal@awesome-gamedev-agent-skills": false,
+    "other-engines@awesome-gamedev-agent-skills": false,
+    "ebitengine@awesome-gamedev-agent-skills": false,
+    "godot-agent-kit@godot-agent-kit": false,
+    "rpgmaker-mz@rpgmaker-mz-mcp": false
+  }
+}

@@ -2,47 +2,41 @@
 
 Claude runs this after publishing its report on the PR. Codex is the reviewer; Claude never writes or edits the verdict.
 
-## Command
-Run from the repository root, in the background (a review takes about a minute):
+## Run
+From the repository root, on the PR's head branch, pushed:
 
 ```bash
 mkdir -p .ai/tmp
-codex exec -m gpt-6-luna -c model_reasoning_effort="low" -s read-only \
-  -o .ai/tmp/codex-review.md "$(cat <<'EOF'
-<the prompt below, with <PR> and <ISSUE> filled in>
-EOF
-)"
-gh pr comment <PR> -F .ai/tmp/codex-review.md
+gh api repos/luisfpires18/ai-workflow/contents/scripts/review.sh -H "Accept: application/vnd.github.raw" > .ai/tmp/review.sh
+bash .ai/tmp/review.sh <PR> <ISSUE> [effort]
 ```
 
-- `-s read-only`: Codex cannot change files. Its sandbox has no network for `gh`, so it reads GitHub through its own GitHub connector.
-- `-o`: the final message is saved as written and posted unchanged, so the PR comment is Codex's own text.
-- `.ai/tmp/` must be in `.gitignore`.
-- Each repository may raise the effort in `.ai/PROJECT.md` (for example `medium` for risky changes).
+Run it in the background; a review takes about a minute, longer with media. Effort defaults to `low`; a repository may set another in `.ai/PROJECT.md` under "Review overrides".
 
-## Prompt
+Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached, `30` three failed runs, `2` setup error (the message says what to fix).
+
+## What the script does
+1. Checks that `gh` and `codex` exist and that the local branch is the PR head, matching origin.
+2. Counts earlier Codex reviews on the PR (comments starting with `<!-- codex-review -->`). At 5, it stops: cap reached.
+3. Saves the review inputs to `.ai/tmp/review/`: PR body and comments, diff, Issue, and this repository's `WORKFLOW.md` and `REVIEW.md`. Codex's GitHub access is unreliable (proxy refusals, connector 404s), so it reads only local files.
+4. Downloads images and videos from release tags linked in the PR into `.ai/tmp/media/`, and turns each video into sampled frames (one every 5 s, at most 24) with ffmpeg. Codex cannot fetch release assets itself, but it can view local images (tested 2026-11-10).
+5. Runs `codex exec -m gpt-6-luna -s read-only` with the review prompt, which ends in the block below.
+6. Posts Codex's text unchanged as a PR comment, marked so later rounds can count it.
+
+`.ai/tmp/` must be in `.gitignore`.
+
+## Verdict block
 ```text
-You are the independent reviewer for this repository. Read, from GitHub, the shared workflow
-luisfpires18/ai-workflow (WORKFLOW.md and REVIEW.md), then this repository's .ai/PROJECT.md and .ai/STATE.md.
-Read PR #<PR> (body, all comments, full diff) and Issue #<ISSUE>, including its scope and approval boundaries.
-
-Review the PR against the Issue:
-- Correctness of the changed code, including edge cases and failure paths.
-- Scope: nothing outside the Issue, nothing required missing.
-- Tests: the checks the project requires for a task, and whether the reported results support the claims.
-- Earlier review comments on this PR: are their required changes done?
-State for each check whether you inspected code, relied on a reported result, or executed something.
-
-End with exactly this block and nothing after it:
-
-REVIEW STATUS: ACCEPTED | NEED CHANGES | DECLINED   (keep exactly one)
+REVIEW STATUS: ACCEPTED | NEED CHANGES | DECLINED
 ROUND: <n> of 5
 SCOPE: <Issue/PR and approved scope reviewed>
 FINDINGS: <specific evidence; what was and was not verified>
 REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 ```
 
-## Acting on the verdict
-Claude reads the `REVIEW STATUS` line from `.ai/tmp/codex-review.md` and follows "Review" and "Close-out" in `WORKFLOW.md`. Count rounds from the earlier `REVIEW STATUS` comments on the PR. Hard cap: 5.
+## Counting and failures
+- Only a run that ends in a valid `REVIEW STATUS` block counts toward the cap of 5.
+- A run without one (crash, timeout, Codex unable to read an input) does not count and is not posted. The script retries up to 3 times, then exits `30`. Fix the cause if it is on Claude's side and run again; otherwise report the logs in `.ai/tmp/review/` to the owner.
+- Never review the work yourself in Codex's place, and never edit its verdict.
 
-If `codex` is missing, not signed in, or fails, report the exact error on the PR and to the owner. Do not review the work yourself in its place.
+Act on the result as `WORKFLOW.md` says under "Review" and "Close-out".

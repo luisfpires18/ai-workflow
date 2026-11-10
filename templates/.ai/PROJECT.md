@@ -9,6 +9,12 @@ Roadmap: <pinned roadmap Issue, tracker Issues, or GitHub Milestones>
 ## Shared workflow modules
 <list from luisfpires18/ai-workflow/modules, e.g. media, lorevolve-canon; or "None">
 
+## Skills
+Only these, chosen from `SKILLS.md` in luisfpires18/ai-workflow:
+- <skill, plugin or MCP server>: <what it is used for here>
+
+Plugins not listed are disabled for this repository in `.claude/settings.json` (`"enabledPlugins": { "<plugin>@<marketplace>": false }`), so their skills do not load.
+
 ## Commands
 - Build: `<command>`
 - Tests for a task: `<filtered test command>`
