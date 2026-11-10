@@ -22,7 +22,15 @@ The active Issue is the source of truth for what work is authorized.
 - **Implementation Issue:** start only when the owner directs it. That start authorizes the complete in-scope delivery: scoped commits, pushing the feature branch, opening and updating a draft PR, publishing required evidence, running the Codex review, making its in-scope corrections, and merging on ACCEPTED. Do not ask again for these routine steps unless the Issue withholds them.
 - **Unclear scope or a real blocker:** do the authorized independent work first, publish the findings and the exact decision needed, then ask only that decision.
 
-The start authorization carries across sessions. A review verdict neither revokes nor creates it. Changing scope, deploying and starting another Issue or milestone always need the owner.
+The start authorization carries across sessions. A review verdict neither revokes nor creates it. Changing scope, deploying and starting another milestone always need the owner.
+
+## Milestone run
+The owner approves at milestone boundaries only. "Start milestone #N" (the tracker Issue) authorizes every child task in that tracker, in checklist order, without further owner direction:
+- Each task follows this workflow: branch, implement, test, report, Codex review, close-out.
+- Planning tasks inside the milestone: Codex ACCEPTED counts as the owner's approval; merge and continue. Open numbers stay marked TBD.
+- After a close-out, start the next unticked task in the tracker. Skip a task whose dependency is blocked; take it up again once the blocker clears.
+- A stop (5-review cap, 3 failed Codex runs, DECLINED, a scope change, or a real blocker) halts only that task: report it on its PR or Issue and continue with the next independent task.
+- When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD) and stop. Closing the milestone and starting the next one need the owner.
 
 ## Plan
 Discuss scope, acceptance criteria, tests and evidence. A plan is approved only when the owner says so. The owner creates or approves the Issue.
@@ -30,7 +38,7 @@ Discuss scope, acceptance criteria, tests and evidence. A plan is approved only 
 ## Implement
 - Check `git status` first. Preserve unrelated work: never stash, reset, delete or commit it.
 - Use a feature branch targeting the integration branch named in `.ai/PROJECT.md`. Never change the branch strategy.
-- Run the checks `.ai/PROJECT.md` prescribes for a task, interactively. No background or autonomous Claude runs beyond this workflow.
+- Run the checks `.ai/PROJECT.md` prescribes for a task, A milestone run may continue unattended; nothing outside this workflow may.
 - Report each verification level separately (for example compile, automated tests, runtime check, visual inspection, packaged build). Passing one never proves another.
 
 ## Evidence and handoff
@@ -42,13 +50,13 @@ Mark each check as personally executed, reported, code inspection, image-inspect
 
 ## Review
 After publishing the report, Claude runs the Codex review as described in `REVIEW.md`. Codex's verdict is the review decision:
-- **ACCEPTED:** go to close-out. Exception: for an investigation or planning Issue, or any Issue whose acceptance criteria require owner approval, ACCEPTED only means the plan is complete and in scope. Mark the PR ready, ask the owner to approve, and merge only after the owner says so.
+- **ACCEPTED:** go to close-out. Exception: for an investigation or planning Issue, or any Issue whose acceptance criteria require owner approval, ACCEPTED only means the plan is complete and in scope. Mark the PR ready, ask the owner to approve, and merge only after the owner says so. During a milestone run, ACCEPTED is the approval (see "Milestone run").
 - **NEED CHANGES:** the verdict itself authorizes the listed in-scope corrections. Make them, verify them, push, report on the PR, and review again.
 - **DECLINED:** stop and report to the owner.
 
 A correction that would change scope, deploy, or start another task is never made from a verdict; report it to the owner instead.
 
-**Hard cap: 5 reviews per PR.** If the 5th review is not ACCEPTED, stop: something is wrong with the task, the Issue or the review. Report the full history to the owner and wait.
+**Hard cap: 5 reviews per PR.** If the 5th review is not ACCEPTED, stop: something is wrong with the task, the Issue or the review. Report the full history to the owner and wait (in a milestone run, move on to the next independent task).
 
 ## Close-out
 On ACCEPTED, Claude does, without asking:
@@ -57,7 +65,7 @@ On ACCEPTED, Claude does, without asking:
 3. Update `.ai/STATE.md` (current and next pointers) in the same PR before merging, or in a small follow-up commit if the PR is already merged.
 4. Report the merge and the next queued task to the owner.
 
-Then stop. Starting the next task still needs the owner's direction. Deployments, scope changes, repository settings, and deleting branches, releases or evidence always need explicit owner direction.
+Then stop, unless a milestone run is active: then start the next task. Deployments, scope changes, repository settings, and deleting branches, releases or evidence always need explicit owner direction.
 
 ## Record locations
 Roadmap and milestones: GitHub Issues as named in `.ai/PROJECT.md`. Approved task plans: Issues. Reports, evidence and reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: `.ai/DECISIONS.md` or the linked Issues. Project facts and commands: `.ai/PROJECT.md`.
