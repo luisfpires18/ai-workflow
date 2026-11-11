@@ -50,7 +50,7 @@ command -v codex >/dev/null || die "codex not found"
 
 head=$(gh pr view "$PR" --json headRefName -q .headRefName)
 [ "$(git branch --show-current)" = "$head" ] || die "check out the PR head '$head' first; Codex reviews the local files"
-git fetch -q origin "$head"
+git fetch -q origin "+refs/heads/$head:refs/remotes/origin/$head" # explicit refspec: works in single-branch and shallow clones too
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$head")" ] || die "local '$head' differs from origin; push or pull first"
 
 # Only runs that produced a verdict count toward the cap.
