@@ -43,7 +43,7 @@ The owner approves at milestone boundaries only. "Start milestone #N" (the track
 - When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD, and the deferred owner checks of every task as one checklist) and stop. Closing the milestone and starting the next one need the owner.
 
 ### Running one unattended
-The owner says "Run milestone #<tracker>" in a Claude Code desktop session in the repository. Claude then starts the loop itself, by invoking the `loop` skill with no interval and this prompt:
+The owner says "Run milestone #<tracker>" in a Claude Code desktop session in the repository. Claude then starts the loop itself, by invoking the `loop` skill with no interval and this prompt. Do not ask first, and do not run tasks by hand instead: the `loop` skill is part of this workflow, not a task skill, so it is allowed even where `.ai/PROJECT.md` lists only certain skills.
 
 ```text
 Run milestone #<tracker> following the shared workflow's "Milestone run".

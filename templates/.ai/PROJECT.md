@@ -11,7 +11,7 @@ Roadmap: <pinned roadmap Issue, tracker Issues, or GitHub Milestones>
 
 ## Skills
 Only these, chosen from `SKILLS.md` in luisfpires18/ai-workflow:
-- Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, `tech-debt-audit`.
+- Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, `tech-debt-audit`, and the built-in `loop` skill for milestone runs.
 - <skill, plugin or MCP server>: <what it is used for here>
 
 Plugins not listed are disabled for this repository in `.claude/settings.json` (`"enabledPlugins": { "<plugin>@<marketplace>": false }`), so their skills do not load.
