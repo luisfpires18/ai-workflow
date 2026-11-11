@@ -110,8 +110,8 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
-| **Impeccable** | 🟢 Installed, local upload v4.3.1 | 🟩 Keep. Reinstall from repo to get updates | [repo](https://github.com/pbakaus/impeccable) | 🔍 Signals only: Apache-2.0, 106k stars | Frontend design | Design, critique, audit and polish of interfaces. |
-| **Taste Skill** | 🟢 Installed, local upload v1.0.0 | 🟩 Keep. Reinstall from repo to get updates | [repo](https://github.com/Leonxlnx/taste-skill) | 🔍 Signals only: MIT, 112k stars | Frontend design | Anti-template frontend design rules. |
+| **Impeccable** | 🟢 Installed, local upload v4.3.1 (VICTUS); `impeccable@impeccable` marketplace plugin (UFO) | 🟩 Keep. Reinstall from repo to get updates | [repo](https://github.com/pbakaus/impeccable) | 🔍 Signals only: Apache-2.0, 106k stars | Frontend design | Design, critique, audit and polish of interfaces. |
+| **Taste Skill** | 🟢 Installed, local upload v1.0.0 (VICTUS); `taste-skill@taste-skill` marketplace plugin (UFO) | 🟩 Keep. Reinstall from repo to get updates | [repo](https://github.com/Leonxlnx/taste-skill) | 🔍 Signals only: MIT, 112k stars | Frontend design | Anti-template frontend design rules. |
 | **frontend-design** | 🟢 Installed, enabled | 🟩 Keep. Clean up stale project entries | [repo](https://github.com/anthropics/claude-plugins-official) | 🏅 Official | Frontend design | Anthropic design guidance. |
 | **superdesign** | 🟢 Installed, enabled | 🟩 Keep if used | [repo](https://github.com/anthropics/claude-plugins-official) | 🔍 Listed in official marketplace | Frontend design | Design workflow plugin. |
 | **ui-ux-pro-max** | 🟢 Installed, enabled | 🟩 Keep if used, overlaps Impeccable and Taste | [repo](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | 🔍 Signals only: MIT, 147k stars | UI and UX | Searchable styles, palettes and UX rules. |
