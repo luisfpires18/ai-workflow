@@ -51,6 +51,13 @@ command -v codex >/dev/null || die "codex not found"
 head=$(gh pr view "$PR" --json headRefName -q .headRefName)
 [ "$(git branch --show-current)" = "$head" ] || die "check out the PR head '$head' first; Codex reviews the local files"
 git fetch -q origin "+refs/heads/$head:refs/remotes/origin/$head" # explicit refspec: works in single-branch and shallow clones too
+base_ref=$(gh pr view "$PR" --json baseRefName -q .baseRefName)
+git fetch -q origin "+refs/heads/$base_ref:refs/remotes/origin/$base_ref"
+# The diff comes from git: gh pr diff refuses PRs with more than 300 files (HTTP 406).
+pr_diff() { # pr_diff [git diff options]
+  if git merge-base "origin/$base_ref" HEAD >/dev/null 2>&1; then git diff "$@" "origin/$base_ref...HEAD"
+  else gh pr diff "$PR" "$@"; fi # shortcut: shallow clones lack the merge base; gh still caps at 300 files
+}
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$head")" ] || die "local '$head' differs from origin; push or pull first"
 
 # Only runs that produced a verdict count toward the cap.
@@ -66,7 +73,7 @@ media="$(pwd -W 2>/dev/null || pwd)/.ai/tmp/media" # absolute, in Windows form u
 rm -rf "$dir" "$media"
 mkdir -p "$dir" "$media"
 gh pr view "$PR" --json title,body,comments,reviews,headRefName,headRefOid > "$dir/pr.json"
-gh pr diff "$PR" > "$dir/pr.diff"
+pr_diff > "$dir/pr.diff"
 if [ "$ISSUE" = none ]; then
   echo '{"note":"No Issue: owner-directed PR. The PR body states the scope."}' > "$dir/issue.json"
 else
@@ -105,7 +112,7 @@ for tag in $tags; do
   index_folder "$media/release/$tag" "release $tag"
 done
 # 2. Media the PR adds or changes in the repository (copied from the checked-out head).
-{ gh pr diff "$PR" --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' || true; } | while IFS= read -r f; do
+{ pr_diff --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' || true; } | while IFS= read -r f; do
   [ -f "$f" ] || continue # deleted by the PR
   mkdir -p "$media/pr/$(dirname "$f")"
   cp "$f" "$media/pr/$f"
