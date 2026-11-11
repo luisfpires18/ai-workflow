@@ -8,16 +8,14 @@ Follow these steps in order. Each step is idempotent: check first, and skip what
 1. **Check the basics.** Run `gh auth status`, `node -v`, `python --version`, `ffmpeg -version`, `codex --version`, `claude --version`. Install anything missing with the `winget` and `npm` lines in "Tools". `gh auth login` and `codex login` open a browser: ask the owner to complete them, then continue.
 2. **Get this repository.** `gh repo clone luisfpires18/ai-workflow` into a temporary folder (not a project folder).
 3. **Plugins.** Read `claude plugin marketplace list` and `claude plugin list`. Add each missing marketplace and install each missing plugin from "Plugins". Run one `install` per plugin.
-4. **Taste and Impeccable** (gap: on VICTUS they were uploaded by hand). Install them from their repositories:
-   - If the repository is a plugin marketplace: `claude plugin marketplace add <repo>` then `claude plugin install <name>@<marketplace>`.
-   - Otherwise copy its skill folder(s) into `~/.claude/skills/`.
-   Then compare the new IDs with `taste-skill@local-desktop-app-uploads` and `impeccable@local-desktop-app-uploads` in `presets/*/.claude/settings.json`. If they differ, add the new IDs to every preset (true in `web`, false elsewhere), keep the old ones, and push to `main` with a note in `SKILLS.md`.
+4. **Taste and Impeccable.** Both repositories are plugin marketplaces (confirmed on UFO, 2026-11-11):
+   `claude plugin marketplace add Leonxlnx/taste-skill`, `claude plugin install taste-skill@taste-skill`, `claude plugin marketplace add pbakaus/impeccable`, `claude plugin install impeccable@impeccable`. The presets already list these IDs. Skip any plugin already installed under `@local-desktop-app-uploads` only if the owner says so; otherwise install the marketplace one.
 5. **Standalone skills.** For each row in "Standalone skills", skip it if `~/.claude/skills/<name>` exists. Otherwise:
    - `npx skills add <repo>` for the skills-CLI rows;
    - `git clone` or download the listed folder for the GitHub rows;
    - copy from this repository's `skills/` folder for the rows marked "this repo". These have no public source, so this repository holds the copy.
 6. **MCP servers.** Read `claude mcp list`. Add Meshy and Azure if missing. For `unity-mcp` and `godot-playtest`, add them only if the tool is installed on this PC (Unity's AI package; the godot-playtest repository); otherwise list them in the report as skipped.
-7. **Keys.** Never type or invent API keys. List what needs one (Meshy, ElevenLabs) and ask the owner to set it.
+7. **Keys.** Never type or invent API keys. List what needs one (Meshy, ElevenLabs) and ask the owner to set it. If a key is found stored as plain text in a config file (for example `~/.codex/config.toml`), report it so the owner can move it to an environment variable.
 8. **Codex config.** If `~/.codex/config.toml` is missing, create it with the defaults in "Tools".
 9. **Memory.** Claude memory does not move between PCs. Do not recreate it; the durable rules are in `OWNER.md` and `WORKFLOW.md`.
 10. **Verify and report.** Re-run `claude plugin list`, `claude mcp list` and `ls ~/.claude/skills`, compare with this file, and report to the owner: installed, already present, skipped and why, and what still needs the owner (logins, keys). Changes take effect in a new Claude session.
@@ -74,7 +72,11 @@ Plugins (one `install` each):
 
 Not needed (off in every preset): `gamedev`, `ebitengine`, `other-engines`, `web-engines`, `playwright`, `security-guidance`.
 
-**Taste and Impeccable** sources: https://github.com/Leonxlnx/taste-skill, https://github.com/pbakaus/impeccable.
+**Taste and Impeccable**: see step 4 (marketplace plugins `taste-skill@taste-skill`, `impeccable@impeccable`). VICTUS still has the older hand uploads (`@local-desktop-app-uploads`); the presets list both IDs.
+
+**Unreal Engine Skills** may already be installed from `claude-plugins-official` under the same plugin; one copy is enough.
+
+**Duplicates to avoid:** `ponytail@local-desktop-app-uploads` (an old upload) next to `ponytail@ponytail`; keep only `ponytail@ponytail`.
 
 
 ## Standalone skills
@@ -82,13 +84,13 @@ Not needed (off in every preset): `gamedev`, `ebitengine`, `other-engines`, `web
 |---|---|
 | `web-design-guidelines` | `npx skills add vercel-labs/agent-skills` |
 | `awesome-design-md` | `npx skills add wearescientist/awesome-design-md` |
-| `playwright-cli` | `npx skills add microsoft/playwright-cli` |
+| `playwright-cli` | `npx skills add microsoft/playwright-cli` (it also adds a skill named `dev`, for working on the playwright-cli repository itself; remove it if unwanted) |
 | PixiJS (27, `pixijs*`) | `npx skills add pixijs/pixijs-skills` |
 | GameDevelopmentAudit (11: `game-feel-audit`, `elegance-audit`, `emotion-engine-audit`, `skill-curve-audit`, `reward-psychology-audit`, `decision-flow-audit`, `game-interface-audit`, `multiplayer-dynamics-audit`, `game-design-director`, `game-narrative-tools`, `playtest-protocol`) | https://github.com/Lagunaswift/GameDevelopmentAudit |
 | `game-review` | https://github.com/fagemx/gstack-game/tree/main/skills/game-review |
 | Godot genre skills (7: `godot-ability-system`, `godot-audio-systems`, `godot-combat-system`, `godot-genre-action-rpg`, `godot-genre-rts`, `godot-procedural-generation`, `godot-tilemap-mastery`) | https://github.com/thedivergentai/Game-Dev-Agentic-Skills |
 | `blender-image-to-3d` | https://github.com/majidmanzarpour/blender-game-skills |
-| ElevenLabs `sound-effects`, `music`, `text-to-speech`, `setup-api-key` | https://github.com/elevenlabs/skills |
+| ElevenLabs `sound-effects`, `music`, `text-to-speech`, `setup-api-key` | https://github.com/elevenlabs/skills (`setup-api-key` contains a symbolic link: copy with links followed, for example `cp -rL`) |
 | `tech-debt-audit` | `curl -o ~/.claude/skills/tech-debt-audit/SKILL.md https://raw.githubusercontent.com/ksimback/tech-debt-skill/main/SKILL.md` (create the folder first) |
 | `huashu-design` | `git clone https://github.com/alchaincyf/huashu-design ~/.claude/skills/huashu-design` |
 | `code-audit`, animation and UI pack (`animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `improve-animations`, `review-animations`, `find-animation-opportunities`, `emil-design-eng`, `apple-design`, `ask-sonner`, `break-ui`, `pick-ui-library`, `prototype`, `mobile-native`, `write-swift`) | this repo: copy `skills/<name>` to `~/.claude/skills/<name>` |
