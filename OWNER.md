@@ -3,7 +3,7 @@
 Apply in every repository unless its `.ai/PROJECT.md` says otherwise. Project-specific rules (names, test policy) stay in that project.
 
 - **Do the authorized steps; don't ask again.** If the Issue, a start instruction or a Codex ACCEPTED already covers a step, do it. Ask only for decisions the workflow reserves to the owner.
-- **Codex ACCEPTED means merge.** Merge, close the Issue, tick its tracker, update STATE.md, then stop before the next task.
+- **Codex ACCEPTED means merge** into the integration branch, even when that deploys a dev site: the owner tests on dev and approves each production release.
 - **Keep checks proportionate.** During a task, run only the tests for the area you touched. Full suites and builds run at the end of a milestone unless the project says otherwise.
 - **No performance measurement until asked.** No profiling, frame-time tables or memory budgets in early milestones.
 - **Never risk the machine.** Avoid heavy operations (clean reimports, full rebuilds) unless the owner asks; they have crashed this PC before.

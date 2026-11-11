@@ -96,7 +96,9 @@ On ACCEPTED, Claude does, without asking:
 3. Update `.ai/STATE.md` (current and next pointers) in the same PR before merging, or in a small follow-up commit if the PR is already merged.
 4. Report the merge and the next queued task to the owner.
 
-Then stop, unless a milestone run is active: then start the next task. Deployments, scope changes, repository settings, and deleting branches, releases or evidence always need explicit owner direction.
+Where merging into the integration branch deploys a dev or staging environment (for example a `dev` branch with its own site), that deploy is part of the merge and allowed. Releasing to production always needs the owner, after they have tested on dev.
+
+Then stop, unless a milestone run is active: then start the next task. Deployments to production, scope changes, repository settings, and deleting branches, releases or evidence always need explicit owner direction.
 
 ## Record locations
 Roadmap and milestones: GitHub Issues as named in `.ai/PROJECT.md`. Approved task plans: Issues. Reports, evidence and reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: `.ai/DECISIONS.md` or the linked Issues. Project facts and commands: `.ai/PROJECT.md`.
