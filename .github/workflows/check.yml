@@ -20,3 +20,5 @@ jobs:
         run: python3 -c "import json; p=json.load(open('presets/web/.claude/settings.json'))['enabledPlugins']; assert p['taste-skill@local-desktop-app-uploads'] and p['impeccable@local-desktop-app-uploads']"
       - name: Files referenced by CLAUDE.md template exist
         run: for f in WORKFLOW.md REVIEW.md OWNER.md SKILLS.md SETUP.md; do test -f "$f"; done
+      - name: No backticks in the review prompt (they run as commands in the unquoted heredoc)
+        run: "! sed -n '/^prompt=$(cat <<EOF/,/^EOF/p' scripts/review.sh | grep -n '`'"
