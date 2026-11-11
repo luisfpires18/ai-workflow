@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Runs one Codex review of a PR, as REVIEW.md describes, and posts it on the PR.
-# Usage: review.sh <PR> <ISSUE|none> [effort]     (run from the repository root, on the PR's head branch)
+# Usage: review.sh <PR> [ISSUE|none] [effort]     (run from the repository root, on the PR's head branch)
 # Use "none" only for owner-directed PRs without an Issue; the PR body is then the scope.
 # Exit: 0 ACCEPTED, 10 NEED CHANGES, 11 DECLINED, 20 cap reached, 30 failed runs, 2 usage/setup error.
 set -euo pipefail
 
 PR=${1:?usage: review.sh <PR> <ISSUE> [effort]  |  review.sh --usage}
-ISSUE=${2:-}
+ISSUE=${2:-none} # no Issue: the PR body states the scope
 EFFORT=${3:-low}
 MODEL=gpt-6-luna
 CAP=15
@@ -38,7 +38,6 @@ if limits:
 PY
 }
 [ "$PR" = --usage ] && { codex_usage; exit 0; }
-[ -n "$ISSUE" ] || die "usage: review.sh <PR> <ISSUE|none> [effort]"
 
 # The folder belongs to one session at a time (scripts/session.sh). Refuse to run for another session.
 if [ -f .ai/tmp/session.lock ] && [ -n "${AI_SESSION:-}" ] && [ "$(cut -d' ' -f1 .ai/tmp/session.lock)" != "$AI_SESSION" ]; then

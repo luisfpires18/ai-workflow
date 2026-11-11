@@ -8,7 +8,7 @@ From the repository root, on the PR's head branch, pushed:
 ```bash
 mkdir -p .ai/tmp
 gh api repos/luisfpires18/ai-workflow/contents/scripts/review.sh -H "Accept: application/vnd.github.raw" > .ai/tmp/review.sh
-AI_SESSION=<your session id> [MILESTONE_RUN=<tracker>] bash .ai/tmp/review.sh <PR> <ISSUE> [effort]
+AI_SESSION=<your session id> [MILESTONE_RUN=<tracker>] bash .ai/tmp/review.sh <PR> [ISSUE|none] [effort]   # no Issue: omit it or pass none; the PR body is the scope
 bash .ai/tmp/review.sh --usage        # Codex plan usage and the weekly reset time
 ```
 
