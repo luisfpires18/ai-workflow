@@ -12,6 +12,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
 | `scripts/session.sh` | Lets one Claude session hold a repository folder at a time |
 | `scripts/review.sh` | Runs one Codex review of a PR and posts it |
+| `scripts/sync-preset.sh` | Merges the current preset into a repository's `.claude/settings.json` as a reviewed PR (run after any plugin install) |
 | `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |
 | `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
 | `modules/` | Optional rules a repository opts into from its `.ai/PROJECT.md` |
@@ -40,6 +41,7 @@ Edit it here, once. Every repository reads the current version at the start of e
 | `Status of milestone #<tracker>.` | Tasks done, in review, blocked, and the next one |
 | `Start #<issue>.` | One task through the full flow: branch, implement, test, report, Codex review, merge |
 | `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` on that PR and acts on the verdict |
+| `Sync presets to all repos.` | Runs `scripts/sync-preset.sh` for every repository: one reviewed PR each |
 | `Adopt ai-workflow in <repo> with the <preset> preset.` | Runs `scripts/adopt.sh`, then finishes the migration by hand (CLAUDE.md, PROJECT.md, old WORKFLOW.md) |
 | `I installed <plugin/skill/MCP>; record it.` | Updates `SKILLS.md`, `SETUP.md` and the presets |
 | `Change the shared rule: <rule>.` | Edits this repository; every project picks it up in its next session |
