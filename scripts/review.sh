@@ -122,7 +122,7 @@ media_line="There is no evidence media for this PR."
 prompt=$(cat <<EOF
 You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
 Read the shared workflow in .ai/tmp/review/: WORKFLOW.md, REVIEW.md, OWNER.md, and the modules in
-.ai/tmp/review/modules/ that .ai/PROJECT.md lists. Then read .ai/PROJECT.md and .ai/STATE.md.
+.ai/tmp/review/modules/ that .ai/PROJECT.md lists. Then read .ai/PROJECT.md and the state file it names (.ai/STATE.md unless PROJECT.md says otherwise, for example a root STATE.md).
 Read PR #$PR from .ai/tmp/review/pr.json (body, all comments) and .ai/tmp/review/pr.diff, and Issue #$ISSUE from
 .ai/tmp/review/issue.json, including its scope and approval boundaries. The checked-out branch is the PR's head.
 $media_line
