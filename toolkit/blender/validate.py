@@ -350,9 +350,35 @@ def texture_issues(path, size=None, color_space="Non-Color", allow_flat=False):
 MAX_OFF_LENGTH = 0.02   # share of *smooth* pixels that may fall outside unit length
 MAX_EDGE_SHARE = 0.5    # above this, neighbouring pixels disagree everywhere and it is not a normal map
 EDGE_ANGLE = 20.0       # degrees between neighbouring normals that marks a pixel as sitting on an edge
+MIN_MEDIAN_Z = 0.5      # a tangent-space map faces out of the surface; see normal_map_issues
 
 
-def normal_map_issues(path, reference=None, size=None):
+def _uv_coverage(obj, width, height):
+    """The set of pixels the UVs actually cover, by filling each UV triangle.
+
+    Outside them a bake holds margin bleed: colours dilated outward so a filtered sample at an
+    island's edge does not pick up the background. Where two islands' bleeds meet, the values blend
+    into vectors that are nobody's normal, and no renderer ever samples them. Judging them tells you
+    nothing about the asset, so the checks are confined to what the mesh uses."""
+    covered = set()
+    for _face, triangle in _uv_triangles(obj):
+        points = [(u * width, v * height) for u, v in triangle]
+        lowest, highest = min(p[1] for p in points), max(p[1] for p in points)
+        for y in range(max(0, int(lowest)), min(height, int(highest) + 1)):
+            centre = y + 0.5
+            crossings = []
+            for i in range(3):
+                (x0, y0), (x1, y1) = points[i], points[(i + 1) % 3]
+                if (y0 <= centre < y1) or (y1 <= centre < y0):
+                    crossings.append(x0 + (centre - y0) * (x1 - x0) / (y1 - y0))
+            if len(crossings) < 2:
+                continue
+            for x in range(max(0, int(min(crossings))), min(width, int(max(crossings)) + 1)):
+                covered.add((x, y))
+    return covered
+
+
+def normal_map_issues(path, reference=None, size=None, obj=None):
     """A tangent-space normal map: vectors of unit length pointing out of the surface (+Z), stored as linear data.
 
     Orientation cannot be judged from an arbitrary map: both the OpenGL and the DirectX convention produce
@@ -381,9 +407,12 @@ def normal_map_issues(path, reference=None, size=None):
         # a blend of unit vectors has length at most one. So edge pixels keep a bound of their own, the ceiling
         # of the same band, while the full rule stays on every other pixel.
         limit = math.cos(math.radians(EDGE_ANGLE))
+        covered = _uv_coverage(obj, width, height) if obj is not None else None
         inside, smooth, edge_lengths = [], [], []
         for y in range(height):
             for x in range(width):
+                if covered is not None and (x, y) not in covered:
+                    continue
                 here = vector(x, y)
                 if here is None:
                     continue
@@ -418,10 +447,15 @@ def normal_map_issues(path, reference=None, size=None):
         if len(edge_lengths) > len(inside) * MAX_EDGE_SHARE:
             issues.append(f"{len(edge_lengths)} of {len(inside)} pixels disagree with their neighbours by more "
                           f"than {EDGE_ANGLE:.0f} degrees, so this is not a normal map")
-        facing = sum(1 for _, _, z in inside if z < 0)
-        if facing > len(inside) * 0.1:
-            issues.append(f"{facing} of {len(inside)} normals point into the surface, so this is not a "
-                          f"tangent-space normal map")
+        # Counting the normals that point inward is the wrong question: a groove wall or a bevel stands near
+        # vertical, where z is about zero and noise decides its sign, so a perfectly good map of carved
+        # geometry has plenty. What a tangent-space map cannot have is a surface facing inward *overall*.
+        # Measured on this toolkit's own output: a carved bracket's median z is 1.000 with 18.6 per cent of its
+        # normals below zero, the same map with z inverted is -1.000, and random noise is -0.012.
+        middle = sorted(z for _, _, z in inside)[len(inside) // 2]
+        if middle < MIN_MEDIAN_Z:
+            issues.append(f"the median normal leans {middle:+.2f} out of the surface; a tangent-space map "
+                          f"faces outward, so this is inverted, object-space, or not a normal map")
         if reference is not None:
             issues += _orientation_issues(path, reference)
         return issues
@@ -1023,14 +1057,36 @@ def fbx_issues(path, obj, tolerance=1e-4):
     return issues
 
 
-def asset_report(obj, bounds=None, tolerance=0.001, materials=(), max_triangles=None, closed=True):
-    """Every mesh check in one dict {check: [issues]}; see passed()."""
+def asset_report(obj, bounds=None, tolerance=0.001, materials=(), max_triangles=None, closed=True,
+                 shells=None, interior_faces=True, self_intersection=False, max_ngon=None,
+                 intersection_limit=DEFAULT_INTERSECTION_LIMIT):
+    """Every mesh check in one dict {check: [issues]}; see passed().
+
+    The geometry checks Phase 3 added are opt-in to different degrees, because what counts as a fault depends on
+    what the asset is:
+
+    - `interior_faces` is on, since a face sealed inside a mesh is wrong whatever the asset.
+    - `shells` takes the number of pieces the build expects, and is skipped when it is not given: a row of
+      rivets is many pieces on purpose.
+    - `self_intersection` is **off** by default. It is right for a carved solid and wrong for an asset built
+      from parts that overlap where they join: the v0.1 hammer reports 178 crossing pairs because its head
+      surrounds its handle. Turning it on is the build saying it made one solid, not several pushed together.
+    - `max_ngon` is skipped unless given, since an n-gon is a problem for some engines and not others.
+    """
     report = {"mesh": mesh_issues(obj, closed), "transforms": transform_issues(obj),
               "materials": material_issues(obj, materials), "uvs": uv_issues(obj)}
     if bounds:
         report["bounds"] = bounds_issues(obj, *bounds, tolerance)
     if max_triangles:
         report["triangles"] = budget_issues(obj, max_triangles)
+    if interior_faces:
+        report["interior_faces"] = interior_face_issues(obj)
+    if shells is not None:
+        report["shells"] = shell_issues(obj, shells)
+    if self_intersection:
+        report["self_intersection"] = self_intersection_issues(obj, limit=intersection_limit)
+    if max_ngon is not None:
+        report["ngons"] = ngon_issues(obj, max_ngon)
     return report
 
 

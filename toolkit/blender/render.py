@@ -137,6 +137,24 @@ def render(path):
     return path
 
 
+def detail_views(objects, out_dir, name, regions, views=("three_quarter",)):
+    """Close views of named parts of an asset, so the same crop comes back every run.
+
+    `regions` maps a name to the world box (lo, hi) to frame, which is what makes the view repeatable: a crop
+    chosen by eye drifts between runs, and an engraving has to be looked at the size it will be seen. Returns
+    {region: [paths]}, which the manifest records alongside the reference views.
+    """
+    camera = bpy.context.scene.camera
+    out = {}
+    for region, (lo, hi) in regions.items():
+        paths = []
+        for view in views:
+            frame(camera, lo, hi, view, margin=1.0)
+            paths.append(render(Path(out_dir) / f"{name}_{region}_{view}.png"))
+        out[region] = paths
+    return out
+
+
 def comparison_views(obj, out_dir, name, baked_material, views=("three_quarter",), detail=None,
                      detail_view="three_quarter"):
     """Render the same views twice, with the object's own materials and with one driven by its baked maps.
