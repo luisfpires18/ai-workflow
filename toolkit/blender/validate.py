@@ -647,7 +647,8 @@ def self_intersection_issues(obj, limit=DEFAULT_INTERSECTION_LIMIT, cells=16):
 
 
 def _triangles_cross(a, b):
-    """True when two triangles in 3D intersect: an edge of one passes through the face of the other."""
+    """True when two triangles in 3D intersect: an edge of one passes through the face of the other, or the two
+    lie in one plane and cover the same area, which is duplicated or doubled-back geometry."""
     for triangle, other in ((a, b), (b, a)):
         normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0])
         if normal.length_squared < 1e-24:
@@ -655,6 +656,11 @@ def _triangles_cross(a, b):
         normal.normalize()
         offset = normal.dot(triangle[0])
         sides = [normal.dot(point) - offset for point in other]
+        if all(abs(s) <= 1e-9 for s in sides):
+            # Coplanar: there is no side to change, so an edge test sees nothing. Two faces in one plane that
+            # cover the same area are a real failure, a duplicate face or a surface folded onto itself, and they
+            # z-fight in every engine. Flatten both into that plane and use the 2D test.
+            return _overlapping(_flatten(triangle, normal), _flatten(other, normal))
         if all(s > 1e-9 for s in sides) or all(s < -1e-9 for s in sides):
             return False  # the other triangle is wholly on one side: they cannot meet
         for i in range(3):
@@ -665,6 +671,14 @@ def _triangles_cross(a, b):
             if _inside(triangle, point, normal):
                 return True
     return False
+
+
+def _flatten(triangle, normal):
+    """A triangle in its own plane as 2D points: drop the axis the plane faces most squarely, which is the one
+    that loses the least."""
+    drop = max(range(3), key=lambda i: abs(normal[i]))
+    keep = [i for i in range(3) if i != drop]
+    return tuple((point[keep[0]], point[keep[1]]) for point in triangle)
 
 
 def _inside(triangle, point, normal):

@@ -222,6 +222,29 @@ class GeometryChecks(unittest.TestCase):
         self.assertEqual(validate.mesh_issues(crossing, closed=False), [])  # v0.2 sees nothing wrong here
         self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(crossing)))
 
+    def test_overlapping_coplanar_faces_are_found(self):
+        """Two faces in one plane covering the same ground never cross an edge, so the edge test alone sees
+        nothing. They are a duplicate face or a surface folded onto itself, and they z-fight in every engine."""
+        doubled = geo.mesh_object(
+            "doubled",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0),  # one triangle
+             (0.2, 0.2, 0), (1.2, 0.2, 0), (0.2, 1.2, 0)],  # another in the same plane, distinct vertices
+            [(0, 1, 2), (3, 4, 5)])
+        self.assertEqual(validate.mesh_issues(doubled, closed=False), [])  # topology alone sees nothing wrong
+        self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(doubled)))
+
+        apart = geo.mesh_object(
+            "apart",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0), (2, 2, 0), (3, 2, 0), (2, 3, 0)],
+            [(0, 1, 2), (3, 4, 5)])
+        self.assertEqual(validate.self_intersection_issues(apart), [])  # same plane, no shared ground
+
+        stacked = geo.mesh_object(
+            "stacked",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 0.5), (1, 0, 0.5), (0, 1, 0.5)],
+            [(0, 1, 2), (3, 4, 5)])
+        self.assertEqual(validate.self_intersection_issues(stacked), [])  # parallel planes never meet
+
     def test_self_intersection_is_found_on_a_rotated_object(self):
         """The grid has to be built in world space: two corners of the local box do not span a rotated object."""
         crossing = geo.export_copy([geo.box("a", (0.1, 0.1, 0.1)),
