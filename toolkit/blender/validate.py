@@ -174,10 +174,74 @@ FBX_AXES = {"UpAxis": 1, "UpAxisSign": 1, "FrontAxis": 2, "FrontAxisSign": 1, "C
             "UnitScaleFactor": 100.0}
 
 
+def _to_blender(x, y, z):
+    """FBX axes back to Blender's: the inverse of up Y, front Z."""
+    return (x, -z, y)
+
+
+def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
+    """Compare the exported corner normals with the source mesh's, allowing max_angle degrees of difference.
+
+    Both sides are grouped by vertex position (rounded to `decimals`, so 10 um by default), because export may
+    reorder vertices and split polygons while keeping each corner's position and normal. Positions and normals are
+    float64 in the file, so the rounded keys match on both sides.
+
+    A mesh of triangles (what `geometry.export_copy` makes) round-trips to within 0.02 degrees. On a mesh with
+    larger polygons the exporter triangulates and recomputes the normals, which differs from Blender's own corner
+    normals by a degree or two on non-planar polygons; hence the tolerance. It still catches inverted normals
+    (180 degrees), flat shading exported as smooth or the reverse, and axis mistakes (90 degrees).
+    """
+    layer = {e.id: e for e in data[b"LayerElementNormal"].elems}
+    mapping = layer[b"MappingInformationType"].props[0].decode()
+    if mapping != "ByPolygonVertex":
+        return [f"normals are mapped {mapping}, expected ByPolygonVertex"]
+    reference = layer[b"ReferenceInformationType"].props[0].decode()
+    values = layer[b"Normals"].props[0]
+    if reference == "IndexToDirect":
+        order = layer[b"NormalsIndex"].props[0]
+    elif reference == "Direct":
+        order = range(len(values) // 3)
+    else:
+        return [f"normals are stored {reference}, expected Direct or IndexToDirect"]
+    corners = data[b"PolygonVertexIndex"].props[0]
+    if len(order) != len(corners):
+        return [f"{len(order)} normals for {len(corners)} polygon corners"]
+
+    coords = data[b"Vertices"].props[0]
+    found = {}
+    for corner, index in zip(corners, order):
+        vertex = corner if corner >= 0 else ~corner  # the last corner of a polygon is stored as ~index
+        position = _to_blender(*(coords[3 * vertex + i] * scale for i in range(3)))
+        found.setdefault(tuple(round(c, decimals) for c in position), []).append(
+            _to_blender(*(values[3 * index + i] for i in range(3))))
+
+    mesh = _mesh(obj)
+    try:
+        wanted = {}
+        for index, loop in enumerate(mesh.loops):
+            key = tuple(round(c, decimals) for c in mesh.vertices[loop.vertex_index].co)
+            wanted.setdefault(key, []).append(tuple(mesh.corner_normals[index].vector))
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+    missing = [key for key in wanted if key not in found]
+    if missing:
+        return [f"{len(missing)} vertex positions have no exported normal, for example {missing[0]}"]
+    limit, worst, wrong = math.cos(math.radians(max_angle)), 0.0, 0
+    for key, normals in found.items():
+        for normal in normals:
+            closest = max((sum(a * b for a, b in zip(normal, other)) for other in wanted.get(key, ())), default=-1.0)
+            worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, closest)))))
+            wrong += closest < limit
+    return [f"{wrong} exported corner normals differ from the mesh by more than {max_angle} degrees "
+            f"(worst {worst:.1f})"] if wrong else []
+
+
 def fbx_issues(path, obj, tolerance=1e-4):
     """Read an FBX back with the parser bundled in Blender's FBX add-on (no import) and compare it with obj:
     FBX_AXES, an identity-transform model named like obj, the same triangles and bounds (Blender X, Y, Z as file
-    X, -Z, Y), the same materials, normals, a UV layer and obj's woo_* provenance properties."""
+    X, -Z, Y), the same materials, a UV layer, obj's woo_* provenance properties, and every corner normal compared
+    with the mesh's own (`_normal_issues`)."""
     from io_scene_fbx import parse_fbx
 
     root, _version = parse_fbx.parse(str(path))
@@ -228,6 +292,8 @@ def fbx_issues(path, obj, tolerance=1e-4):
                       f"expected {[round(c, 5) for c in want_lo]}..{[round(c, 5) for c in want_hi]}")
     issues += [f"no {layer.decode()[12:]} layer" for layer in (b"LayerElementNormal", b"LayerElementUV")
                if layer not in data]
+    if b"LayerElementNormal" in data:
+        issues += _normal_issues(data, obj, scale)
     in_file = {name(m) for m in children(objects, b"Material") if parent.get(m.props[0]) == model.props[0]}
     in_blender = {s.material.name for s in obj.material_slots if s.material}
     if in_file != in_blender:

@@ -9,13 +9,15 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | Module | Holds |
 |---|---|
 | `__init__.py` | `reset_scene()` (factory settings, metric units; refuses in an interactive Blender), `toolkit_commit()`, version |
-| `geometry.py` | `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked copy; sources stay editable) |
+| `geometry.py` | `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
 | `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`; `VIEWS`: front, back, side, top, three_quarter, isometric, plus a detail view of any box |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `budget_issues`, `fbx_issues`; `stats`, `fingerprint` |
+| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `budget_issues`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
+
+Export meshes are triangulated by `export_copy` before the FBX is written, because the exporter's own triangulation recomputes corner normals and throws away baked custom normals, such as a Weighted Normal result (up to 12 degrees off, measured on the proof asset's head). `validate.fbx_issues` compares the file's normals with the mesh and reports that kind of loss.
 
 ## Run in background mode
 
@@ -98,7 +100,7 @@ sys.exit(0 if validate.passed(report) else 1)
 - Three materials (`Steel` from the measured iron colour, `Hickory`, `Leather`), each passing `pbr_issues`.
 - One joined export mesh `test_hammer`: identity transform, pivot at the grip centre, bounds -0.055..0.075 × ±0.0177 × -0.073..0.265 m (0.130 × 0.0354 × 0.338 m), 2,772 triangles, Smart UV map.
 - Outputs in `toolkit/blender/out/hammer/` (gitignored): `test_hammer.blend` (editable parts with live modifiers in `Source`, the baked mesh in `Export`), `test_hammer.fbx`, `test_hammer.json` (provenance, stats, every check) and the renders.
-- Reproducible: two builds give the same geometry `fingerprint` (`36dd0682…` on Blender 5.2.3) and byte-identical PNGs on the same machine. FBX and `.blend` bytes differ between runs because both hold timestamps.
+- Reproducible: two builds give the same geometry `fingerprint` (`f415c0b3…` on Blender 5.2.3) and byte-identical PNGs on the same machine. FBX and `.blend` bytes differ between runs because both hold timestamps.
 
 Renders from `bash scripts/blender.sh toolkit/blender/examples/hammer.py --size 512` (64 samples):
 
@@ -123,7 +125,8 @@ Renders from `bash scripts/blender.sh toolkit/blender/examples/hammer.py --size 
 ## Limitations and known gaps
 
 - Procedural material detail does not reach the engine: the FBX carries only each material's flat Principled values, as `materials.py` explains.
-- `fbx_issues` proves the file's axes, units, transforms, triangles, bounds and materials, not how an engine shows them. Orientation in Unity was not checked in this phase: woo-rts reports Blender -Y arriving as Unity +Z, while woo-runeforge rotates every imported mesh 180 degrees in `ModelAxisFix`.
+- `fbx_issues` compares corner normals within 5 degrees, not exactly: a triangulated export (what `export_copy` produces) round-trips to within 0.02 degrees, but a mesh left with quads or n-gons is triangulated by the exporter, which shifts normals a degree or two on non-planar polygons. The check still catches inverted normals, flat-versus-smooth mistakes and axis errors.
+- `fbx_issues` proves the file's axes, units, transforms, triangles, bounds, normals and materials, not how an engine shows them. Orientation in Unity was not checked in this phase: woo-rts reports Blender -Y arriving as Unity +Z, while woo-runeforge rotates every imported mesh 180 degrees in `ModelAxisFix`.
 - `mesh_issues` does not detect self-intersection; joined parts overlap by design.
 - `pbr_issues` reads the Principled node's own values, not image textures.
 - `uv_unwrap` is Smart UV Project: non-overlapping islands, but no hand-placed seams or texel-density control.

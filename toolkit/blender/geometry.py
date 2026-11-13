@@ -100,6 +100,18 @@ def smooth_by_angle(obj, angle=30.0):
     obj.data.set_sharp_from_angle(angle=math.radians(angle))
 
 
+def triangulate(obj):
+    """Turn the mesh into triangles, keeping its corner normals.
+
+    Engines triangulate anyway (Unity drops concave polygons it cannot split), and Blender's FBX exporter
+    triangulates by recomputing normals, which discards baked custom normals such as a Weighted Normal result.
+    Triangulating here first keeps them: the exporter then has nothing left to split.
+    """
+    mod = obj.modifiers.new("Triangulate", "TRIANGULATE")
+    mod.keep_custom_normals = True
+    apply_modifiers(obj)
+
+
 def weighted_normals(obj):
     """Live Weighted Normal modifier (face area, keeps sharp edges): large flat faces stay flat beside bevels."""
     mod = obj.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
@@ -186,10 +198,11 @@ def uv_unwrap(obj, angle=66.0, margin=0.01):
         bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def export_copy(objects, name, collection=None):
-    """One mesh object joined from copies of objects, with modifiers and transforms applied.
+def export_copy(objects, name, collection=None, triangles=True):
+    """One triangulated mesh object joined from copies of objects, with modifiers and transforms applied.
 
     The originals keep their live modifiers, so the .blend stays editable. collection must be in the scene.
+    triangles=False leaves the polygons as they are; see triangulate() for why the default triangulates here.
     """
     copies = []
     for obj in objects:
@@ -205,4 +218,6 @@ def export_copy(objects, name, collection=None):
                                    selected_editable_objects=copies):
         bpy.ops.object.join()
     first.name = first.data.name = name
+    if triangles:
+        triangulate(first)
     return first
