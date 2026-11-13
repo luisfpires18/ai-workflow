@@ -674,9 +674,8 @@ def _triangles_cross(a, b):
             # triangle's middle falls inside the other: neighbours in one plane meet along an edge or at a corner,
             # and the slivers a bevel leaves around a corner would otherwise read as crossings.
             first, second = _flatten(triangle, normal), _flatten(other, normal)
-            if not _overlapping(first, second):
-                return False
-            return _centre_inside(second, first) or _centre_inside(first, second)
+            shared = _shared_area(first, second)
+            return shared > 1e-6 * min(abs(_cross(*first)) / 2, abs(_cross(*second)) / 2)
         if all(s > 0.0 for s in sides) or all(s < 0.0 for s in sides):
             return False  # the other triangle is wholly on one side: they cannot meet
         for i in range(3):
@@ -689,12 +688,38 @@ def _triangles_cross(a, b):
     return False
 
 
-def _centre_inside(triangle, other, margin=1e-9):
-    """True when the middle of `triangle` lies inside `other`, both 2D. Shared area, not a shared border."""
-    centre = tuple(sum(point[i] for point in triangle) / 3 for i in range(2))
-    signs = [_cross(other[i], other[(i + 1) % 3], centre) for i in range(3)]
-    scale = max(abs(_cross(*other)), 1e-18)
-    return all(s > margin * scale for s in signs) or all(s < -margin * scale for s in signs)
+def _anticlockwise(polygon):
+    return list(polygon) if _cross(*polygon[:3]) >= 0 else list(reversed(polygon))
+
+
+def _shared_area(first, second):
+    """Area two 2D triangles have in common, by clipping one against the other's edges (Sutherland-Hodgman).
+
+    Measuring the area is what distinguishes two faces covering the same ground from two that merely meet along
+    an edge or at a corner: the latter share a line, which has no area. Judging it by whether a centroid falls
+    inside the other triangle would miss a pair that crosses in a narrow lens, which is what two long thin
+    triangles do.
+    """
+    subject, clipper = _anticlockwise(first), _anticlockwise(second)
+    for i in range(len(clipper)):
+        p, q = clipper[i], clipper[(i + 1) % len(clipper)]
+        inside, subject = subject, []
+        if not inside:
+            return 0.0
+        for j, current in enumerate(inside):
+            following = inside[(j + 1) % len(inside)]
+            here, there = _cross(p, q, current), _cross(p, q, following)
+            if here >= 0:
+                subject.append(current)
+            if (here >= 0) != (there >= 0):
+                span = here - there
+                if span:
+                    ratio = here / span
+                    subject.append((current[0] + (following[0] - current[0]) * ratio,
+                                    current[1] + (following[1] - current[1]) * ratio))
+    return abs(sum(subject[i][0] * subject[(i + 1) % len(subject)][1]
+                   - subject[(i + 1) % len(subject)][0] * subject[i][1]
+                   for i in range(len(subject)))) / 2 if len(subject) > 2 else 0.0
 
 
 def _flatten(triangle, normal):

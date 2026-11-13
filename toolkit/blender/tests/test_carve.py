@@ -260,6 +260,15 @@ class GeometryChecks(unittest.TestCase):
         self.assertEqual(validate.mesh_issues(doubled, closed=False), [])  # topology alone sees nothing wrong
         self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(doubled)))
 
+        # Two long thin triangles crossing in a narrow lens: they share area, and neither middle falls inside
+        # the other, so asking about centroids would call this clean.
+        lens = geo.mesh_object(
+            "lens",
+            [(0, 0, 0), (4, 0, 0), (0, 0.5, 0),
+             (0.5, -2, 0), (1.0, -2, 0), (0.75, 2, 0)],
+            [(0, 1, 2), (3, 4, 5)])
+        self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(lens)))
+
         apart = geo.mesh_object(
             "apart",
             [(0, 0, 0), (1, 0, 0), (0, 1, 0), (2, 2, 0), (3, 2, 0), (2, 3, 0)],
