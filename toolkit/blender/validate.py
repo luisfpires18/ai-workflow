@@ -518,6 +518,160 @@ def urp_unconsumed(data):
             for texture in data.get("textures", []) if texture.get("map") not in manifest.URP_SLOTS]
 
 
+def shell_count(obj):
+    """How many separate pieces of surface the mesh is in. A row of rivets is many; a carved plate should be one."""
+    bm = bmesh.new()
+    bm.from_object(obj, _depsgraph())
+    try:
+        seen, shells = set(), 0
+        for face in bm.faces:
+            if face.index in seen:
+                continue
+            shells += 1
+            queue = [face]
+            seen.add(face.index)
+            while queue:  # walk the faces reachable across shared edges
+                current = queue.pop()
+                for edge in current.edges:
+                    for linked in edge.link_faces:
+                        if linked.index not in seen:
+                            seen.add(linked.index)
+                            queue.append(linked)
+        return shells
+    finally:
+        bm.free()
+
+
+def shell_issues(obj, expected=None):
+    """How many pieces the mesh is in, against what the build expects. A carve that splits a part in two, or
+    leaves a crumb behind, shows up here and nowhere else."""
+    count = shell_count(obj)
+    if expected is None:
+        return []
+    return [] if count == expected else [f"{count} separate pieces, expected {expected}"]
+
+
+def interior_face_issues(obj):
+    """Faces sealed inside the mesh, the classic leftover of a boolean or of welding two solids together.
+
+    An interior face is one whose every edge has more than two faces on it: the surface closes over itself there.
+    Nothing outside can see it, it renders as nothing, and it breaks an engine's normals and lightmaps.
+    """
+    bm = bmesh.new()
+    bm.from_object(obj, _depsgraph())
+    try:
+        interior = [face for face in bm.faces
+                    if face.edges and all(len(edge.link_faces) > 2 for edge in face.edges)]
+        return [f"{len(interior)} faces are sealed inside the mesh"] if interior else []
+    finally:
+        bm.free()
+
+
+def ngon_issues(obj, max_sides=4):
+    """Polygons with more sides than an engine or a bevel copes with. A boolean leaves them routinely."""
+    mesh = _mesh(obj)
+    try:
+        ngons = [p.index for p in mesh.polygons if len(p.vertices) > max_sides]
+        if not ngons:
+            return []
+        worst = max(len(mesh.polygons[i].vertices) for i in ngons)
+        return [f"{len(ngons)} polygons have more than {max_sides} sides, the largest {worst}"]
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+
+DEFAULT_INTERSECTION_LIMIT = 400_000
+
+
+def self_intersection_issues(obj, limit=DEFAULT_INTERSECTION_LIMIT, cells=16):
+    """Triangles of one mesh that pass through each other, which carving and welding both produce.
+
+    Triangles are bucketed into a grid of `cells` per axis and only neighbours are compared; triangles that share
+    a vertex are skipped, since touching is not crossing. `limit` caps how many pairs are tested.
+
+    **Running out of budget is reported, never silently passed.** The three outcomes are distinct: an empty list
+    means checked and clean, a finding means broken, and the "stopped" message means unknown, which
+    `asset_report` fails on exactly like any other issue. Raise `limit` or simplify the mesh to settle it.
+    """
+    mesh = _mesh(obj)
+    try:
+        mesh.calc_loop_triangles()
+        matrix = obj.matrix_world
+        triangles = [tuple(matrix @ mesh.vertices[v].co for v in t.vertices) for t in mesh.loop_triangles]
+        corners = [tuple(t.vertices) for t in mesh.loop_triangles]
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+    if len(triangles) < 2:
+        return []
+
+    low, high = _local_bounds(obj)
+    low, high = matrix @ low, matrix @ high
+    span = max((high - low)[i] for i in range(3)) or 1.0
+    def cell_of(value, axis):
+        return min(cells - 1, max(0, int((value - low[axis]) / span * cells)))
+
+    grid = {}
+    for index, triangle in enumerate(triangles):
+        # Every cell the triangle's bounding box touches, not just the ones its corners land in: a face wider
+        # than a cell would otherwise share no bucket with the face it crosses in the middle.
+        ranges = [range(cell_of(min(p[i] for p in triangle), i), cell_of(max(p[i] for p in triangle), i) + 1)
+                  for i in range(3)]
+        for cu in ranges[0]:
+            for cv in ranges[1]:
+                for cw in ranges[2]:
+                    grid.setdefault((cu, cv, cw), []).append(index)
+
+    tested, found, checked = 0, [], set()
+    for bucket in grid.values():
+        for i, first in enumerate(bucket):
+            for second in bucket[i + 1:]:
+                pair = (first, second) if first < second else (second, first)
+                if pair in checked:
+                    continue
+                checked.add(pair)
+                if set(corners[pair[0]]) & set(corners[pair[1]]):
+                    continue  # neighbours share a vertex: touching, not crossing
+                tested += 1
+                if tested > limit:
+                    total = len(triangles) * (len(triangles) - 1) // 2
+                    message = (f"checked {limit} of up to {total} triangle pairs and stopped; "
+                               f"{obj.name} is not proven free of self-intersection")
+                    return ([f"{len(found)} pairs of triangles pass through each other"] if found else []) + [message]
+                if _triangles_cross(triangles[pair[0]], triangles[pair[1]]):
+                    found.append(pair)
+    return [f"{len(found)} pairs of triangles pass through each other"] if found else []
+
+
+def _triangles_cross(a, b):
+    """True when two triangles in 3D intersect: an edge of one passes through the face of the other."""
+    for triangle, other in ((a, b), (b, a)):
+        normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0])
+        if normal.length_squared < 1e-24:
+            continue  # no plane to cross
+        normal.normalize()
+        offset = normal.dot(triangle[0])
+        sides = [normal.dot(point) - offset for point in other]
+        if all(s > 1e-9 for s in sides) or all(s < -1e-9 for s in sides):
+            return False  # the other triangle is wholly on one side: they cannot meet
+        for i in range(3):
+            first, second = sides[i], sides[(i + 1) % 3]
+            if first * second >= 0:
+                continue
+            point = other[i] + (other[(i + 1) % 3] - other[i]) * (first / (first - second))
+            if _inside(triangle, point, normal):
+                return True
+    return False
+
+
+def _inside(triangle, point, normal):
+    """True when a point on a triangle's plane lies inside it."""
+    for i in range(3):
+        edge = triangle[(i + 1) % 3] - triangle[i]
+        if normal.dot(edge.cross(point - triangle[i])) < -1e-12:
+            return False
+    return True
+
+
 def triangle_count(obj):
     mesh = _mesh(obj)
     mesh.calc_loop_triangles()
