@@ -240,29 +240,43 @@ def uv_island_issues(obj, size=1024, padding=8, max_islands=None, unit_square=Tr
     return issues
 
 
-def island_count(obj):
-    """How many separate pieces the UV map is in."""
+def island_count(obj, decimals=5):
+    """How many separate pieces the UV map is in.
+
+    Islands follow the mesh: two faces belong to the same island when they share an edge whose two endpoints have
+    the same UV in both, which is what not being a seam means. Grouping by UV position alone would merge pieces
+    that only touch at a point, and a cap on islands would then pass for a layout that breaks it.
+    """
     mesh = _mesh(obj)
     try:
-        if not mesh.uv_layers.active:
+        if not mesh.uv_layers.active or not len(mesh.polygons):
             return 0
         uv = mesh.uv_layers.active.data
-        groups = {}  # uv position -> group id, merged as faces connect them
+        group = list(range(len(mesh.polygons)))
 
         def find(x):
-            while groups[x] != x:
-                groups[x] = groups[groups[x]]
-                x = groups[x]
+            while group[x] != x:
+                group[x] = group[group[x]]
+                x = group[x]
             return x
 
+        edges = {}  # edge index -> [(face, {vertex: uv})]
         for face in mesh.polygons:
-            keys = [(round(uv[i].uv.x, 5), round(uv[i].uv.y, 5)) for i in face.loop_indices]
-            for key in keys:
-                groups.setdefault(key, key)
-            first = find(keys[0])
-            for key in keys[1:]:
-                groups[find(key)] = first
-        return len({find(key) for key in groups})
+            loops = list(face.loop_indices)
+            for position, loop in enumerate(loops):
+                following = loops[(position + 1) % len(loops)]
+                corner = {mesh.loops[loop].vertex_index: (round(uv[loop].uv.x, decimals),
+                                                          round(uv[loop].uv.y, decimals)),
+                          mesh.loops[following].vertex_index: (round(uv[following].uv.x, decimals),
+                                                               round(uv[following].uv.y, decimals))}
+                edges.setdefault(mesh.loops[loop].edge_index, []).append((face.index, corner))
+
+        for sharing in edges.values():
+            for i, (face_a, uvs_a) in enumerate(sharing):
+                for face_b, uvs_b in sharing[i + 1:]:
+                    if uvs_a == uvs_b:  # same edge, same UVs on both sides: not a seam
+                        group[find(face_a)] = find(face_b)
+        return len({find(face.index) for face in mesh.polygons})
     finally:
         obj.evaluated_get(_depsgraph()).to_mesh_clear()
 

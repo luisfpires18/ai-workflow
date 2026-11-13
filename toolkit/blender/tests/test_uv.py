@@ -148,6 +148,40 @@ class UvValidation(unittest.TestCase):
         self.box.data.update()
         self.assertEqual(validate.uv_island_issues(self.box, size=512, padding=8), [])
 
+    def test_islands_touching_at_one_point_stay_separate(self):
+        """Two quads that share a single UV corner are two islands: counting by UV position would merge them,
+        and a cap on islands would then pass for a layout that breaks it."""
+        quads = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (2, 0, 0), (3, 0, 0), (3, 1, 0), (2, 1, 0)]
+        obj = geo.mesh_object("touching", quads, [(0, 1, 2, 3), (4, 5, 6, 7)])
+        layer = obj.data.uv_layers.new(name="UVMap")
+        corners = [(0.0, 0.0), (0.4, 0.0), (0.4, 0.4), (0.0, 0.4),  # first quad
+                   (0.4, 0.4), (0.8, 0.4), (0.8, 0.8), (0.4, 0.8)]  # second, meeting it at (0.4, 0.4)
+        for loop in obj.data.loops:
+            layer.data[loop.index].uv = corners[loop.vertex_index]
+
+        self.assertEqual(validate.island_count(obj), 2)
+        self.assertEqual(validate.uv_island_issues(obj, size=512, padding=0, max_islands=2), [])
+        self.assertIn("2 UV islands", " ".join(validate.uv_island_issues(obj, size=512, padding=0, max_islands=1)))
+
+    def test_faces_joined_across_a_shared_edge_are_one_island(self):
+        """The other half of the rule: two faces sharing an edge with matching UVs are one island, and giving
+        that edge different UVs on each side, which is what a seam is, splits them."""
+        strip = [(0, 0, 0), (1, 0, 0), (2, 0, 0), (2, 1, 0), (1, 1, 0), (0, 1, 0)]
+        obj = geo.mesh_object("strip", strip, [(0, 1, 4, 5), (1, 2, 3, 4)])
+        layer = obj.data.uv_layers.new(name="UVMap")
+        joined = [(0.0, 0.0), (0.4, 0.0), (0.8, 0.0), (0.8, 0.4), (0.4, 0.4), (0.0, 0.4)]
+
+        def layout(offset_second_face):
+            for face in obj.data.polygons:
+                for loop in face.loop_indices:
+                    u, v = joined[obj.data.loops[loop].vertex_index]
+                    layer.data[loop].uv = (u, v + offset_second_face) if face.index == 1 else (u, v)
+
+        layout(0.0)
+        self.assertEqual(validate.island_count(obj), 1)
+        layout(0.5)  # the second face moves away, so the shared edge has different UVs on each side: a seam
+        self.assertEqual(validate.island_count(obj), 2)
+
     def test_concave_ngon_does_not_report_a_false_overlap(self):
         """A U-shaped face and a separate face sitting in its dent do not overlap, and must not be reported.
 
