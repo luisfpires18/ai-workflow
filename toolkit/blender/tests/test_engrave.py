@@ -53,6 +53,27 @@ class Engrave(unittest.TestCase):
         self.assertAlmostEqual(max(heights(self.plate)), 0.016 + 0.0012, delta=1e-6)  # the panel stands proud
         self.assertEqual(validate.mesh_issues(self.plate), [])
 
+    def test_a_band_sinks_only_the_groove(self):
+        """The plan's band form: a groove of a stated width following the face, with the middle left alone."""
+        carve.engrave(self.plate, faces=top, width=0.004, depth=0.0012, border=0.02)
+        above = heights(self.plate)
+        self.assertAlmostEqual(max(above), 0.016, delta=1e-6)  # the rim is untouched
+        self.assertTrue(any(abs(z - (0.016 - 0.0012)) < 1e-6 for z in above))  # the band is down
+        self.assertEqual(sum(1 for z in above if abs(z - 0.016) < 1e-6) > 4, True)  # and so is the middle: level
+        self.assertEqual(validate.mesh_issues(self.plate), [])
+        self.assertEqual(validate.interior_face_issues(self.plate), [])
+
+    def test_a_band_wider_than_the_face_is_refused(self):
+        """Too wide to fit, so the inset folds the face back on itself and sinking it would raise it."""
+        with self.assertRaises(ValueError) as caught:
+            carve.engrave(self.plate, faces=top, width=0.2, depth=0.001, border=0.02)
+        self.assertIn("folds them back", str(caught.exception))
+        self.assertAlmostEqual(max(heights(self.plate)), 0.016, delta=1e-6)  # and the plate is untouched
+
+    def test_a_band_of_no_width_is_refused(self):
+        with self.assertRaises(ValueError):
+            carve.engrave(self.plate, faces=top, width=0.0, depth=0.001)
+
     def test_a_panel_sinks_everything_inside_the_border(self):
         carve.engrave(self.plate, faces=top, depth=0.002, border=0.03)
         above = heights(self.plate)
@@ -116,6 +137,37 @@ class EngraveProfile(unittest.TestCase):
         self.plate = geo.box("plate", (0.20, 0.12, 0.016), location=(0, 0, 0.008))
         self.plate.data.materials.append(mat.metal("Steel"))
 
+    def test_a_groove_is_cut_in_every_supported_plane(self):
+        """Each segment is built from its own corners, so the groove lies in the plane it was asked for."""
+        for plane, path, axis in (("XY", [(-0.06, 0.0), (0.06, 0.0)], 2),
+                                  ("XZ", [(-0.06, 0.0), (0.06, 0.0)], 1),
+                                  ("YZ", [(-0.03, 0.0), (0.03, 0.0)], 0)):
+            with self.subTest(plane):
+                reset_scene()
+                plate = geo.box("plate", (0.20, 0.12, 0.016), location=(0, 0, 0.008))
+                plate.data.materials.append(mat.metal("Steel"))
+                far = geo.bounds([plate])[1][axis]
+                carve.engrave_profile(plate, path, width=0.006, depth=0.003, plane=plane)
+
+                self.assertEqual(validate.mesh_issues(plate), [])
+                self.assertEqual(geo.shells(plate), 1)
+                bpy.context.view_layer.update()
+                reached = [(plate.matrix_world @ v.co)[axis] for v in plate.data.vertices]
+                # The cut goes in from the far side of that axis, exactly as deep as asked.
+                self.assertAlmostEqual(max(reached), far, delta=1e-6)
+                self.assertTrue(any(abs(value - (far - 0.003)) < 1e-5 for value in reached),
+                                f"nothing sits at the groove floor on axis {axis}")
+
+    def test_a_groove_is_as_wide_as_asked(self):
+        plate = geo.box("wide", (0.20, 0.12, 0.016), location=(0, 0, 0.008))
+        plate.data.materials.append(mat.metal("Steel"))
+        carve.engrave_profile(plate, [(-0.06, 0.0), (0.06, 0.0)], width=0.006, depth=0.003)
+        bpy.context.view_layer.update()
+        floor = [(plate.matrix_world @ v.co) for v in plate.data.vertices
+                 if abs((plate.matrix_world @ v.co).z - 0.013) < 1e-5]
+        self.assertTrue(floor)
+        self.assertAlmostEqual(max(p.y for p in floor) - min(p.y for p in floor), 0.006, delta=1e-5)
+
     def test_a_groove_follows_the_points_it_is_given(self):
         result = carve.engrave_profile(self.plate, [(-0.06, 0.0), (0.0, 0.03), (0.06, 0.0)],
                                        width=0.004, depth=0.002)
@@ -151,6 +203,15 @@ class Modular(unittest.TestCase):
         self.assertEqual(validate.mesh_issues(rib), [])  # five closed pieces, nothing welded badly
         self.assertAlmostEqual(rib.dimensions.x, 0.13, delta=1e-6)  # four gaps of 0.03 plus the rib
         self.assertEqual(validate.shell_issues(rib, 5), [])
+
+    def test_repeat_spaces_copies_in_metres_whatever_the_scale(self):
+        """The array offset is in the object's own space, so a scaled object would otherwise space differently."""
+        rib = geo.box("rib", (0.01, 0.06, 0.004), location=(0, 0, 0.002))
+        rib.scale = (2.0, 2.0, 2.0)
+        geo.repeat(rib, 3, (0.05, 0, 0))
+        bpy.context.view_layer.update()
+        xs = sorted((rib.matrix_world @ v.co).x for v in rib.data.vertices)
+        self.assertAlmostEqual(xs[-1] - xs[0], 0.02 + 0.10, delta=1e-6)  # a 20 mm rib and two 50 mm steps
 
     def test_repeat_refuses_a_count_below_one(self):
         with self.assertRaises(ValueError):

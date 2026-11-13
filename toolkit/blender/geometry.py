@@ -223,7 +223,7 @@ def export_copy(objects, name, collection=None, triangles=True):
 
 
 def repeat(obj, count, offset):
-    """`count` copies of the mesh spaced by `offset` metres, each a separate piece.
+    """`count` copies of the mesh spaced by `offset` metres, each a separate piece. Applies the transform.
 
     Nothing is welded. A row of rivets is many shells, and that is the honest shape of it: welding copies that
     touch leaves the faces they share sealed inside the mesh, measured at 8 non-manifold edges and 48 duplicate
@@ -231,6 +231,9 @@ def repeat(obj, count, offset):
     """
     if count < 1:
         raise ValueError("count must be at least 1")
+    # The array's offset is in the object's own space, so the transform is applied first and the offset is the
+    # metres it claims to be. On a scaled object it would otherwise be that many of the object's units.
+    apply_transforms(obj)
     modifier = obj.modifiers.new("Repeat", "ARRAY")
     modifier.count = count
     modifier.use_relative_offset = False
