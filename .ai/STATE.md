@@ -1,6 +1,8 @@
 # Current state
 
-Updated 2026-11-13 (after #8).
+Updated 2026-11-13 (during Phase 3 planning).
+
+The Blender toolkit follows the seven-phase roadmap in issue #11, which is the source of truth for its sequence; the v0.x numbers below are its releases. Phase 1 is v0.1.0 and Phase 2 is v0.2.0, both complete. Every later phase needs the owner's approval of a plan before implementation, and Phase 7, adoption in the game repositories, is not authorized.
 
 ## Done
 - #1 to #5: the shared workflow, model routing, silent automated runs, the asset registry in game adoption, and Blender MCP plus `scripts/blender.sh` mandatory for games. They were merged before this repository had `.ai/PROJECT.md`, so none had a Codex review.
@@ -11,7 +13,8 @@ Updated 2026-11-13 (after #8).
 - #10: v0.2 step 3 and the version itself, **toolkit 0.2.0**: `manifest.py` (per-asset record and folder index, with the Unity importer settings per texture), `validate.manifest_issues` / `urp_issues` / `urp_unconsumed`, `render.comparison_views`, and the panel proof asset. 100 tests.
 
 ## Current / next
-- Active: none. v0.2 is complete.
-- Next: nothing queued. Adoption of the toolkit in woo-runeforge and woo-rts through pinned versions is the owner's call and was said to be authorized separately after v0.2.
-- Not authorized yet: adopting the toolkit in woo-runeforge or woo-rts. No game repository is touched during v0.2.
+- Active: the Phase 3 plan (advanced geometry and engraving), `toolkit/blender/PLAN-v0.3.md`, under review and awaiting the owner's approval. Nothing of it is implemented.
+- Next, on approval: Phase 3 in three reviewed PRs (carving; engraving and modular geometry; geometry validation, the bracket proof asset and the docs, where the version becomes 0.3.0). Phases 4 to 6 stay in the shared toolkit; Phase 7 is adoption and needs the owner's per-repository authorization.
+- Not authorized: adopting the toolkit in any game repository, which is Phase 7 and needs the owner's per-repository authorization. No game repository has been touched.
+- Open on #11: the owner's visual assessment of the hammer and panel renders. Technical completion is not artistic approval.
 - Known gaps for an adoption task to settle: no Unity compatibility is claimed until a real engine import is tested, since `urp_issues` only reads URP Lit's documented rules inside Blender; FBX orientation is unchecked in a running engine; Runeforge's URP import has no metallic, roughness or AO slot, and its existing blade bake uses the `DIFFUSE` pass, which empties a metal's base colour; maps are 8-bit, so a normal map can band; no Unreal or Godot export presets and no glTF export.
