@@ -186,10 +186,15 @@ def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
     reorder vertices and split polygons while keeping each corner's position and normal. Positions and normals are
     float64 in the file, so the rounded keys match on both sides.
 
-    A mesh of triangles (what `geometry.export_copy` makes) round-trips to within 0.02 degrees. On a mesh with
-    larger polygons the exporter triangulates and recomputes the normals, which differs from Blender's own corner
-    normals by a degree or two on non-planar polygons; hence the tolerance. It still catches inverted normals
-    (180 degrees), flat shading exported as smooth or the reverse, and axis mistakes (90 degrees).
+    Where a vertex has as many exported corners as mesh corners, which is the case for the triangulated meshes
+    `geometry.export_copy` makes, the two are paired off one to one, so two exported normals cannot both stand in
+    for the same corner and a lost corner normal is reported. Where the exporter split polygons there are more
+    exported corners than mesh corners, and each is only matched by direction.
+
+    A mesh of triangles round-trips to within 0.02 degrees. On a mesh with larger polygons the exporter
+    triangulates and recomputes the normals, which differs from Blender's own corner normals by a degree or two on
+    non-planar polygons; hence the tolerance. It still catches inverted normals (180 degrees), flat shading
+    exported as smooth or the reverse, and axis mistakes (90 degrees).
     """
     layer = {e.id: e for e in data[b"LayerElementNormal"].elems}
     mapping = layer[b"MappingInformationType"].props[0].decode()
@@ -224,17 +229,38 @@ def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
     finally:
         obj.evaluated_get(_depsgraph()).to_mesh_clear()
 
-    missing = [key for key in wanted if key not in found]
-    if missing:
-        return [f"{len(missing)} vertex positions have no exported normal, for example {missing[0]}"]
-    limit, worst, wrong = math.cos(math.radians(max_angle)), 0.0, 0
+    issues = []
+    for label, a, b in (("the mesh", wanted, found), ("the file", found, wanted)):
+        extra = [key for key in a if key not in b]
+        if extra:
+            issues.append(f"{len(extra)} vertex positions are in {'the file' if label == 'the mesh' else 'the mesh'}"
+                          f" but not in {label}, for example {extra[0]}")
+    if issues:
+        return issues
+
+    limit, worst, wrong, unmatched = math.cos(math.radians(max_angle)), 0.0, 0, 0
     for key, normals in found.items():
+        source = list(wanted[key])
+        # One exported corner per mesh corner: pair them off, so two exported normals cannot share one corner's.
+        # Where the exporter split polygons there are more exported corners, and each is matched by direction only.
+        one_to_one = len(source) == len(normals)
         for normal in normals:
-            closest = max((sum(a * b for a, b in zip(normal, other)) for other in wanted.get(key, ())), default=-1.0)
+            closest, index = max(((sum(a * b for a, b in zip(normal, other)), i) for i, other in enumerate(source)),
+                                 default=(-1.0, -1))
             worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, closest)))))
             wrong += closest < limit
-    return [f"{wrong} exported corner normals differ from the mesh by more than {max_angle} degrees "
-            f"(worst {worst:.1f})"] if wrong else []
+            if one_to_one and index >= 0:
+                source.pop(index)
+        unmatched += len(source) if one_to_one else sum(
+            max((sum(a * b for a, b in zip(other, normal)) for normal in normals), default=-1.0) < limit
+            for other in source)
+
+    if wrong:
+        issues.append(f"{wrong} exported corner normals differ from the mesh by more than {max_angle} degrees "
+                      f"(worst {worst:.1f})")
+    if unmatched:
+        issues.append(f"{unmatched} of the mesh's corner normals are not in the file")
+    return issues
 
 
 def fbx_issues(path, obj, tolerance=1e-4):
