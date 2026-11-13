@@ -9,8 +9,8 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | Module | Holds |
 |---|---|
 | `__init__.py` | `reset_scene()` (factory settings, metric units; refuses in an interactive Blender), `toolkit_commit()`, version |
-| `geometry.py` | `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
-| `carve.py` | `difference`, `union`, `intersect` with the solver chosen from the geometry and the result checked; `finish_edges` for the edges a cut leaves |
+| `geometry.py` | `repeat`, `mirror_seam`, `mirror_copy`, `shells`; `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
+| `carve.py` | `difference`, `union`, `intersect` with the solver chosen from the geometry and the result checked; `finish_edges` for the edges a cut leaves; `engrave`, `emboss` and `engrave_profile` |
 | `uv.py` | `unwrap` (smart project, even island scale, pack), `pack`, `texel_density`, `set_texel_density`, `uv_bounds`; padding is in pixels at a stated texture size |
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
 | `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through a cage), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
@@ -138,6 +138,31 @@ Everything in `geometry` adds material; `carve` takes it away. A boolean is the 
 `finish_edges` is the bevel for carved geometry. A width wider than the wall between two bores eats through it, and a bevel across the n-gons a boolean leaves can fold back on itself, each giving a mesh that renders plausibly and self-intersects. It clamps overlap, validates the result, and reports whether clamping was doing work, which it establishes by beveling a throwaway copy with clamping off and comparing: a silently narrowed chamfer is not the one that was asked for.
 
 `validate.self_intersection_issues` is the gap v0.1 and v0.2 documented. It tests triangle pairs over a spatial grid, with a `limit` on how many pairs it will try, and **a run that exhausts the budget says so** rather than passing: an empty list is checked and clean, a finding is broken, and the "stopped" message is unknown, which `asset_report` fails on like any other issue.
+
+## Engraving and modular geometry
+
+```python
+carve.engrave(high, faces=lambda f: f.normal.z > 0.9, depth=0.0012, border=0.02)   # a sunken panel
+carve.engrave_profile(plate, [(-0.06, 0), (0, 0.03), (0.06, 0)], width=0.004, depth=0.002)  # a groove
+```
+
+`engrave` sinks a panel on the faces you choose and `emboss` raises the same shape, both along each face's own normal, so a curved surface works as well as a flat one. `faces` takes indices, a predicate, or None for every face; a border needs an edge to inset from, so asking for one on every face of a closed solid is refused rather than fudged.
+
+**A groove of a stated width is `engrave_profile`**, which cuts the path it is given as a boolean and inherits the solver rules and result checks from `difference`. Insetting a band and levelling its middle sounds simpler and is not: the levelling step pushes the middle above the surface it came from.
+
+**No fonts.** A typeface is a licensed third-party asset, so nothing here engraves text. A game that wants lettering supplies its own font, in its own repository.
+
+A recess of a millimetre or two is usually meant for a normal map rather than for the shipped mesh. Engrave the high poly, leave the low poly flat, and let `bake.bake_maps(low, high=high)` carry it over; a test holds exactly that, with the low poly still six faces afterwards.
+
+For repeated and mirrored parts:
+
+```python
+geo.repeat(rib, 5, (0.03, 0, 0))       # five separate shells
+geo.mirror_seam(half, "X")             # a half-shape completed into one closed solid
+geo.mirror_copy(bracket, "X")          # a finished solid and its twin: two shells
+```
+
+Mirroring is about the **world** plane, so the object's transform is applied first. A Mirror modifier works about the object's own origin, and a solid moved off the plane would otherwise be mirrored onto itself: a box at x 0.04..0.08 came back as eight duplicate vertices rather than a twin. `mirror_seam` is only for a shape that is open along the plane and refuses anything else, since mirroring a closed solid welds nothing while looking finished. Nothing here welds two solids together: that is `carve.union`, which removes the faces between them.
 
 ## The manifest: what a build produced
 
