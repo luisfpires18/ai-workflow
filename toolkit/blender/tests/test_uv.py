@@ -131,6 +131,32 @@ class UvValidation(unittest.TestCase):
         self.box.data.update()
         self.assertIn("varies by", " ".join(validate.density_issues(self.box, 512.0, size=512, tolerance=10.0)))
 
+    def test_collapsed_uv_face_is_not_an_overlap(self):
+        """A face whose UVs collapse to a point covers no area, so it cannot overlap the island it sits inside.
+
+        woo-rts unwraps that way on purpose, collapsing each part onto one palette cell.
+        """
+        uv.unwrap(self.box, size=512)
+        self.assertEqual(validate.uv_island_issues(self.box, size=512, padding=8), [])
+        layer = self.box.data.uv_layers.active.data
+        coords = [0.0] * (len(self.box.data.loops) * 2)
+        layer.foreach_get("uv", coords)
+        inside = (coords[16], coords[17])  # a point on another face's island
+        for i in range(0, 8, 2):
+            coords[i], coords[i + 1] = inside
+        layer.foreach_set("uv", coords)
+        self.box.data.update()
+        self.assertEqual(validate.uv_island_issues(self.box, size=512, padding=8), [])
+
+    def test_degenerate_triangles_never_overlap(self):
+        point = ((0.3, 0.3), (0.3, 0.3), (0.3, 0.3))
+        line = ((0.1, 0.1), (0.5, 0.5), (0.9, 0.9))
+        big = ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))
+        self.assertFalse(validate._overlapping(point, big))
+        self.assertFalse(validate._overlapping(big, point))
+        self.assertFalse(validate._overlapping(line, big))
+        self.assertFalse(validate._overlapping(point, line))
+
     def test_v01_uv_unwrap_still_works_as_it_did(self):
         """geometry.uv_unwrap keeps its v0.1.0 signature and meaning: a fraction margin, no repacking."""
         geo.uv_unwrap(self.box)

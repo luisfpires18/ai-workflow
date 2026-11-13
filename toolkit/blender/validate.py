@@ -147,18 +147,28 @@ def _uv_triangles(obj):
         obj.evaluated_get(_depsgraph()).to_mesh_clear()
 
 
-def _overlapping(a, b):
-    """True when two UV triangles share area. Touching edges do not count."""
-    def cross(o, p, q):
-        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+def _cross(o, p, q):
+    return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
 
+
+def _degenerate(triangle, epsilon=1e-12):
+    """A UV triangle with no area: a face whose UVs collapse to a point or a line covers nothing."""
+    return abs(_cross(*triangle)) <= epsilon
+
+
+def _overlapping(a, b):
+    """True when two UV triangles share area. Touching edges do not count, and a triangle with no area never
+    overlaps anything: it has no area to share."""
+    if _degenerate(a) or _degenerate(b):
+        return False
     for triangle, other in ((a, b), (b, a)):  # separating axis: an edge of either triangle may split them
         for i in range(3):
             p, q = triangle[i], triangle[(i + 1) % 3]
-            if cross(p, q, triangle[(i + 2) % 3]) == 0:
-                continue  # degenerate edge, no axis to test
-            inside = cross(p, q, triangle[(i + 2) % 3]) > 0
-            if all((cross(p, q, point) > 0) != inside and abs(cross(p, q, point)) > 1e-12 for point in other):
+            side = _cross(p, q, triangle[(i + 2) % 3])
+            if side == 0:
+                continue  # the third corner sits on this edge, so it separates nothing
+            inside = side > 0
+            if all((_cross(p, q, point) > 0) != inside and abs(_cross(p, q, point)) > 1e-12 for point in other):
                 return False
     return True
 
@@ -169,6 +179,7 @@ def _overlapping_faces(triangles, cells=64):
     Triangles are bucketed into a grid first, so only neighbours are compared; comparing every pair would be
     hopeless on a mesh of a few thousand triangles.
     """
+    triangles = [pair for pair in triangles if not _degenerate(pair[1])]  # nothing with no area can overlap
     grid = {}
     boxes = []
     for index, (face, triangle) in enumerate(triangles):
