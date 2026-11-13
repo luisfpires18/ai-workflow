@@ -83,7 +83,20 @@ Padding is given in pixels at a stated texture size, because that is what bleedi
 
 ### `manifest.py` (new)
 
-One JSON file per asset, and a merge that keeps the entries of assets this run did not rebuild, the way `build_weapons.py` already does for `manifest.json`:
+Two files, with one authority between them:
+
+- **Per asset, authoritative:** `<asset>.json` beside the FBX, holding everything about that asset. A build writes its own file whole; it never reads or merges another asset's.
+- **Per folder, derived:** `manifest.json`, an index of every asset in that folder. A build updates only its own entry and keeps the entries of assets this run did not rebuild, the way `build_weapons.py` already does. It can be rebuilt from the per-asset files at any time, so a lost or stale index is never a problem.
+
+The index entry is the small part a game's import code reads: `{asset_id: {"mesh": <fbx name>, "triangles": n, "kind": <caller's label>, "manifest": "<asset>.json"}}`. Everything else lives in the per-asset file:
+
+```python
+def write(path, data) -> Path             # the per-asset file, written whole
+def index(folder, entries) -> Path        # merge these entries into manifest.json, keep the rest
+def read(path) -> dict
+```
+
+Per-asset schema:
 
 ```json
 {
@@ -110,7 +123,9 @@ def texture_issues(path, map_kind, size=None, color_space=None)   # existence, s
 def normal_map_issues(path, convention="opengl")                  # mean ~ (0.5, 0.5, 1), +Y up, unit-ish length
 def uv_island_issues(obj, size, margin_px=8, max_islands=None)    # overlap, padding in pixels, islands outside 0..1
 def density_issues(obj, size, target, tolerance=0.25)             # texel density spread and target
-def manifest_issues(path)                                         # schema, files exist, hashes match, maps declared
+def manifest_issues(path)                                         # schema, files exist, hashes match, maps declared;
+                                                                  # on an index, that every entry's asset file exists
+                                                                  # and agrees with it
 def urp_issues(manifest)                                          # what URP Lit would do with this set of maps
 ```
 
@@ -132,7 +147,13 @@ Renders the same views twice from the same camera and rig, once with the procedu
 - Two materials, steel and leather, so multi-material baking and slot assignment are exercised.
 - Unwrapped with a stated texel density, packed with 8 px of padding at 1024 px.
 - Outputs: `.blend`, FBX, six maps, the packed URP metallic-gloss map, comparison renders, the manifest, and a validation report. Everything lands in the ignored `toolkit/blender/out/`; four small renders are committed as evidence, as the hammer's are.
-- The hammer stays exactly as it is, including its fingerprint `f415c0b3…`, as the v0.1.0 regression.
+- The hammer stays exactly as it is, as the v0.1.0 regression. Its baseline is the geometry fingerprint
+
+  ```text
+  f415c0b3ce590e9b3ed13db7c58ac310fd8a2406e0b2f9da6dd8e5d085451632
+  ```
+
+  which `validate.fingerprint` returns for `test_hammer` on Blender 5.2.3 LTS, as `toolkit/blender/README.md` records and as `bash scripts/blender.sh toolkit/blender/examples/hammer.py` prints in `test_hammer.json`. The regression test holds that value as a constant, so any change to geometry, modifiers or triangulation that moves a vertex fails the test rather than quietly passing. A deliberate change to the hammer means updating the constant, the README and the plan in the same PR, with the reason in the commit message. Blender's own float behaviour could in principle move the value on a future version; that is why `TESTED_BLENDER` exists, and a version bump that changes it is reported, not silently absorbed.
 
 ## 5. Tests
 
@@ -161,14 +182,14 @@ Added to the existing suite, which must keep passing unchanged. Names are indica
 
 **End to end and compatibility**
 - `test_panel_pipeline_writes_everything_and_passes`, the v0.2 equivalent of the hammer test.
-- `test_hammer_is_unchanged`: the v0.1.0 asset still builds, validates and keeps fingerprint `f415c0b3…`.
+- `test_hammer_is_unchanged`: the v0.1.0 asset still builds, passes every check, and its fingerprint equals the constant `f415c0b3ce590e9b3ed13db7c58ac310fd8a2406e0b2f9da6dd8e5d085451632` from section 4.
 - `test_v01_entry_points_keep_their_signatures`: `geometry.uv_unwrap`, `export_copy`, `export.fbx`, `validate.asset_report` called exactly as v0.1.0 callers call them.
 
 CI: the existing `blender-toolkit` workflow runs them at 256 px to keep the job short; the proof asset runs at 1024 px locally. The job's runtime is a release criterion, not an afterthought: it must stay under about three minutes.
 
 ## 6. Acceptance criteria
 
-1. `bash scripts/blender.sh toolkit/blender/tests/run.py` passes, with the 38 v0.1.0 tests among them and the hammer's fingerprint unchanged.
+1. `bash scripts/blender.sh toolkit/blender/tests/run.py` passes, with the 38 v0.1.0 tests among them and the hammer's fingerprint still `f415c0b3ce590e9b3ed13db7c58ac310fd8a2406e0b2f9da6dd8e5d085451632`.
 2. `bash scripts/blender.sh toolkit/blender/examples/panel.py` runs offline, with `--factory-startup --offline-mode`, and writes mesh, maps, manifest, renders and a passing validation report.
 3. Two runs produce the same geometry fingerprint, maps equal within 1/255 per channel, and byte-identical PNG renders on this machine.
 4. The baked base colour and roughness of a procedural material show real variation, measured, not asserted in prose.
@@ -202,7 +223,7 @@ These are the only places where the plan needs a decision rather than a default.
 3. **Channel packing.** Proposal: Unity's `_MetallicGlossMap` layout (metallic in R, smoothness in A) as the default, with ORM available for a future Unreal or glTF consumer.
 4. **Which maps are baked by default.** Proposal: base colour and normal, the two Runeforge consumes today, with the rest opt-in per asset.
 5. **AO.** Proposal: produce it on request only, since no URP material in either game has an occlusion slot.
-6. **Where the manifest lives.** Proposal: one JSON beside the FBX per asset, plus a merge helper, matching `build_weapons.py`. The alternative is one manifest for a whole folder.
+6. **The folder index.** The per-asset file is settled: `<asset>.json` beside the FBX, authoritative, written whole. The question is only whether the toolkit also maintains the derived `manifest.json` index described in section 3. Proposal: yes, because Runeforge's import already reads a folder-level `manifest.json` and expects a rebuild of one asset to leave the other entries alone.
 
 ## 9. How the work would be split
 
