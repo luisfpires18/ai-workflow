@@ -586,8 +586,19 @@ DEFAULT_INTERSECTION_LIMIT = 400_000
 def self_intersection_issues(obj, limit=DEFAULT_INTERSECTION_LIMIT, cells=16):
     """Triangles of one mesh that pass through each other, which carving and welding both produce.
 
-    Triangles are bucketed into a grid of `cells` per axis and only neighbours are compared; triangles that share
-    a vertex are skipped, since touching is not crossing. `limit` caps how many pairs are tested.
+    Triangles are bucketed into a grid of `cells` per axis and only those sharing a cell are compared. `limit`
+    caps how many pairs are tested.
+
+    Pairs that share a vertex or an edge are tested like any other, because a fan folded back crosses its
+    neighbour away from what they share. Ordinary adjacency is told apart by geometry rather than by topology:
+
+    - A corner the two share lies on the other's plane, so the edge through it ends on that plane rather than
+      passing through, and ending on a plane is a touch. "On the plane" allows a tenth of a micrometre per metre
+      of geometry, since a bevel's corner patch is only planar to a nanometre or two at real coordinates.
+    - A crossing computed on a triangle's own boundary is a touch as well, so `_inside` keeps a margin relative
+      to that triangle's area.
+    - Two faces in one plane are judged by the area they share, not by whether they meet: neighbours share an
+      edge, which is a line and has no area, while a duplicate or folded face covers the same ground.
 
     **Running out of budget is reported, never silently passed.** The three outcomes are distinct: an empty list
     means checked and clean, a finding means broken, and the "stopped" message means unknown, which
