@@ -65,7 +65,9 @@ def pack_orm(ao, roughness, metallic, path)               # the glTF/Unreal conv
 ```
 
 - One target image per map, `Non-Color` for every map except base colour and emission.
-- `metallic`, and any further Principled input later, is baked by temporarily routing that input into an Emission shader. The rewiring happens on **copies of the materials assigned to a temporary copy of the object**, so the source material cannot be left broken when a bake raises.
+- **Base colour, metallic and any other Principled input are baked by routing that input into an Emission shader and baking `EMIT`**, not through the `DIFFUSE` pass. Metallic has no bake type at all, and the `DIFFUSE` pass is black for a metal, which has no diffuse albedo: the feasibility run in section 4 measured a mean of 0.04 from the `DIFFUSE` pass against 0.358 through the emission route on the same asset, and the error showed plainly in the comparison render. Where the input is driven by procedural nodes, what drives it is connected to the emission, so the detail is carried. `DIFFUSE` with `pass_filter={"COLOR"}` stays available for a purely dielectric asset.
+- The rewiring happens on **copies of the materials assigned to a temporary copy of the object**, in a try/finally, so the source material cannot be left broken when a bake raises.
+- The bake target is **isolated**: everything except it and the high poly is hidden for the bake. Geometry sitting in the same place as the target, such as the parts an `export_copy` was joined from, otherwise occludes it; the same run measured an AO map at mean 0.016 (nearly black) that became 0.448 once the sources were hidden.
 - `high` switches on `use_selected_to_active` with a cage, defaults taken from `build_runeforged.py`.
 - Saved as 8-bit PNG, the format the games already use. 16-bit normal output is a known gap (section 7).
 - Fixed Cycles CPU settings, seed 0, denoising off, so a rerun gives the same image.
@@ -147,6 +149,30 @@ Renders the same views twice from the same camera and rig, once with the procedu
 - Two materials, steel and leather, so multi-material baking and slot assignment are exercised.
 - Unwrapped with a stated texel density, packed with 8 px of padding at 1024 px.
 - Outputs: `.blend`, FBX, six maps, the packed URP metallic-gloss map, comparison renders, the manifest, and a validation report. Everything lands in the ignored `toolkit/blender/out/`; four small renders are committed as evidence, as the hammer's are.
+### The proof asset has already been through a feasibility run
+
+Building `examples/panel.py` and the modules it calls is implementation, which this task does not authorize. Proving that the panel is the right proof asset is planning, so the panel was built once as a throwaway script against the **v0.1.0 API and raw `bpy` only**, with no new toolkit module, run headless and offline (`--background --factory-startup --offline-mode`) on Blender 5.2.3. The script lives in the session scratch folder and is not committed; what it produced is in `docs/v0.2-feasibility/`.
+
+| What the run exercised | Measured |
+|---|---|
+| Low poly, two materials, from v0.1.0 `export_copy` | 216 triangles, 112 vertices, 0.30 x 0.20 x 0.016 m, and `mesh`, `uvs` and `materials` checks all clean |
+| High poly with six domed rivets and a rounder strap | 1,320 triangles |
+| Unwrap, even island scale, pack with 8 px padding at 512 px | texel density 730 to 815 per metre, mean 773, spread 11 per cent |
+| Bake times at 512 px, 16 samples | base colour 0.13 s, roughness 0.46 s, AO 0.59 s, metallic 0.13 s, normal with cage 0.44 s; whole run 12 s |
+| Procedural detail reaching the maps | roughness varies across the map (standard deviation 0.22), rather than the single flat value an FBX carries |
+| High-poly detail reaching the low poly | 19 per cent of the normal map is not flat; the six rivets are visible in the baked render on a mesh that has none |
+| Base colour route | `DIFFUSE` pass mean 0.04 against emission route 0.358; the render difference against the procedural original fell from 0.0313 to 0.0012 mean when the emission route was used |
+| Determinism | a second bake of the same map was identical, maximum channel difference 0.0 |
+| URP channel packing | metallic in R (mean 0.411) and smoothness in A (mean 0.772) written to one RGBA PNG |
+| Source materials after the emission rewiring | intact, every Principled output reconnected to its material output |
+| Comparison renders | same camera and rig, mean difference 0.0012, maximum 0.733 at the rivet edges, which is where the baked normals add shading the procedural low poly cannot have |
+
+Committed as evidence: [`compare_procedural.png`](docs/v0.2-feasibility/compare_procedural.png), the low poly with its procedural materials; [`compare_baked.png`](docs/v0.2-feasibility/compare_baked.png), the same mesh and view with a material driven only by the baked maps; and [`test_panel_normal.png`](docs/v0.2-feasibility/test_panel_normal.png), the normal map carrying the rivets. The pair is the clearest statement of what v0.2 is for, and of what the comparison renders in section 3 will look like. Neither image is a quality claim: this is a grey test panel.
+
+Two findings from the run are already folded back into the design above: the emission route for base colour, and isolating the bake target. That is what a feasibility run is for.
+
+### The asset itself
+
 - The hammer stays exactly as it is, as the v0.1.0 regression. Its baseline is the geometry fingerprint
 
   ```text
@@ -162,6 +188,8 @@ Added to the existing suite, which must keep passing unchanged. Names are indica
 **Baking**
 - `test_flat_material_bakes_to_its_own_values`: a known base colour, metallic and roughness bake to those values within 1/255, after the colour space conversion.
 - `test_metallic_bake_uses_the_emission_route`: metal bakes to 1.0, dielectric to 0.0, and the source material's links are intact afterwards.
+- `test_metal_base_colour_is_not_black`: the failure the feasibility run found, where the `DIFFUSE` pass empties a metal's albedo.
+- `test_bake_isolates_its_target`: AO on an open surface stays bright with the joined-from parts still in the scene.
 - `test_procedural_detail_reaches_the_map`: a noise-driven roughness bakes to an image with real variance, which is the point of v0.2.
 - `test_high_poly_detail_lands_in_the_normal_map`: a bump present only on the high poly appears in the low poly's normal map; without the cage it does not.
 - `test_normal_map_is_flat_where_the_surface_is_flat`: a plane bakes to (0.5, 0.5, 1).
@@ -205,6 +233,7 @@ CI: the existing `blender-toolkit` workflow runs them at 256 px to keep the job 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
 | A bake that silently does nothing | `bpy.ops.object.bake` returns `CANCELLED` with only an `Info:` line when no image texture node is active and selected, and leaves a black image. Measured, and it cost a debugging round in the probe | The bake helper checks the operator result and raises; a test covers it |
+| A bake that is quietly wrong rather than empty | Two of these were measured in the feasibility run: the `DIFFUSE` pass gives a metal a black base colour, and geometry coincident with the target drives AO to nearly black. Both produce a plausible-looking file | The design now bakes base colour through the emission route and isolates the target; tests assert a metal's base colour is not black and that AO on an open surface is bright |
 | Rewiring materials for the metallic bake corrupts the source | The emission route has to change links | Bake from a temporary copy of the object and its materials, in a try/finally; a test asserts the source is intact |
 | Bake time in CI | 0.4 to 0.9 s per map at 512 px here; 2048 px is roughly sixteen times that per map, on a shared runner with no GPU | CI bakes at 256 px; sizes are arguments; the workflow's runtime is an acceptance criterion |
 | Bake determinism across machines | AO and diffuse bakes are sampled; thread count and tiling may perturb the last bit | Compare within 1/255 rather than byte for byte; pin samples, seed and CPU; state the limit in the README, as v0.1.0 does for renders |
