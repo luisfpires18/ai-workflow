@@ -10,11 +10,14 @@ The Blender toolkit follows the seven-phase roadmap in issue #11, which is the s
 - #7: the v0.2 plan (`toolkit/blender/PLAN-v0.2.md`), owner-approved with all six defaults and two conditions.
 - #8: v0.2 step 1, `toolkit/blender/uv.py` and UV validation: unwrap, pack, texel density advisory and per asset, island and overlap checks. 60 tests.
 - #9: v0.2 step 2, `toolkit/blender/bake.py`: six map types with high-to-low transfer through a cage, Unity and glTF channel packing, texture and normal-map validation against a committed dome fixture. 79 tests.
+- #12: the Phase 3 plan (`toolkit/blender/PLAN-v0.3.md`), owner-approved with six defaults and three corrections.
+- #13: Phase 3 step 1, `toolkit/blender/carve.py`: boolean carving with the solver chosen from the geometry and the result and its effect checked, `finish_edges`, and the geometry checks (shells, interior faces, n-gons, self-intersection). 124 tests.
 - #10: v0.2 step 3 and the version itself, **toolkit 0.2.0**: `manifest.py` (per-asset record and folder index, with the Unity importer settings per texture), `validate.manifest_issues` / `urp_issues` / `urp_unconsumed`, `render.comparison_views`, and the panel proof asset. 100 tests.
 
 ## Current / next
-- Active: Phase 3 (advanced geometry and engraving), `toolkit/blender/PLAN-v0.3.md`, approved by the owner on 2026-11-13 with six defaults and three corrections. Implementation has not started.
-- Next: Phase 3 in three reviewed PRs (carving; engraving and modular geometry; geometry validation, the bracket proof asset and the docs, where the version becomes 0.3.0). Phases 4 to 6 stay in the shared toolkit; Phase 7 is adoption and needs the owner's per-repository authorization.
+- Active: Phase 3, step 1 merged. Steps 2 and 3 remain.
+- Next: Phase 3 step 2 (engraving and modular geometry: `engrave`, `engrave_profile`, `emboss`, `repeat`, `mirror_seam`, `mirror_copy`, `shells`), then step 3 (the geometry checks wired into `asset_report`, `render.detail_views`, the bracket proof asset and the docs, where the version becomes 0.3.0). Phases 4 to 6 stay in the shared toolkit; Phase 7 is adoption and needs the owner's per-repository authorization.
 - Not authorized: adopting the toolkit in any game repository, which is Phase 7 and needs the owner's per-repository authorization. No game repository has been touched.
 - Open on #11: the owner's visual assessment of the hammer and panel renders. Technical completion is not artistic approval.
+- Decided in step 3: `self_intersection_issues` is not yet in `asset_report`. The v0.1 hammer reports 178 crossing pairs because its parts overlap by design, so the check has to be opt-in per asset rather than blanket.
 - Known gaps for an adoption task to settle: no Unity compatibility is claimed until a real engine import is tested, since `urp_issues` only reads URP Lit's documented rules inside Blender; FBX orientation is unchecked in a running engine; Runeforge's URP import has no metallic, roughness or AO slot, and its existing blade bake uses the `DIFFUSE` pass, which empties a metal's base colour; maps are 8-bit, so a normal map can band; no Unreal or Godot export presets and no glTF export.
