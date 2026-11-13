@@ -114,6 +114,36 @@ class Bake(unittest.TestCase):
         self.assertEqual(not_flat(flat), 0)  # a flat plate has a flat normal map
         self.assertGreater(not_flat(detailed), len(detailed) // 4 * 0.02)
 
+    def test_every_map_takes_its_values_from_the_high_poly(self):
+        """A high poly carries its own materials and shape, so each map must come from it, not only the normal."""
+        low = self.plate(mat.pbr("Low", (0.1, 0.1, 0.1), metallic=0.0, roughness=0.2), "low")
+        high = geo.box("high", (0.2, 0.2, 0.02), location=(0, 0, 0.01))
+        high.data.materials.append(mat.pbr("High", (0.8, 0.8, 0.8), metallic=1.0, roughness=0.9))
+
+        maps = bake.bake_maps(low, ("roughness", "metallic", "base_color"), high=high, out_dir=self.out,
+                              size=SIZE, samples=4, cage_extrusion=0.02, max_ray_distance=0.06)
+        self.assertAlmostEqual(max(channel(read(maps["roughness"]))), 0.9, delta=0.02)  # the high poly's 0.9
+        self.assertGreater(max(channel(read(maps["metallic"]))), 0.99)  # the low poly is not metal at all
+        self.assertAlmostEqual(to_linear(max(channel(read(maps["base_color"], "sRGB")))), 0.8, delta=0.02)
+
+        alone = bake.bake_map(low, "roughness", self.out, name="alone", size=SIZE, samples=4)
+        self.assertAlmostEqual(max(channel(read(alone))), 0.2, delta=0.02)  # without a high poly, its own value
+
+    def test_ambient_occlusion_comes_from_the_high_poly_shape(self):
+        low = self.plate(mat.metal("Steel"), "low")
+        plate = geo.box("plate", (0.2, 0.2, 0.02), location=(0, 0, 0.01))
+        wall = geo.box("wall", (0.2, 0.02, 0.08), location=(0, 0.06, 0.05))  # casts occlusion onto the plate
+        for part in (plate, wall):
+            part.data.materials.append(mat.metal("Steel"))
+        high = geo.export_copy([plate, wall], "high")
+
+        occluded = read(bake.bake_map(low, "ao", self.out, name="with_wall", size=SIZE, samples=16, high=high,
+                                      cage_extrusion=0.1, max_ray_distance=0.2))
+        self.assertLess(min(v for v in channel(occluded) if v > 0), 0.9)  # the wall is in the map
+        flat = read(bake.bake_map(low, "ao", self.out, name="bare", size=SIZE, samples=16))
+        self.assertGreater(statistics.mean([v for v in channel(flat) if v > 0]),
+                           statistics.mean([v for v in channel(occluded) if v > 0]))
+
     def test_bake_is_reproducible(self):
         plate = self.plate(mat.metal("Steel", roughness=0.4, variation=0.2))
         first = read(bake.bake_map(plate, "roughness", self.out, name="a", size=SIZE, samples=4))

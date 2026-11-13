@@ -129,8 +129,9 @@ def bake_map(low, kind, out_dir, name=None, high=None, size=1024, samples=16,
              cage_extrusion=CAGE_EXTRUSION, max_ray_distance=MAX_RAY_DISTANCE):
     """Bake one map of `low` and save it as <out_dir>/<name>_<kind>.png; returns the path.
 
-    `kind` is a key of MAPS. `high` bakes that object's detail onto `low` through a cage, which is how a normal map
-    carries shapes the low poly does not have. The scene's render settings must already be `setup()`.
+    `kind` is a key of MAPS. `high` bakes that object's shading onto `low` through a cage, for every map and not
+    only the normal one: a high poly carries its own materials and its own shape, so its roughness, metallic and
+    occlusion belong on the low poly too.
     """
     if kind not in MAPS:
         raise ValueError(f"unknown map {kind!r}; known maps are {', '.join(sorted(MAPS))}")
@@ -145,20 +146,21 @@ def bake_map(low, kind, out_dir, name=None, high=None, size=1024, samples=16,
     image = _image(f"{name}_{kind}", size, recipe["srgb"])
     nodes = [(material, _target_node(material, image)) for material in _materials(low)]
     routes = []
+    # With a high poly every map is baked from it onto the low poly's UVs, through a cage. Without one, the low
+    # poly bakes its own shading.
+    transfer = high is not None
+    cage = dict(use_cage=True, cage_extrusion=cage_extrusion, max_ray_distance=max_ray_distance) if transfer else {}
     try:
         if "input" in recipe:
             routes = [route for material in _materials(low)
                       if (route := _emission_route(material, recipe["input"])) is not None]
-            if high is not None:
+            if transfer:
                 routes += [route for material in _materials(high)
                            if (route := _emission_route(material, recipe["input"])) is not None]
-            _bake("EMIT", low, high, high is not None, use_cage=high is not None,
-                  cage_extrusion=cage_extrusion, max_ray_distance=max_ray_distance)
-        elif recipe["type"] == "NORMAL" and high is not None:
-            _bake("NORMAL", low, high, True, use_cage=True, cage_extrusion=cage_extrusion,
-                  max_ray_distance=max_ray_distance, normal_space="TANGENT")
+            _bake("EMIT", low, high, transfer, **cage)
         else:
-            _bake(recipe["type"], low, high, False)
+            space = {"normal_space": "TANGENT"} if recipe["type"] == "NORMAL" else {}
+            _bake(recipe["type"], low, high, transfer, **cage, **space)
     finally:
         _restore(routes)
         for material, node in nodes:
