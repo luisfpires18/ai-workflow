@@ -179,6 +179,29 @@ def _to_blender(x, y, z):
     return (x, -z, y)
 
 
+def _pair_up(candidates, right):
+    """Largest one-to-one pairing between left items and `right` right items (Kuhn's algorithm).
+
+    candidates[i] lists the right indices left item i may take. Returns {right index: left index}. Taking the
+    closest candidate first would be wrong: two normals can each be within tolerance of both of two mesh normals,
+    and the greedy choice can leave the second one with nothing although a valid pairing exists.
+    """
+    taken = {}
+
+    def claim(left, seen):
+        for j in candidates[left]:
+            if j not in seen:
+                seen.add(j)
+                if j not in taken or claim(taken[j], seen):  # the holder steps aside if it has another candidate
+                    taken[j] = left
+                    return True
+        return False
+
+    for i in range(len(candidates)):
+        claim(i, set())
+    return taken
+
+
 def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
     """Compare the exported corner normals with the source mesh's, allowing max_angle degrees of difference.
 
@@ -187,9 +210,9 @@ def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
     float64 in the file, so the rounded keys match on both sides.
 
     Where a vertex has as many exported corners as mesh corners, which is the case for the triangulated meshes
-    `geometry.export_copy` makes, the two are paired off one to one, so two exported normals cannot both stand in
-    for the same corner and a lost corner normal is reported. Where the exporter split polygons there are more
-    exported corners than mesh corners, and each is only matched by direction.
+    `geometry.export_copy` makes, `_pair_up` looks for a one-to-one pairing within the tolerance, so two exported
+    normals cannot both stand in for the same corner and a lost corner normal is reported. Where the exporter split
+    polygons there are more exported corners than mesh corners, and each is only matched by direction.
 
     A mesh of triangles round-trips to within 0.02 degrees. On a mesh with larger polygons the exporter
     triangulates and recomputes the normals, which differs from Blender's own corner normals by a degree or two on
@@ -240,24 +263,25 @@ def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
 
     limit, worst, wrong, unmatched = math.cos(math.radians(max_angle)), 0.0, 0, 0
     for key, normals in found.items():
-        source = list(wanted[key])
+        source = wanted[key]
+        dots = [[sum(a * b for a, b in zip(normal, other)) for other in source] for normal in normals]
+        candidates = [[j for j, dot in enumerate(row) if dot >= limit] for row in dots]
+        for row, close in zip(dots, candidates):
+            if not close:  # nothing at this vertex is near this exported normal, however the rest is paired
+                worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, max(row, default=-1.0))))))
         # One exported corner per mesh corner: pair them off, so two exported normals cannot share one corner's.
         # Where the exporter split polygons there are more exported corners, and each is matched by direction only.
-        one_to_one = len(source) == len(normals)
-        for normal in normals:
-            closest, index = max(((sum(a * b for a, b in zip(normal, other)), i) for i, other in enumerate(source)),
-                                 default=(-1.0, -1))
-            worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, closest)))))
-            wrong += closest < limit
-            if one_to_one and index >= 0:
-                source.pop(index)
-        unmatched += len(source) if one_to_one else sum(
-            max((sum(a * b for a, b in zip(other, normal)) for normal in normals), default=-1.0) < limit
-            for other in source)
+        if len(source) == len(normals):
+            taken = _pair_up(candidates, len(source))
+            wrong += len(normals) - len(taken)
+            unmatched += len(source) - len(taken)
+        else:
+            wrong += sum(not close for close in candidates)
+            unmatched += sum(not any(row[j] >= limit for row in dots) for j in range(len(source)))
 
     if wrong:
-        issues.append(f"{wrong} exported corner normals differ from the mesh by more than {max_angle} degrees "
-                      f"(worst {worst:.1f})")
+        detail = f", worst {worst:.1f} degrees away" if worst > max_angle else ", each near one already paired"
+        issues.append(f"{wrong} exported corner normals do not match the mesh's within {max_angle} degrees{detail}")
     if unmatched:
         issues.append(f"{unmatched} of the mesh's corner normals are not in the file")
     return issues

@@ -45,12 +45,12 @@ class Export(unittest.TestCase):
         path = export.fbx(Path(self.tmp.name) / "normals.fbx", [self.asset])
         self.assertEqual(validate.fbx_issues(path, self.asset), [])
         geo.smooth_by_angle(self.asset, 180)  # every edge smooth: corner normals now differ from the flat export
-        self.assertIn("exported corner normals differ from the mesh",
+        self.assertIn("exported corner normals do not match the mesh's",
                       " ".join(validate.fbx_issues(path, self.asset)))
         self.asset.data.flip_normals()
         issues = " ".join(validate.fbx_issues(path, self.asset))
-        self.assertIn("exported corner normals differ from the mesh", issues)
-        self.assertGreater(float(issues.split("worst ", 1)[1].split(")", 1)[0]), 90.0)  # inverted normals
+        self.assertIn("exported corner normals do not match the mesh's", issues)
+        self.assertGreater(float(issues.split("worst ", 1)[1].split(" ", 1)[0]), 90.0)  # inverted normals
 
     def test_missing_normal_layer_is_caught(self):
         path = export.fbx(Path(self.tmp.name) / "stripped.fbx", [self.asset])
@@ -77,7 +77,7 @@ class Export(unittest.TestCase):
         mesh.normals_split_custom_set(source)  # the mesh is correct again; only the file holds the duplicate
 
         issues = " ".join(validate.fbx_issues(path, asset))
-        self.assertIn("exported corner normals differ from the mesh", issues)
+        self.assertIn("exported corner normals do not match the mesh's", issues)
         self.assertEqual(validate.fbx_issues(export.fbx(Path(self.tmp.name) / "kept.fbx", [asset]), asset), [])
 
     def test_weighted_normals_survive_export(self):
@@ -98,7 +98,7 @@ class Export(unittest.TestCase):
 
         untriangulated = geo.export_copy([part], "untriangulated", triangles=False)
         lost = export.fbx(Path(self.tmp.name) / "lost.fbx", [untriangulated])
-        self.assertIn("exported corner normals differ", " ".join(validate.fbx_issues(lost, untriangulated)))
+        self.assertIn("corner normals", " ".join(validate.fbx_issues(lost, untriangulated)))
 
     def test_provenance_is_stamped_on_objects_and_scene(self):
         info = export.provenance("tests/test_export.py", asset_id="crate")

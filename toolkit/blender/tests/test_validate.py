@@ -1,3 +1,4 @@
+import math
 import unittest
 
 import bmesh
@@ -60,6 +61,29 @@ class Validate(unittest.TestCase):
     def test_triangle_budget(self):
         self.assertEqual(validate.budget_issues(self.box, 12), [])
         self.assertEqual(validate.budget_issues(self.box, 11), ["12 triangles, budget 11"])
+
+    def test_pairing_finds_a_correspondence_greedy_matching_would_miss(self):
+        """Mesh normals 0 and 9 degrees apart, exported ones at 4.4 and -4.8 degrees, tolerance 5.
+
+        Taking the closest first pairs 4.4 with 0 (4.4 away, against 4.6 to the 9) and leaves -4.8 with only the 9,
+        13.8 away, so it would report a failure although 4.4-with-9 and -4.8-with-0 both fit.
+        """
+        def turn(degrees):
+            return (math.cos(math.radians(degrees)), math.sin(math.radians(degrees)), 0.0)
+
+        source, exported = [turn(0.0), turn(9.0)], [turn(4.4), turn(-4.8)]
+        limit = math.cos(math.radians(5.0))
+        candidates = [[j for j, other in enumerate(source) if sum(a * b for a, b in zip(normal, other)) >= limit]
+                      for normal in exported]
+        self.assertEqual(candidates, [[0, 1], [0]])
+
+        taken = validate._pair_up(candidates, len(source))
+        self.assertEqual(len(taken), 2)  # every exported normal paired with a different mesh normal
+        self.assertEqual(sorted(taken.values()), [0, 1])
+
+    def test_pairing_reports_what_cannot_be_paired(self):
+        taken = validate._pair_up([[0], [0], [1]], 2)  # the first two normals both fit only the same mesh corner
+        self.assertEqual(taken, {0: 0, 1: 2})  # one of them is left over, and the caller reports it
 
     def test_fingerprint_tracks_geometry_only(self):
         first = validate.fingerprint(self.box)
