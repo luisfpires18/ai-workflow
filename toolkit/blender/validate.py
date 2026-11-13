@@ -633,8 +633,10 @@ def self_intersection_issues(obj, limit=DEFAULT_INTERSECTION_LIMIT, cells=16):
                 if pair in checked:
                     continue
                 checked.add(pair)
-                if set(corners[pair[0]]) & set(corners[pair[1]]):
-                    continue  # neighbours share a vertex: touching, not crossing
+                # Sharing a vertex or an edge is not a reason to skip the pair: a fan folded back on itself
+                # crosses its neighbour away from the vertex they share. The geometry test handles ordinary
+                # adjacency on its own, because a shared corner lies exactly on the other's plane, which counts
+                # as touching rather than crossing.
                 tested += 1
                 if tested > limit:
                     total = len(triangles) * (len(triangles) - 1) // 2
@@ -655,22 +657,44 @@ def _triangles_cross(a, b):
             continue  # no plane to cross
         normal.normalize()
         offset = normal.dot(triangle[0])
+        # What counts as "on this plane". The deviation to allow for follows the coordinates, not the triangle:
+        # a vertex two triangles share is on the plane by construction, but a bevel's corner patch is only planar
+        # to a nanometre or two at coordinates of a tenth of a metre, and read literally that looks like a
+        # crossing at the very edge the two share. A tenth of a micrometre on a metre-sized object is a tolerance
+        # a modeller would recognise, and it is far below any real intersection.
+        span = max((p - q).length for p in (*triangle, *other) for q in (*triangle, *other))
+        reach = max(p.length for p in (*triangle, *other))
+        flat = 1e-7 * (span + reach) or 1e-12
         sides = [normal.dot(point) - offset for point in other]
-        if all(abs(s) <= 1e-9 for s in sides):
+        sides = [0.0 if abs(s) <= flat else s for s in sides]
+        if all(s == 0.0 for s in sides):
             # Coplanar: there is no side to change, so an edge test sees nothing. Two faces in one plane that
-            # cover the same area are a real failure, a duplicate face or a surface folded onto itself, and they
-            # z-fight in every engine. Flatten both into that plane and use the 2D test.
-            return _overlapping(_flatten(triangle, normal), _flatten(other, normal))
-        if all(s > 1e-9 for s in sides) or all(s < -1e-9 for s in sides):
+            # cover the same ground are a real failure, a duplicate face or a surface folded onto itself, and they
+            # z-fight in every engine. Overlap here means shared *area*, which is why it is judged by whether one
+            # triangle's middle falls inside the other: neighbours in one plane meet along an edge or at a corner,
+            # and the slivers a bevel leaves around a corner would otherwise read as crossings.
+            first, second = _flatten(triangle, normal), _flatten(other, normal)
+            if not _overlapping(first, second):
+                return False
+            return _centre_inside(second, first) or _centre_inside(first, second)
+        if all(s > 0.0 for s in sides) or all(s < 0.0 for s in sides):
             return False  # the other triangle is wholly on one side: they cannot meet
         for i in range(3):
             first, second = sides[i], sides[(i + 1) % 3]
             if first * second >= 0:
-                continue
+                continue  # this edge stays on one side, or ends on the plane, which is touching
             point = other[i] + (other[(i + 1) % 3] - other[i]) * (first / (first - second))
             if _inside(triangle, point, normal):
                 return True
     return False
+
+
+def _centre_inside(triangle, other, margin=1e-9):
+    """True when the middle of `triangle` lies inside `other`, both 2D. Shared area, not a shared border."""
+    centre = tuple(sum(point[i] for point in triangle) / 3 for i in range(2))
+    signs = [_cross(other[i], other[(i + 1) % 3], centre) for i in range(3)]
+    scale = max(abs(_cross(*other)), 1e-18)
+    return all(s > margin * scale for s in signs) or all(s < -margin * scale for s in signs)
 
 
 def _flatten(triangle, normal):
@@ -681,11 +705,19 @@ def _flatten(triangle, normal):
     return tuple((point[keep[0]], point[keep[1]]) for point in triangle)
 
 
-def _inside(triangle, point, normal):
-    """True when a point on a triangle's plane lies inside it."""
+def _inside(triangle, point, normal, margin=1e-6):
+    """True when a point lies properly inside a triangle, not on or beside its boundary.
+
+    The margin is relative to the triangle's own area, which is what makes this usable on the slivers a bevel
+    leaves around a corner: there, a neighbour's shared vertex sits a nanometre off the plane, and the crossing
+    the arithmetic computes lands exactly on this triangle's corner. A point on the boundary is a touch, not a
+    crossing, so it has to stay out of the answer however small the triangle is.
+    """
+    twice_area = ((triangle[1] - triangle[0]).cross(triangle[2] - triangle[0])).length
+    limit = margin * twice_area
     for i in range(3):
         edge = triangle[(i + 1) % 3] - triangle[i]
-        if normal.dot(edge.cross(point - triangle[i])) < -1e-12:
+        if normal.dot(edge.cross(point - triangle[i])) <= limit:
             return False
     return True
 

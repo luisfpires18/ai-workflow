@@ -222,6 +222,33 @@ class GeometryChecks(unittest.TestCase):
         self.assertEqual(validate.mesh_issues(crossing, closed=False), [])  # v0.2 sees nothing wrong here
         self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(crossing)))
 
+    def test_neighbours_that_cross_away_from_what_they_share_are_found(self):
+        """Sharing a vertex or an edge does not make two faces safe: one can fold back through the other."""
+        through = geo.mesh_object(
+            "through",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0),              # a flat triangle
+             (0.3, 0.3, -0.5), (0.3, 0.3, 0.5)],           # a second sharing only vertex 0, piercing the first
+            [(0, 1, 2), (0, 3, 4)])
+        self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(through)))
+
+        folded = geo.mesh_object(
+            "folded",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0.2, 0.2, 0)],  # sharing an edge and folded flat onto the first
+            [(0, 1, 2), (0, 1, 3)])
+        self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(folded)))
+
+        hinge = geo.mesh_object(
+            "hinge",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, -1, 1)],  # ordinary adjacency: a fold along a shared edge
+            [(0, 1, 2), (0, 1, 3)])
+        self.assertEqual(validate.self_intersection_issues(hinge), [])
+
+        corner = geo.mesh_object(
+            "corner",
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0), (-1, 0, 1), (0, -1, 1)],  # two faces meeting at one vertex only
+            [(0, 1, 2), (0, 3, 4)])
+        self.assertEqual(validate.self_intersection_issues(corner), [])
+
     def test_overlapping_coplanar_faces_are_found(self):
         """Two faces in one plane covering the same ground never cross an edge, so the edge test alone sees
         nothing. They are a duplicate face or a surface folded onto itself, and they z-fight in every engine."""
