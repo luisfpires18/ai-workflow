@@ -1,0 +1,4 @@
+.ai/tmp/
+__pycache__/
+toolkit/blender/out/
+toolkit/blender/REF

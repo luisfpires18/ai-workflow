@@ -107,7 +107,7 @@ Only if the tool is installed on that PC:
 
 ### Blender
 MCP versus script, and modelling practice: `modules/blender.md`.
-1. Script route: set `BLENDER_BIN` to `blender.exe` if Blender is not on PATH (`setx BLENDER_BIN "D:\Apps\Blender 5.2\blender.exe"`). Test: `scripts/blender.sh <script.py>`.
+1. Script route: set `BLENDER_BIN` to `blender.exe` if Blender is not on PATH (`setx BLENDER_BIN "D:\Apps\Blender 5.2\blender.exe"`). Test: `scripts/blender.sh toolkit/blender/tests/run.py` (the toolkit is tested with Blender 5.2.3 LTS).
 2. Add-on: download `mcp-<version>.zip` from https://projects.blender.org/lab/blender_mcp/releases, then `"$BLENDER_BIN" -c extension install-file -r user_default --enable mcp-<version>.zip`. In Blender, Preferences > System > Allow Online Access must be on (owner's choice), and the add-on's preferences can turn on Auto-start.
 3. Server: `py -3.13 -m venv ~/.claude/mcp-servers/blender-mcp`, then `~/.claude/mcp-servers/blender-mcp/Scripts/python -m pip install "git+https://projects.blender.org/lab/blender_mcp.git@v<version>#subdirectory=mcp"`.
 4. `claude mcp add --scope user blender -- <home>/.claude/mcp-servers/blender-mcp/Scripts/blender-mcp.exe`

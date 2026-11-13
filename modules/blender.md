@@ -11,6 +11,8 @@ Mandatory route for 3D work in every game repository; optional elsewhere. Each g
 | Needs | Blender open, add-on server started, online access allowed | Nothing open; works in CI and batch jobs |
 | Use for | Inspecting, debugging, quick looks, checking a render, asking "what is in this file" | Building assets, batch export, validation, anything that must be rerun |
 
+Shared helpers for those scripts (mesh construction, materials, reference renders, FBX export, validation) live in `toolkit/blender/`; its `README.md` says how a repository pins and imports them.
+
 Rule: the script builds, the MCP looks. Write modelling as numbered bpy scripts in `<asset>/build/NN_<phase>.py` (pattern from the `blender-image-to-3d` skill). Each script opens the master `.blend`, deletes what it owns, rebuilds it and saves, so a rerun is safe. In a live MCP session, run the same file with `exec(open(path).read())` instead of pasting new code, then inspect the result with the MCP tools.
 
 ## Better models
