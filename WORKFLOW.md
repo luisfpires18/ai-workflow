@@ -12,7 +12,7 @@ Applies to every repository that links here from its `CLAUDE.md`. The repository
 Claude does not create Issues unless the owner asks. ChatGPT is optional: the owner may use it for brainstorming, planning and Issue writing.
 
 ## Start of session
-1. Read this file, `REVIEW.md`, `OWNER.md`, any modules listed in `.ai/PROJECT.md`, then `.ai/PROJECT.md` and `.ai/STATE.md`.
+1. Read this file, `REVIEW.md`, `OWNER.md`, any modules listed in `.ai/PROJECT.md`, then `.ai/PROJECT.md` and `.ai/STATE.md`. Game repositories also always read `modules/blender.md`: the `blender` MCP server and `scripts/blender.sh` are mandatory there and allowed even when `.ai/PROJECT.md` does not list them. If the repository has no `scripts/blender.sh`, copy it from this repository.
 2. Retrieve the active Issue and PR from GitHub, including the full scope and approval boundaries. `STATE.md` can lag; GitHub is current.
 3. Summarize the state and the next step. A queued task is not permission to start it.
 
