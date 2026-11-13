@@ -63,7 +63,11 @@ def _evaluated(obj):
 
 
 def _face_densities(obj, size):
-    """Texels per metre for every face with area, from the evaluated mesh in world space."""
+    """Texels per metre for every face with area, from the evaluated mesh in world space.
+
+    Areas are summed over the mesh's own triangles, not over a fan from each polygon's first corner: a fan
+    across a concave n-gon counts the dent as surface, which would report a lower density than the face has.
+    """
     evaluated = _evaluated(obj)
     mesh = evaluated.to_mesh()
     try:
@@ -71,18 +75,18 @@ def _face_densities(obj, size):
             return []
         uv = mesh.uv_layers.active.data
         matrix = obj.matrix_world  # a scaled object covers more metres per texel, so measure where it really is
-        out = []
-        for face in mesh.polygons:
-            corners = [uv[i].uv for i in face.loop_indices]
-            uv_area = abs(sum(corners[i].x * corners[(i + 1) % len(corners)].y
-                              - corners[(i + 1) % len(corners)].x * corners[i].y
-                              for i in range(len(corners)))) / 2
-            points = [matrix @ mesh.vertices[i].co for i in face.vertices]
-            world_area = sum(((points[i] - points[0]).cross(points[i + 1] - points[0])).length
-                             for i in range(1, len(points) - 1)) / 2
-            if world_area > 1e-12 and uv_area > 0:
-                out.append(math.sqrt(uv_area) * size / math.sqrt(world_area))
-        return out
+        mesh.calc_loop_triangles()
+        areas = {}  # polygon index -> [uv area, world area]
+        for triangle in mesh.loop_triangles:
+            a, b, c = (uv[loop].uv for loop in triangle.loops)
+            uv_area = abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2
+            points = [matrix @ mesh.vertices[vertex].co for vertex in triangle.vertices]
+            world_area = (points[1] - points[0]).cross(points[2] - points[0]).length / 2
+            total = areas.setdefault(triangle.polygon_index, [0.0, 0.0])
+            total[0] += uv_area
+            total[1] += world_area
+        return [math.sqrt(uv_area) * size / math.sqrt(world_area)
+                for uv_area, world_area in areas.values() if world_area > 1e-12 and uv_area > 0]
     finally:
         evaluated.to_mesh_clear()
 

@@ -46,6 +46,23 @@ class Uv(unittest.TestCase):
         self.assertAlmostEqual(uv.texel_density(self.box, 1024)["mean"],
                                2 * uv.texel_density(self.box, 512)["mean"], delta=1.0)
 
+    def test_density_of_a_concave_ngon_is_the_real_one(self):
+        """A U-shaped face covers 7 square metres, not the 11 a fan from its first corner would sum.
+
+        Its UVs are the same shape at a third of the size, so at 512 px the density is exactly 512 / 3.
+        """
+        u_shape = [(0, 0, 0), (3, 0, 0), (3, 3, 0), (2, 3, 0), (2, 1, 0), (1, 1, 0), (1, 3, 0), (0, 3, 0)]
+        obj = geo.mesh_object("u", u_shape, [tuple(range(8))])
+        layer = obj.data.uv_layers.new(name="UVMap")
+        for loop in obj.data.loops:
+            position = obj.data.vertices[loop.vertex_index].co
+            layer.data[loop.index].uv = (position.x / 3, position.y / 3)
+
+        measured = uv.texel_density(obj, 512)
+        self.assertAlmostEqual(measured["mean"], 512 / 3, delta=0.5)
+        # A fan sums 11 square metres instead of 7, which reads as about 136 texels per metre.
+        self.assertGreater(abs(measured["mean"] - 136.1), 10.0)
+
     def test_set_texel_density_hits_an_attainable_target(self):
         uv.unwrap(self.box, size=1024)
         result = uv.set_texel_density(self.box, 64.0, size=1024)
