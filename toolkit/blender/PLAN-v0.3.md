@@ -67,7 +67,20 @@ def finish_edges(obj, width, segments=2, angle=30.0, limit=None) -> dict  # beve
 
 - **`solver="auto"` is the point of this module, and it checks every operand, not just the target** (owner's correction, approved 2026-11-13). `MANIFOLD` is used only when the target **and every cutter** are closed and manifold; one bad cutter sends the whole operation to `EXACT`, since a boolean is only as sound as the worst shape in it. `MANIFOLD` measured 0.03 s against `EXACT`'s 0.36 s on a clean cut, so the fast path is worth having, but never at the price of a silently destroyed mesh. An explicit solver is honoured, and `MANIFOLD` asked for by name on an operand that is not closed raises instead of quietly mangling the result.
 - **The result is checked, not assumed** (same correction). With `check=True`, which is the default, the output is run through `mesh_issues`, `interior_face_issues` and `shells` before the function returns, and a broken result raises with the issues named. A valid input pair can still produce a bad result, and a boolean that looks plausible is exactly the failure this module exists to prevent. `check=False` is for a build that means to carve in several passes and validate once at the end, and it says so at the call site.
-- **The geometry has to have actually changed, in the direction the operation means.** A cutter that misses the target, or a solver that quietly declines, hands back the original mesh: every other check passes, because that mesh was never broken, and the hole is simply not there. So `check=True` also measures the closed volume before and after and requires it to move as the operation requires — down for `difference` and `intersect`, up for `union` unless the operand is wholly inside, in which case the polygon count must change because the faces between the two solids are gone. A boolean that changed nothing raises and says which cutter did nothing, naming the likeliest cause, that it does not overlap the target. This is the owner's post-boolean check, and it is the cheapest one here: one `bmesh.calc_volume` on each side.
+- **The geometry has to have actually changed, in the way the operation means.** A cutter that misses the target, or a solver that quietly declines, hands back the original mesh: every other check passes, because that mesh was never broken, and the hole is simply not there. So `check=True` measures the closed volume on each side, and what counts as right depends on how the operands sit relative to each other, which a bounding-box test establishes before the operation. Treating "the volume went down" as the rule for every case would reject correct results:
+
+  | Operation | Operands | A correct result | Reported as wrong |
+  |---|---|---|---|
+  | `difference` | overlapping | volume falls | unchanged: the cutter did nothing |
+  | `difference` | cutter contains the target | nothing is left, and the function says the cut removed the whole target rather than returning an empty mesh quietly | anything remaining |
+  | `difference` | disjoint | **nothing to do**: the function says so and leaves the target alone, rather than pretending to cut | — |
+  | `union` | separate solids | volume rises | unchanged |
+  | `union` | operand inside the target | volume unchanged, polygon count changes, because the faces between the two solids are gone | nothing changed at all |
+  | `intersect` | partly overlapping | volume falls and something is left | unchanged, or nothing left |
+  | **`intersect`** | **operand contains the target** | **volume unchanged: the whole target is the intersection** | a volume that moved |
+  | `intersect` | disjoint | nothing is left, and the function says the operands do not meet | anything remaining |
+
+  The containment and disjoint rows are the point: an intersection where the operand swallows the target is correct precisely because nothing changed, and a difference between solids that never touch is a caller mistake worth naming rather than a silent no-op. A failure raises and names the operand it concerns. The cost is one `bmesh.calc_volume` on each side plus a bounds comparison.
 - Cutters are consumed by default, since a cutter left in the scene is the commonest way to poison a later bake (v0.2 learned that the hard way with AO).
 - Every operation applies the modifier and leaves one editable mesh, so a build stays a readable script rather than a pile of live modifiers.
 - `engrave` uses the inset-and-push route the probe measured at a thousandth of a second, not a boolean: it needs no second object, keeps quads, and cannot fail the way a boolean can.
@@ -139,7 +152,10 @@ Added to the 100 that exist, which must keep passing unchanged.
 - `test_manifold_solver_refuses_an_operand_that_is_not_closed`: the probe's finding, as a test, for a target with a face deleted and separately for a cutter with one. Asked for by name it raises; `auto` uses `EXACT` and keeps all 31 polygons.
 - `test_a_broken_result_raises_even_from_valid_operands`: `check=True` catches a result with interior faces or an unexpected shell count, and `check=False` returns it for a build that validates later.
 - `test_a_cut_that_removes_nothing_raises`: a cutter placed clear of the target raises and names the cutter, because the mesh it hands back is sound and simply uncut.
-- `test_volume_moves_the_way_the_operation_says`: `difference` and `intersect` reduce the closed volume, `union` of a separate solid increases it, and `union` of a solid wholly inside another changes the polygon count instead.
+- `test_volume_moves_the_way_the_operation_says`: one case per row of the table in section 3, so each is held to its own rule rather than to "the volume went down".
+- `test_an_intersection_that_contains_the_target_keeps_its_volume`: a cutter swallowing the target is correct with nothing changed, and must not raise; the same operands with a solver that declined, leaving a changed volume, must.
+- `test_disjoint_operands_are_named_not_silently_accepted`: a `difference` between solids that never touch says so, and a disjoint `intersect` leaves nothing.
+- `test_a_difference_that_removes_everything_says_so`: a cutter containing the target reports that the whole target is gone rather than handing back an empty mesh.
 
 **Edge finishing**
 - `test_finish_edges_bevels_the_cut_and_leaves_a_closed_mesh`: the triangle count rises, the mesh stays closed, and no self-intersection appears.
@@ -188,7 +204,7 @@ CI runs them in the existing `blender-toolkit` job. Its runtime is a release cri
 4. A hole cut in a closed mesh leaves a closed mesh, measured by `mesh_issues`, with no interior faces and no self-intersection.
 5. `MANIFOLD` is never used on geometry it would damage: `auto` requires the target **and every cutter** to be closed, asked for by name on anything else it raises, and the result of every operation is checked before it is returned. All three are covered by tests.
 6. A bounded self-intersection check that stops early says so, and an asset cannot pass by being too expensive to check.
-7. A boolean that changed nothing raises: the cut's effect on the closed volume is measured, not assumed.
+7. A boolean's effect on the closed volume is measured against what the operation and the operands' arrangement require, so a no-op raises while a correct unchanged volume, such as an intersection whose operand contains the target, passes.
 8. Edges a cut left are bevelled through `finish_edges`, which reports the width it actually used and leaves the mesh closed, free of interior faces and free of self-intersection.
 9. An engraving narrower than the asset's minimum feature size is reported with the width in texels and the texture size that would carry it, and nothing is changed to make it pass.
 10. An engraving cut only into the high poly is visible in the low poly's baked normal map and in a committed detail render.
@@ -202,7 +218,7 @@ CI runs them in the existing `blender-toolkit` job. Its runtime is a release cri
 | A boolean that quietly does nothing | A cutter that misses the target, or a solver that no-ops, returns the original mesh. Every check passes, because the mesh was fine to begin with, and the hole is simply absent | `check=True` compares the closed volume before and after and raises when it did not move as the operation requires; a test cuts with a cutter that misses |
 | A boolean that silently breaks topology | Booleans are the usual source of interior faces, non-manifold edges and self-intersection, none of which an eye catches in a render | `interior_face_issues` and `self_intersection_issues`, run on the proof asset, and `mesh_issues` already in `asset_report` |
 | Unwrapping before carving | Measured: the new faces land on the island edge and the padding is gone, so the bake bleeds | `carve` documents the order, the proof asset unwraps after carving, and `uv_island_issues` catches it |
-| Welding modular copies | Measured: 8 non-manifold edges and 48 duplicate vertices. The mesh renders fine and exports wrong | `repeat` and `mirror` make separate shells by default; joining touching parts goes through `carve.union` |
+| Welding modular copies | Measured: 8 non-manifold edges and 48 duplicate vertices. The mesh renders fine and exports wrong | Nothing in the toolkit welds two solids together: `repeat` and `mirror_copy` each make separate shells, `mirror_seam` welds only the plane of a half-shape and refuses a shape with nothing on that plane, and joining touching solids goes through `carve.union` |
 | Self-intersection detection being too slow | It is a pair test, and the toolkit already had to put the 2D version on a grid | A spatial grid, a `limit` argument, small meshes in the tests, and the CI runtime as an acceptance criterion |
 | An engraving too fine to survive | A groove under about half a texel does not exist after baking, whatever the mesh says | `feature_size_issues`, reported against the asset's own texel density |
 | `EXACT` being slow on heavy assets | Measured at twelve times `MANIFOLD` on a trivial cut; a real asset with many cutters will feel it | Cutters are applied in one pass where possible, the solver is reported in the manifest, and the proof asset records its own carve time |
