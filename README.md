@@ -24,6 +24,8 @@ bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
 ```
 It never overwrites existing files, except that it merges the preset into an existing `.claude/settings.json` (mandatory plugins forced on); the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
 
+Game presets (Unity, Godot, Unreal and RPG Maker) also include the [asset licence and provenance registry](templates/licences/assets/README.md) under `licences/assets/`. The adoption PR reports any existing registry files it skipped. Existing game repositories can adopt the template through their own reviewed migration.
+
 ## Requirements
 - `gh` signed in with access to this repository.
 - Codex CLI installed and signed in with ChatGPT (`codex login`).
