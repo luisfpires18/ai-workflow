@@ -229,7 +229,8 @@ Same mesh, same camera, same lighting. The rivets on the right are in the normal
 | CPU Cycles studio renders: six named views, a detail view, and procedural-versus-baked comparison | Contact sheets; comparison against reference images |
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Per-asset manifest and folder index, with the Unity importer settings each texture needs | A consumer that applies those settings, which belongs in a game repository |
-| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Engraving, rigging, LODs and animation (excluded from this phase) |
+| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Rigging, LODs and animation (Phases 4 and 5) |
+| Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path; repeating and mirroring; shells, interior faces, n-gons and self-intersection | Sculpting, remeshing for detail, texture-space displacement |
 
 The plan this was built to is [PLAN-v0.2.md](PLAN-v0.2.md), approved by the owner on 2026-11-13.
 

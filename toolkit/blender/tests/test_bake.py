@@ -255,11 +255,13 @@ class TextureValidation(unittest.TestCase):
     def test_the_unit_length_threshold_holds_at_its_boundary(self):
         """A tight band on each vector, with room in the count for the pixels a steep wall interpolates.
 
-        Measured on this toolkit's own bakes: a flat bake has none outside the band, an engraved one 2.7 per
-        cent, random noise 72.7. These two cases pin the rule either side of where it is set.
+        Away from an edge the rule is the strict one it always was, a fiftieth. Measured on this toolkit's own
+        bakes: a flat bake has no smooth pixel outside the band and an engraved one 1.14 per cent, under that
+        rule, while in random noise every pixel disagrees with its neighbours and the separate edge rule
+        catches it. These two cases pin the length rule either side of where it is set.
         """
         size, flat = 64, (0.5, 0.5, 1.0)
-        for share, rejected in ((0.1, False), (0.4, True)):
+        for share, rejected in ((0.01, False), (0.1, True)):
             pixels = []
             for index in range(size * size):
                 if index < size * size * share:
