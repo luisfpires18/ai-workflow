@@ -29,6 +29,7 @@ case "$PRESET" in
   unity|godot|unreal|rpgmaker)
     place "$here/templates/licences/assets/README.md" licences/assets/README.md
     place "$here/templates/licences/assets/ASSET_RECORD_TEMPLATE.md" licences/assets/ASSET_RECORD_TEMPLATE.md
+    place "$here/scripts/blender.sh" scripts/blender.sh
     ;;
 esac
 if [ "$PRESET" != none ]; then

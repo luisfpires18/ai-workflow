@@ -7,7 +7,7 @@ Each preset is a `.claude/settings.json` that lists every installed plugin expli
 |---|---|---|
 | **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit`; RTK hook; built-in anthropic-skills |
 | **Game** (every game) | `genres`, `disciplines`, `workflows`, `router` (all `@awesome-gamedev-agent-skills`) | GameDevelopmentAudit, `game-review` |
-| **Assets and audio** (every game) | — | `blender-image-to-3d`, Meshy MCP, ElevenLabs `sound-effects`, `music`, `text-to-speech` |
+| **Assets and audio** (every game) | — | `blender-image-to-3d`, `blender` MCP and `scripts/blender.sh` (both mandatory, `modules/blender.md`), Meshy MCP, ElevenLabs `sound-effects`, `music`, `text-to-speech` |
 | **Unity** | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory` (official), `unity-perf@anthropic-plugin-directory` | `unity-mcp` |
 | **Godot** | `godot@awesome-gamedev-agent-skills`, `godot-agent-kit` | 7 Godot genre skills; `godot`, `godot-playtest` MCP |
 | **Unreal** | `unreal@awesome-gamedev-agent-skills`, the official Unreal Engine Skills (`unreal-engine-skills@anthropic-plugin-directory` on VICTUS, `unreal-engine-skills-for-claude-code@claude-plugins-official` on UFO) | its editor MCP |
