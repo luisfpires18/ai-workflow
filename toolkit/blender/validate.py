@@ -377,10 +377,11 @@ def normal_map_issues(path, reference=None, size=None):
             return (pixels[i] * 2 - 1, pixels[i + 1] * 2 - 1, pixels[i + 2] * 2 - 1)
 
         # A pixel whose neighbours point in a very different direction sits on an edge in the map, where the
-        # value is a blend of two directions and is legitimately shorter than either. Those are judged on
-        # whether they are everywhere, not on their length; the length rule stays strict on the rest.
+        # value is a blend of two directions and is legitimately *shorter* than either. It can never be longer:
+        # a blend of unit vectors has length at most one. So edge pixels keep a bound of their own, the ceiling
+        # of the same band, while the full rule stays on every other pixel.
         limit = math.cos(math.radians(EDGE_ANGLE))
-        inside, smooth, edges = [], [], 0
+        inside, smooth, edge_lengths = [], [], []
         for y in range(height):
             for x in range(width):
                 here = vector(x, y)
@@ -400,7 +401,7 @@ def normal_map_issues(path, reference=None, size=None):
                         steep = True
                         break
                 if steep:
-                    edges += 1
+                    edge_lengths.append(length)
                 else:
                     smooth.append(length)
         if not inside:
@@ -410,9 +411,13 @@ def normal_map_issues(path, reference=None, size=None):
         if smooth and off > len(smooth) * MAX_OFF_LENGTH:
             issues.append(f"{off} of {len(smooth)} normals away from an edge are not unit length, "
                           f"so this is not a normal map")
-        if edges > len(inside) * MAX_EDGE_SHARE:
-            issues.append(f"{edges} of {len(inside)} pixels disagree with their neighbours by more than "
-                          f"{EDGE_ANGLE:.0f} degrees, so this is not a normal map")
+        over = sum(length > 1.1 for length in edge_lengths)
+        if edge_lengths and over > len(edge_lengths) * MAX_OFF_LENGTH:
+            issues.append(f"{over} of {len(edge_lengths)} normals on an edge are longer than unit length, "
+                          f"which no blend of normals can be, so this is not a normal map")
+        if len(edge_lengths) > len(inside) * MAX_EDGE_SHARE:
+            issues.append(f"{len(edge_lengths)} of {len(inside)} pixels disagree with their neighbours by more "
+                          f"than {EDGE_ANGLE:.0f} degrees, so this is not a normal map")
         facing = sum(1 for _, _, z in inside if z < 0)
         if facing > len(inside) * 0.1:
             issues.append(f"{facing} of {len(inside)} normals point into the surface, so this is not a "

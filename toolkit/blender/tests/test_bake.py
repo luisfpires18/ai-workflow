@@ -271,6 +271,22 @@ class TextureValidation(unittest.TestCase):
             issues = validate.normal_map_issues(self.write(f"share{share}", size, size, pixels))
             self.assertEqual(bool(issues), rejected, f"{share:.0%} off unit length: {issues}")
 
+    def test_edge_pixels_are_bounded_too(self):
+        """An edge pixel blends two directions, so it may be short but never long: no blend exceeds unit."""
+        size, middle = 32, 16
+        tilted = {-1: (0.2, 0.5, 0.9), 1: (0.8, 0.5, 0.9)}  # unit normals leaning 37 degrees left and right
+        legitimate, malformed = [], []
+        for y in range(size):
+            for x in range(size):
+                side = tilted[-1 if x < middle else 1]
+                legitimate += [*side, 1.0]
+                # The same map, but the seam column holds a vector of length 1.73, which no blend can be.
+                malformed += [1.0, 1.0, 1.0, 1.0] if x == middle else [*side, 1.0]
+
+        self.assertEqual(validate.normal_map_issues(self.write("blend", size, size, legitimate)), [])
+        issues = " ".join(validate.normal_map_issues(self.write("toolong", size, size, malformed)))
+        self.assertIn("longer than unit length", issues)
+
     def test_a_colour_image_is_not_a_normal_map(self):
         noise = [(i * 37 % 101) / 101 for i in range(64 * 64 * 4)]
         issues = " ".join(validate.normal_map_issues(self.write("noise", 64, 64, noise)))
