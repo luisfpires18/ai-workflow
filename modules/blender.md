@@ -1,6 +1,6 @@
 # Module: Blender
 
-Mandatory for every game repository (`WORKFLOW.md`, start of session); optional elsewhere. Two routes drive Blender; both are installed per machine (`SETUP.md`).
+Mandatory route for 3D work in every game repository; optional elsewhere. Each game repository lists the `blender` MCP and `scripts/blender.sh` under "Skills" in `.ai/PROJECT.md`. Use the MCP when its server is running; otherwise use `scripts/blender.sh` only and say so in the report. Never stop to ask the owner to start Blender. Both routes are installed per machine (`SETUP.md`).
 
 ## MCP or script
 | | Blender MCP (`blender` server) | Python script (`scripts/blender.sh`) |
@@ -27,5 +27,5 @@ Rule: the script builds, the MCP looks. Write modelling as numbered bpy scripts 
 
 ## Safety
 - The MCP add-on runs any Python Claude sends, unsandboxed. Save the file before a session; keep personal data off the machine's open files.
-- Blender asks for "Allow Online Access" before the add-on server can start. That is the owner's choice in Preferences > System. A headless run can pass `--online-mode` for that run only.
+- Blender asks for "Allow Online Access" before the add-on server can start. That is the owner's choice in Preferences > System. Pass `--online-mode` to a headless run only if the owner has allowed online access.
 - Port 9876 is also the default of the community `blender-mcp` (ahujasid). Install only one.
