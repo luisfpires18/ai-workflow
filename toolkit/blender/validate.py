@@ -131,18 +131,19 @@ def uv_issues(obj, unit_square=True):
 
 
 def _uv_triangles(obj):
-    """Every face of the evaluated mesh as (face index, [(u, v), ...]) triangles of the active UV map."""
+    """The evaluated mesh's own triangles as (face index, ((u, v), (u, v), (u, v))) in the active UV map.
+
+    Blender's triangulation, not a fan from each polygon's first corner: a fan across a concave n-gon covers
+    area the face does not have, which would read as an overlap with whatever lies in the dent.
+    """
     mesh = _mesh(obj)
     try:
         if not mesh.uv_layers.active:
             return []
         uv = mesh.uv_layers.active.data
-        out = []
-        for face in mesh.polygons:
-            corners = [tuple(uv[i].uv) for i in face.loop_indices]
-            for i in range(1, len(corners) - 1):
-                out.append((face.index, (corners[0], corners[i], corners[i + 1])))
-        return out
+        mesh.calc_loop_triangles()
+        return [(triangle.polygon_index, tuple(tuple(uv[loop].uv) for loop in triangle.loops))
+                for triangle in mesh.loop_triangles]
     finally:
         obj.evaluated_get(_depsgraph()).to_mesh_clear()
 

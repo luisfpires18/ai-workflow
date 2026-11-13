@@ -148,6 +148,27 @@ class UvValidation(unittest.TestCase):
         self.box.data.update()
         self.assertEqual(validate.uv_island_issues(self.box, size=512, padding=8), [])
 
+    def test_concave_ngon_does_not_report_a_false_overlap(self):
+        """A U-shaped face and a separate face sitting in its dent do not overlap, and must not be reported.
+
+        Triangulating the U as a fan from its first corner would sweep across the dent, so the dent's face would
+        read as overlapping. The check uses the mesh's own triangulation instead.
+        """
+        u_shape = [(0, 0, 0), (3, 0, 0), (3, 3, 0), (2, 3, 0), (2, 1, 0), (1, 1, 0), (1, 3, 0), (0, 3, 0)]
+        in_dent = [(1.3, 1.3, 0), (1.9, 1.3, 0), (1.9, 1.9, 0), (1.3, 1.9, 0)]
+        obj = geo.mesh_object("u", u_shape + in_dent, [tuple(range(8)), (8, 9, 10, 11)])
+        layer = obj.data.uv_layers.new(name="UVMap")
+        for loop in obj.data.loops:  # the UV layout mirrors the shape, scaled into 0..1
+            position = obj.data.vertices[loop.vertex_index].co
+            layer.data[loop.index].uv = (position.x / 3, position.y / 3)
+
+        self.assertEqual(validate.uv_island_issues(obj, size=512, padding=0), [])
+
+        # The fan the old code used really would have covered the dent, so this test has something to catch.
+        fan = ((0.0, 0.0), (2 / 3, 1.0), (2 / 3, 1 / 3))  # corner 0 with the U's two inner corners
+        quad = ((1.3 / 3, 1.3 / 3), (1.9 / 3, 1.3 / 3), (1.9 / 3, 1.9 / 3))
+        self.assertTrue(validate._overlapping(fan, quad))
+
     def test_degenerate_triangles_never_overlap(self):
         point = ((0.3, 0.3), (0.3, 0.3), (0.3, 0.3))
         line = ((0.1, 0.1), (0.5, 0.5), (0.9, 0.9))
