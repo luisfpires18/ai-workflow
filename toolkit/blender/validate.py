@@ -130,6 +130,158 @@ def uv_issues(obj, unit_square=True):
         obj.evaluated_get(_depsgraph()).to_mesh_clear()
 
 
+def _uv_triangles(obj):
+    """Every face of the evaluated mesh as (face index, [(u, v), ...]) triangles of the active UV map."""
+    mesh = _mesh(obj)
+    try:
+        if not mesh.uv_layers.active:
+            return []
+        uv = mesh.uv_layers.active.data
+        out = []
+        for face in mesh.polygons:
+            corners = [tuple(uv[i].uv) for i in face.loop_indices]
+            for i in range(1, len(corners) - 1):
+                out.append((face.index, (corners[0], corners[i], corners[i + 1])))
+        return out
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+
+def _overlapping(a, b):
+    """True when two UV triangles share area. Touching edges do not count."""
+    def cross(o, p, q):
+        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+
+    for triangle, other in ((a, b), (b, a)):  # separating axis: an edge of either triangle may split them
+        for i in range(3):
+            p, q = triangle[i], triangle[(i + 1) % 3]
+            if cross(p, q, triangle[(i + 2) % 3]) == 0:
+                continue  # degenerate edge, no axis to test
+            inside = cross(p, q, triangle[(i + 2) % 3]) > 0
+            if all((cross(p, q, point) > 0) != inside and abs(cross(p, q, point)) > 1e-12 for point in other):
+                return False
+    return True
+
+
+def _overlapping_faces(triangles, cells=64):
+    """Faces whose UV triangles share area with another face's, sorted.
+
+    Triangles are bucketed into a grid first, so only neighbours are compared; comparing every pair would be
+    hopeless on a mesh of a few thousand triangles.
+    """
+    grid = {}
+    boxes = []
+    for index, (face, triangle) in enumerate(triangles):
+        us = [p[0] for p in triangle]
+        vs = [p[1] for p in triangle]
+        box = (min(us), min(vs), max(us), max(vs))
+        boxes.append(box)
+        for cu in range(int(box[0] * cells), int(box[2] * cells) + 1):
+            for cv in range(int(box[1] * cells), int(box[3] * cells) + 1):
+                grid.setdefault((cu, cv), []).append(index)
+
+    found, checked = set(), set()
+    for bucket in grid.values():
+        for i, first in enumerate(bucket):
+            for second in bucket[i + 1:]:
+                pair = (first, second) if first < second else (second, first)
+                if pair in checked:
+                    continue
+                checked.add(pair)
+                face_a, a = triangles[first]
+                face_b, b = triangles[second]
+                if face_a == face_b:
+                    continue  # triangles of one n-gon share edges by construction
+                box_a, box_b = boxes[first], boxes[second]
+                if box_a[2] <= box_b[0] or box_b[2] <= box_a[0] or box_a[3] <= box_b[1] or box_b[3] <= box_a[1]:
+                    continue
+                if _overlapping(a, b):
+                    found.update((face_a, face_b))
+    return sorted(found)
+
+
+def uv_island_issues(obj, size=1024, padding=8, max_islands=None, unit_square=True):
+    """UV layout a bake can use: a UV map exists, islands stay inside 0..1, no two faces overlap, and the layout
+    leaves at least `padding` pixels of unused border at `size` so neighbouring islands cannot bleed into each
+    other. `max_islands` caps how many separate pieces the unwrap may produce."""
+    from .uv import uv_bounds  # local: uv imports nothing from validate, this keeps it that way
+
+    issues = uv_issues(obj, unit_square)
+    if issues:
+        return issues
+    bounds = uv_bounds(obj)
+    if bounds is None:
+        return ["no UV map"]
+
+    faces = _overlapping_faces(_uv_triangles(obj))
+    if faces:
+        issues.append(f"{len(faces)} faces overlap in the UV map, for example face {faces[0]}")
+
+    border = min(bounds[0], bounds[1], 1 - bounds[2], 1 - bounds[3]) * size
+    if border < padding - 0.5:
+        issues.append(f"islands reach within {border:.1f} px of the edge at {size} px, less than the {padding} px "
+                      f"of padding asked for")
+    if max_islands is not None:
+        count = island_count(obj)
+        if count > max_islands:
+            issues.append(f"{count} UV islands, at most {max_islands} wanted")
+    return issues
+
+
+def island_count(obj):
+    """How many separate pieces the UV map is in."""
+    mesh = _mesh(obj)
+    try:
+        if not mesh.uv_layers.active:
+            return 0
+        uv = mesh.uv_layers.active.data
+        groups = {}  # uv position -> group id, merged as faces connect them
+
+        def find(x):
+            while groups[x] != x:
+                groups[x] = groups[groups[x]]
+                x = groups[x]
+            return x
+
+        for face in mesh.polygons:
+            keys = [(round(uv[i].uv.x, 5), round(uv[i].uv.y, 5)) for i in face.loop_indices]
+            for key in keys:
+                groups.setdefault(key, key)
+            first = find(keys[0])
+            for key in keys[1:]:
+                groups[find(key)] = first
+        return len({find(key) for key in groups})
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+
+def density_issues(obj, target, size=1024, tolerance=0.25, uniformity=0.35, result=None):
+    """Texel density against an asset's own advisory target, in texels per metre.
+
+    `tolerance` is how far the mean may sit from the target, as a fraction; `uniformity` how far the spread between
+    the loosest and tightest face may go. `result` is what `uv.set_texel_density` returned: when it reports the
+    target did not fit, that is stated here with the texture size it would have needed, rather than the asset
+    quietly carrying a lower density than it was asked for.
+    """
+    from .uv import texel_density
+
+    measured = texel_density(obj, size)
+    if measured["mean"] <= 0:
+        return ["no UV map, so no texel density"]
+    issues = []
+    if result is not None and not result.get("fits", True):
+        needed = result.get("needed_size")
+        issues.append(f"target {result['target']:.0f} texels per metre does not fit at {size} px; the UVs hold "
+                      f"{result['achieved']:.0f}" + (f", and {needed} px would be needed" if needed else ""))
+    elif abs(measured["mean"] - target) > target * tolerance:
+        issues.append(f"texel density {measured['mean']:.0f} per metre, target {target:.0f} "
+                      f"(tolerance {tolerance:.0%})")
+    if measured["spread"] > uniformity:
+        issues.append(f"texel density varies by {measured['spread']:.0%} across the asset, "
+                      f"from {measured['min']:.0f} to {measured['max']:.0f} per metre")
+    return issues
+
+
 def triangle_count(obj):
     mesh = _mesh(obj)
     mesh.calc_loop_triangles()
