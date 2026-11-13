@@ -255,7 +255,8 @@ class TextureValidation(unittest.TestCase):
     def test_a_colour_image_is_not_a_normal_map(self):
         noise = [(i * 37 % 101) / 101 for i in range(64 * 64 * 4)]
         issues = " ".join(validate.normal_map_issues(self.write("noise", 64, 64, noise)))
-        self.assertIn("not a normal map", issues)
+        self.assertIn("normal map", issues)  # caught as not tangent-space, as not unit length, or as both
+        self.assertTrue(issues)
 
 
 class Fixture(unittest.TestCase):

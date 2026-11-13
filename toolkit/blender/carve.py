@@ -24,7 +24,7 @@ import bpy
 from mathutils import Vector
 
 from . import validate
-from .geometry import apply_modifiers, bounds
+from .geometry import apply_modifiers, apply_transforms, bounds
 
 SOLVERS = ("MANIFOLD", "EXACT", "FLOAT")
 
@@ -251,3 +251,132 @@ def _would_clamp(obj, width, segments, angle):
         mesh = trial.data
         bpy.data.objects.remove(trial)
         bpy.data.meshes.remove(mesh)
+
+
+# --- Engraving -----------------------------------------------------------------------------------------------
+#
+# A recess is cut by insetting the faces it goes on and pushing the new region in, not by a boolean. That needs
+# no second object, keeps quads, cannot fail the way a boolean can, and the probe behind PLAN-v0.3.md measured it
+# at a thousandth of a second. Depth is along each face's own normal, so a groove follows a curved surface.
+
+
+def _faces_of(bm, faces):
+    """Resolve a caller's face selection: indices, a predicate, or None for every face."""
+    bm.faces.ensure_lookup_table()
+    if faces is None:
+        return list(bm.faces)
+    if callable(faces):
+        return [face for face in bm.faces if faces(face)]
+    return [bm.faces[index] for index in faces]
+
+
+def _sink(obj, faces, depth, border, raised):
+    """Inset the region and offset it along its own normals, using the inset operator's own depth.
+
+    The offset has to come from `inset_region(depth=...)` rather than from moving the inset face's vertices:
+    those are shared with the ring around them, so moving them drags the surrounding surface along and the whole
+    face sinks instead of the part that was asked for.
+    """
+    if depth <= 0:
+        raise ValueError("depth must be positive; use emboss to raise and engrave to sink")
+    if border < 0:
+        raise ValueError("border cannot be negative")
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    try:
+        region = _faces_of(bm, faces)
+        if not region:
+            raise ValueError("no faces to engrave")
+        offset = depth if raised else -depth
+        if border > 0:
+            region = bmesh.ops.inset_region(bm, faces=region, thickness=border, depth=0.0,
+                                            use_even_offset=True)["faces"]
+            if not region:
+                raise ValueError(f"a border of {border} m leaves no room on these faces. On a closed surface "
+                                 f"there is no edge to inset from, so a border needs a subset of the faces")
+            made = bmesh.ops.inset_region(bm, faces=region, thickness=0.0, depth=offset,
+                                          use_even_offset=True)["faces"]
+            if not made:
+                raise ValueError("the recess could not be made on these faces")
+        else:
+            # No border, so the whole face moves and its own edges stretch to follow. An inset of no thickness
+            # has no boundary to work from here and would move nothing.
+            moved = {}
+            for face in region:
+                for vertex in face.verts:
+                    moved.setdefault(vertex, Vector((0.0, 0.0, 0.0)))
+                    moved[vertex] += face.normal
+            for vertex, direction in moved.items():
+                if direction.length_squared > 0:
+                    vertex.co += direction.normalized() * offset
+        bm.to_mesh(obj.data)
+    finally:
+        bm.free()
+    obj.data.update()
+    return obj
+
+
+def engrave(obj, faces=None, depth=0.001, border=0.0):
+    """Sink a panel into the given faces: everything `border` in from their edge drops by `depth`.
+
+    `faces` is a list of face indices, a predicate taking a bmesh face, or None for every face. Depth is in
+    metres along each face's own normal, so this works on a curved surface as well as a flat one.
+
+    This makes a recessed *panel*. A groove of a stated width is `engrave_profile`, which cuts the path it is
+    given: insetting a band and levelling its middle looked simpler and was not, since the levelling step pushes
+    the middle above the surface it came from.
+
+    A recess this shallow is usually meant for a normal map rather than for the shipped mesh: engrave the high
+    poly, leave the low poly flat, and let `bake.bake_maps(low, high=high)` carry it over.
+    """
+    return _sink(obj, faces, depth, border, raised=False)
+
+
+def emboss(obj, faces=None, height=0.001, border=0.0):
+    """Raise the same panel instead of sinking it."""
+    return _sink(obj, faces, height, border, raised=True)
+
+
+def engrave_profile(obj, path, width, depth, plane="XY", solver="auto", check=True):
+    """Cut a groove of `width` along a path of 2D points, from the top of the object down by `depth`.
+
+    The path is the caller's: a list of (u, v) points in `plane`, which is "XY", "XZ" or "YZ". Nothing about
+    lettering lives here. A typeface is a licensed third-party asset, so a game that wants words brings its own
+    font, in its own repository; this takes the geometry it is handed.
+    """
+    if len(path) < 2:
+        raise ValueError("a profile needs at least two points")
+    axes = {"XY": (0, 1, 2), "XZ": (0, 2, 1), "YZ": (1, 2, 0)}
+    if plane not in axes:
+        raise ValueError(f"unknown plane {plane!r}; use one of {', '.join(sorted(axes))}")
+    first, second, through = axes[plane]
+    low, high = bounds([obj])
+    surface = high[through]
+
+    cutters = []
+    for index in range(len(path) - 1):
+        start, end = Vector(path[index]), Vector(path[index + 1])
+        along = end - start
+        length = along.length
+        if length < 1e-9:
+            continue  # a repeated point draws nothing
+        centre = (start + end) / 2
+        location = [0.0, 0.0, 0.0]
+        location[first], location[second] = centre.x, centre.y
+        location[through] = surface  # twice as tall as the cut: half above the surface, half into it
+        cutter = bpy.data.objects.new(f"groove{index}", bpy.data.meshes.new(f"groove{index}"))
+        bpy.context.scene.collection.objects.link(cutter)
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bm.to_mesh(cutter.data)
+        bm.free()
+        scale = [0.0, 0.0, 0.0]
+        scale[first], scale[second], scale[through] = length + width, width, depth * 2
+        cutter.scale = scale
+        cutter.location = location
+        cutter.rotation_euler[through] = math.atan2(along.y, along.x)
+        apply_transforms(cutter)
+        cutters.append(cutter)
+    if not cutters:
+        raise ValueError("the path has no length")
+    return difference(obj, cutters, solver=solver, check=check)

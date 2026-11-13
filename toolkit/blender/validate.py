@@ -370,7 +370,10 @@ def normal_map_issues(path, reference=None, size=None):
             return issues + [f"{Path(path).name} is empty"]
         lengths = [math.sqrt(x * x + y * y + z * z) for x, y, z in inside]
         off = sum(not 0.9 <= length <= 1.1 for length in lengths)
-        if off > len(lengths) * 0.02:
+        # Pixels across a steep wall interpolate between normals that point very differently, and the average of
+        # two such directions is shorter than either, so a map carrying crisp detail always has some. Only a
+        # wholesale failure is reported: an image that is not a normal map at all has nearly every pixel off.
+        if off > len(lengths) * 0.1:
             issues.append(f"{off} of {len(lengths)} normals are not unit length, so this is not a normal map")
         # A few normals tip past the horizon at a steep silhouette, so only a wholesale failure is reported: an
         # object-space map, or one baked in the wrong space, has most of its normals facing the wrong way.
