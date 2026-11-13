@@ -252,6 +252,23 @@ class TextureValidation(unittest.TestCase):
     def test_a_missing_reference_is_reported_not_ignored(self):
         self.assertIn("missing", " ".join(validate.normal_map_issues(DOME, reference=self.out / "gone.png")))
 
+    def test_the_unit_length_threshold_holds_at_its_boundary(self):
+        """A tight band on each vector, with room in the count for the pixels a steep wall interpolates.
+
+        Measured on this toolkit's own bakes: a flat bake has none outside the band, an engraved one 2.7 per
+        cent, random noise 72.7. These two cases pin the rule either side of where it is set.
+        """
+        size, flat = 64, (0.5, 0.5, 1.0)
+        for share, rejected in ((0.1, False), (0.4, True)):
+            pixels = []
+            for index in range(size * size):
+                if index < size * size * share:
+                    pixels += [0.5, 0.5, 0.75, 1.0]  # half length: what a wall's midpoint looks like
+                else:
+                    pixels += [*flat, 1.0]
+            issues = validate.normal_map_issues(self.write(f"share{share}", size, size, pixels))
+            self.assertEqual(bool(issues), rejected, f"{share:.0%} off unit length: {issues}")
+
     def test_a_colour_image_is_not_a_normal_map(self):
         noise = [(i * 37 % 101) / 101 for i in range(64 * 64 * 4)]
         issues = " ".join(validate.normal_map_issues(self.write("noise", 64, 64, noise)))

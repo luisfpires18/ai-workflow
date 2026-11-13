@@ -142,13 +142,16 @@ Everything in `geometry` adds material; `carve` takes it away. A boolean is the 
 ## Engraving and modular geometry
 
 ```python
-carve.engrave(high, faces=lambda f: f.normal.z > 0.9, depth=0.0012, border=0.02)   # a sunken panel
+carve.engrave(high, faces=lambda f: f.normal.z > 0.9, width=0.004, depth=0.0012, border=0.02)  # a groove
+carve.engrave(high, faces=lambda f: f.normal.z > 0.9, depth=0.0012, border=0.02)               # a panel
 carve.engrave_profile(plate, [(-0.06, 0), (0, 0.03), (0.06, 0)], width=0.004, depth=0.002)  # a groove
 ```
 
-`engrave` sinks a panel on the faces you choose and `emboss` raises the same shape, both along each face's own normal, so a curved surface works as well as a flat one. `faces` takes indices, a predicate, or None for every face; a border needs an edge to inset from, so asking for one on every face of a closed solid is refused rather than fudged.
+`engrave` sinks a recess on the faces you choose and `emboss` raises the same shape, both along each face's own normal, so a curved surface works as well as a flat one. A `width` makes a band following the face, which is a border groove; without one, everything inside the border sinks, which is a panel. `faces` takes indices, a predicate, or None for every face; a border needs an edge to inset from, so asking for one on every face of a closed solid is refused rather than fudged, and so is a band too wide for its face, which would fold the face back on itself and turn the recess into a bump.
 
-**A groove of a stated width is `engrave_profile`**, which cuts the path it is given as a boolean and inherits the solver rules and result checks from `difference`. Insetting a band and levelling its middle sounds simpler and is not: the levelling step pushes the middle above the surface it came from.
+Two notes from building it. The recess comes from the inset operator's own depth, not from moving the inset face's vertices, which are shared with the ring around them and drag the whole surface along. And it is the **band** that is sunk, not the middle that is sunk and levelled again: the levelling step is relative to geometry that has already moved and pushes the middle past the surface it came from.
+
+**A groove along a path of your own is `engrave_profile`**, which cuts the points it is given as a boolean and inherits the solver rules and result checks from `difference`. Each segment is built from its own corners, so the groove lies in whichever of `XY`, `XZ` or `YZ` was asked for.
 
 **No fonts.** A typeface is a licensed third-party asset, so nothing here engraves text. A game that wants lettering supplies its own font, in its own repository.
 

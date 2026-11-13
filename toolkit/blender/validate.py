@@ -347,6 +347,9 @@ def texture_issues(path, size=None, color_space="Non-Color", allow_flat=False):
         bpy.data.images.remove(image)
 
 
+MAX_OFF_LENGTH = 0.25  # the share of pixels that may fall outside unit length; see normal_map_issues
+
+
 def normal_map_issues(path, reference=None, size=None):
     """A tangent-space normal map: vectors of unit length pointing out of the surface (+Z), stored as linear data.
 
@@ -370,11 +373,14 @@ def normal_map_issues(path, reference=None, size=None):
             return issues + [f"{Path(path).name} is empty"]
         lengths = [math.sqrt(x * x + y * y + z * z) for x, y, z in inside]
         off = sum(not 0.9 <= length <= 1.1 for length in lengths)
-        # Pixels across a steep wall interpolate between normals that point very differently, and the average of
-        # two such directions is shorter than either, so a map carrying crisp detail always has some. Only a
-        # wholesale failure is reported: an image that is not a normal map at all has nearly every pixel off.
-        if off > len(lengths) * 0.1:
-            issues.append(f"{off} of {len(lengths)} normals are not unit length, so this is not a normal map")
+        # The band stays tight; what a legitimate map needs room for is the *count*. Pixels across a steep wall
+        # interpolate between normals pointing very differently, and the average of two such directions is
+        # shorter than either, so a map carrying crisp detail always has some. Measured on this toolkit's own
+        # bakes: a flat bake 0.0 per cent, an engraved one 2.7, against 72.7 for random noise. A quarter sits
+        # far above any real bake and far below an image that is not a normal map.
+        if off > len(lengths) * MAX_OFF_LENGTH:
+            issues.append(f"{off} of {len(lengths)} normals, {100 * off / len(lengths):.0f} per cent, are not "
+                          f"unit length, so this is not a normal map")
         # A few normals tip past the horizon at a steep silhouette, so only a wholesale failure is reported: an
         # object-space map, or one baked in the wrong space, has most of its normals facing the wrong way.
         facing = sum(1 for _, _, z in inside if z < 0)
