@@ -122,6 +122,8 @@ Renders from `bash scripts/blender.sh toolkit/blender/examples/hammer.py --size 
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Mesh, transform, bounds, material, PBR, UV, budget and FBX checks; fingerprint; provenance stamps | Engraving, rigging, LODs and animation (excluded from this phase) |
 
+Texture baking, UV padding and texel density, an export manifest and baked-versus-procedural comparison renders are planned for v0.2: [PLAN-v0.2.md](PLAN-v0.2.md), proposed and awaiting the owner's approval.
+
 ## Limitations and known gaps
 
 - Procedural material detail does not reach the engine: the FBX carries only each material's flat Principled values, as `materials.py` explains.
