@@ -1,6 +1,6 @@
 # Plan: toolkit/blender v0.3, advanced geometry and engraving
 
-Phase 3 of the roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11). Status: **proposed, not implemented.** Owner-directed planning task, no Issue of its own. A Codex ACCEPTED on this document means the plan is complete and in scope, not that work may start; implementation waits for the owner's approval, as Phase 2's did.
+Phase 3 of the roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11). Status: **approved by the owner on 2026-11-13**, on PR #12, with the six defaults in section 8 and three corrections that are folded into the design. Implementation runs as the three reviewed PRs in section 9.
 
 Scope: the shared toolkit only. No game repository is touched, no game-specific design or lore enters the toolkit, and adoption stays Phase 7. The proof asset is a neutral carved bracket.
 
@@ -55,15 +55,16 @@ Booleans and engraving are one subject, taking material away, and they do not be
 ```python
 SOLVERS = ("MANIFOLD", "EXACT", "FLOAT")
 
-def difference(target, cutters, solver="auto", keep_cutters=False)
-def union(target, others, solver="auto", keep_others=False)
-def intersect(target, other, solver="auto")
+def difference(target, cutters, solver="auto", keep_cutters=False, check=True)
+def union(target, others, solver="auto", keep_others=False, check=True)
+def intersect(target, other, solver="auto", check=True)
 def engrave(obj, faces, width, depth, border=0.0)        # inset and push: a groove in the surface
 def engrave_profile(obj, path, width, depth, plane="XY")  # a groove following 2D points the caller gives
 def emboss(obj, faces, width, height, border=0.0)         # the same, raised instead of sunken
 ```
 
-- **`solver="auto"` is the point of this module.** It checks the target first: a closed, manifold mesh gets `MANIFOLD`, which the probe measured at 0.03 s against `EXACT`'s 0.36 s; anything else gets `EXACT`, because `MANIFOLD` silently threw most of a non-manifold plate away. An explicit solver is honoured, and `MANIFOLD` asked for by name on an open mesh raises rather than quietly mangling it.
+- **`solver="auto"` is the point of this module, and it checks every operand, not just the target** (owner's correction, approved 2026-11-13). `MANIFOLD` is used only when the target **and every cutter** are closed and manifold; one bad cutter sends the whole operation to `EXACT`, since a boolean is only as sound as the worst shape in it. `MANIFOLD` measured 0.03 s against `EXACT`'s 0.36 s on a clean cut, so the fast path is worth having, but never at the price of a silently destroyed mesh. An explicit solver is honoured, and `MANIFOLD` asked for by name on an operand that is not closed raises instead of quietly mangling the result.
+- **The result is checked, not assumed** (same correction). With `check=True`, which is the default, the output is run through `mesh_issues`, `interior_face_issues` and `shells` before the function returns, and a broken result raises with the issues named. A valid input pair can still produce a bad result, and a boolean that looks plausible is exactly the failure this module exists to prevent. `check=False` is for a build that means to carve in several passes and validate once at the end, and it says so at the call site.
 - Cutters are consumed by default, since a cutter left in the scene is the commonest way to poison a later bake (v0.2 learned that the hard way with AO).
 - Every operation applies the modifier and leaves one editable mesh, so a build stays a readable script rather than a pile of live modifiers.
 - `engrave` uses the inset-and-push route the probe measured at a thousandth of a second, not a boolean: it needs no second object, keeps quads, and cannot fail the way a boolean can.
@@ -72,24 +73,35 @@ def emboss(obj, faces, width, height, border=0.0)         # the same, raised ins
 ### `geometry.py` (added to)
 
 ```python
-def repeat(obj, count, offset, merge=False)      # Array, optionally welded
-def mirror(obj, axis="X", merge=True)            # Mirror, welded at the seam by default
-def shells(obj) -> int                           # how many separate closed pieces the mesh is in
+def repeat(obj, count, offset)                   # copies spaced along offset, each its own shell
+def mirror_seam(obj, axis="X", tolerance=1e-5)   # complete a half-shape across the plane: ONE closed shell
+def mirror_copy(obj, axis="X")                   # a mirrored twin of a finished solid: TWO shells
+def shells(obj) -> int                           # how many separate pieces the mesh is in
 ```
 
-The probe showed why these need care: an array and a mirror with their merge options on left 8 non-manifold edges and 48 duplicate vertices, because welding two touching copies leaves the faces they share inside the mesh. So the helpers state plainly which of the two things the caller wants: **separate shells**, which is right for a row of rivets and which `shells()` then counts, or **one joined solid**, which goes through `carve.union` and gets the interior faces removed properly. `repeat` and `mirror` default to the first; a comment in each says so.
+The probe showed why this needs care: an array and a mirror with their merge options on left 8 non-manifold edges and 48 duplicate vertices, because welding two touching copies leaves the faces they share sealed inside the mesh.
+
+**Mirroring is two different jobs, so it is two functions** (owner's correction, approved 2026-11-13; the earlier draft said mirrored pieces stay separate and then showed a signature that welded them, which is the contradiction).
+
+- `mirror_seam` is for a **genuine symmetry seam**: a half-shape, open along the mirror plane, whose two halves become one closed solid. It is only valid on such a shape, so it checks first that the mesh has boundary vertices lying on the plane within `tolerance` and raises if it does not — mirroring a shape that is already closed, or one that does not reach the plane, cannot produce a seam and would weld nothing or weld the wrong things. It welds only the vertices on the plane, and afterwards asserts the result is one closed shell with no interior faces.
+- `mirror_copy` is for **a finished solid and its twin**: a left and a right bracket. Nothing is welded, the result is two shells, and `shells()` counts them. If the two overlap in space, which `mirror_copy` reports, joining them is `carve.union`, not a weld.
+- `repeat` likewise makes separate shells, one per copy, which is what a row of rivets is. Copies that touch and must become one solid go through `carve.union`.
+
+No function in this module welds two solids together. That is the measured lesson: welding is for a seam within one shape, and union is for two shapes.
 
 ### `validate.py` (added to)
 
 ```python
 def shell_issues(obj, expected=None)            # how many pieces, against what the build expects
 def interior_face_issues(obj)                   # faces sealed inside the mesh, the classic boolean leftover
-def self_intersection_issues(obj, limit=None)   # triangles that pass through each other
+def self_intersection_issues(obj, limit=None)   # triangles that pass through each other, or that it gave up
 def ngon_issues(obj, max_sides=4)               # what a boolean leaves behind
 def feature_size_issues(obj, size, density, minimum_texels=4)  # a groove too fine for its texture
 ```
 
-`self_intersection_issues` is the gap v0.2's README admits. It is a triangle-pair test like `_overlapping`, in three dimensions, over a bounding-volume grid; the cost is the risk, so it takes a `limit` and the proof asset measures it.
+`self_intersection_issues` is the gap v0.2's README admits. It is a triangle-pair test like `_overlapping`, in three dimensions, over a bounding-volume grid; the cost is the risk, so it takes a `limit` on the pairs it will test and the proof asset measures what that costs.
+
+**A bounded check that runs out of budget reports that it did** (owner's correction, approved 2026-11-13). Stopping early is not a clean result and must never read as one: when the limit is reached the function returns an issue saying so — `checked 200000 of 480000 triangle pairs and stopped; this mesh is not proven free of self-intersection` — alongside anything it did find before stopping. So the three outcomes are distinct and a caller can tell them apart: an empty list means checked and clean, a finding means broken, and the incomplete message means unknown. `asset_report` treats the incomplete message as an issue like any other, so an asset cannot pass by being too big to check. Raising `limit` or simplifying the mesh is then the build's decision, taken in the open, which is the same rule Phase 2 settled for an unattainable texel density.
 
 `feature_size_issues` is the one that catches an engraving nobody will ever see: a 0.4 mm groove on an asset unwrapped at 1024 texels per metre is less than half a texel wide, so the bake cannot carry it whatever the geometry says. It uses the texel density `uv.texel_density` already measures.
 
@@ -117,8 +129,9 @@ Added to the 100 that exist, which must keep passing unchanged.
 
 **Carving**
 - `test_difference_cuts_a_hole_and_leaves_a_closed_mesh`: the bore is there, the mesh is still closed, the cutter is gone.
-- `test_auto_solver_picks_manifold_for_a_closed_mesh_and_exact_otherwise`: asserted on the solver actually used, not on the result.
-- `test_manifold_solver_refuses_an_open_mesh`: the probe's finding, as a test. Asked for by name on a plate with a face deleted, it raises; `auto` quietly uses `EXACT` and keeps all 31 polygons.
+- `test_auto_solver_picks_manifold_only_when_every_operand_is_closed`: asserted on the solver actually used, not on the result, with a closed cutter and then an open one on the same closed target.
+- `test_manifold_solver_refuses_an_operand_that_is_not_closed`: the probe's finding, as a test, for a target with a face deleted and separately for a cutter with one. Asked for by name it raises; `auto` uses `EXACT` and keeps all 31 polygons.
+- `test_a_broken_result_raises_even_from_valid_operands`: `check=True` catches a result with interior faces or an unexpected shell count, and `check=False` returns it for a build that validates later.
 - `test_carving_is_reproducible`: two identical carves give one fingerprint.
 - `test_union_removes_the_faces_between_joined_parts`: no interior faces left, which welding does not manage.
 - `test_cutters_are_consumed`: and `keep_cutters=True` keeps them.
@@ -131,13 +144,17 @@ Added to the 100 that exist, which must keep passing unchanged.
 - `test_emboss_raises_instead_of_sinking`.
 
 **Modular geometry**
-- `test_repeat_makes_separate_shells`, `test_mirror_welds_its_seam`, `test_shells_counts_the_pieces`.
+- `test_repeat_makes_separate_shells`, `test_shells_counts_the_pieces`.
+- `test_mirror_seam_makes_one_closed_shell`: a half-shape open on the plane becomes a single closed solid, with no interior faces and no duplicate vertices along the seam.
+- `test_mirror_seam_refuses_a_shape_with_nothing_on_the_plane`: a closed solid away from the plane raises, rather than welding nothing and looking fine.
+- `test_mirror_copy_leaves_two_shells`: and does not weld them.
 - `test_touching_copies_are_joined_by_union_not_welding`: the probe's 8 non-manifold edges, as a test.
 
 **Validation**
 - `test_interior_faces_are_found`: a face sealed inside a box.
 - `test_self_intersection_is_found`: two boxes sharing space, which v0.2 reports as clean.
 - `test_self_intersection_passes_a_clean_asset`, including the hammer, so the check cannot be a blanket complaint.
+- `test_an_exhausted_budget_is_reported_not_passed`: the same clean asset with a `limit` too small to finish returns the incomplete message, not an empty list, and `asset_report` fails on it.
 - `test_ngons_after_a_boolean_are_reported`.
 - `test_a_groove_too_fine_for_its_texture_is_reported`: a 0.4 mm groove at 1024 texels per metre.
 
@@ -154,13 +171,13 @@ CI runs them in the existing `blender-toolkit` job. Its runtime is a release cri
 2. `bash scripts/blender.sh toolkit/blender/examples/bracket.py` runs offline under `--factory-startup --offline-mode` and writes mesh, maps, manifest and renders with a passing report.
 3. Two runs give the same mesh fingerprint, byte-identical texture files and byte-identical renders.
 4. A hole cut in a closed mesh leaves a closed mesh, measured by `mesh_issues`, with no interior faces and no self-intersection.
-5. `MANIFOLD` is never used on a mesh it would damage: asked for by name it raises, and `auto` chooses `EXACT` instead, both covered by tests.
-6. An engraving cut only into the high poly is visible in the low poly's baked normal map and in a committed detail render.
-7. The engraved feature is wide enough for the asset's texel density, reported by `feature_size_issues`.
-8. The README documents the new modules, which solver is used when and why, and the limits.
-9. CI green and Codex ACCEPTED, as for every step of v0.2.
-10. Nothing in `toolkit/blender/` names or implies a game, a faction or a piece of lore.
-
+5. `MANIFOLD` is never used on geometry it would damage: `auto` requires the target **and every cutter** to be closed, asked for by name on anything else it raises, and the result of every operation is checked before it is returned. All three are covered by tests.
+6. A bounded self-intersection check that stops early says so, and an asset cannot pass by being too expensive to check.
+7. An engraving cut only into the high poly is visible in the low poly's baked normal map and in a committed detail render.
+8. The engraved feature is wide enough for the asset's texel density, reported by `feature_size_issues`.
+9. The README documents the new modules, which solver is used when and why, and the limits.
+10. CI green and Codex ACCEPTED, as for every step of v0.2.
+11. Nothing in `toolkit/blender/` names or implies a game, a faction or a piece of lore.
 ## 7. Risks
 
 | Risk | Why it matters | Mitigation |
@@ -174,16 +191,26 @@ CI runs them in the existing `blender-toolkit` job. Its runtime is a release cri
 | `EXACT` being slow on heavy assets | Measured at twelve times `MANIFOLD` on a trivial cut; a real asset with many cutters will feel it | Cutters are applied in one pass where possible, the solver is reported in the manifest, and the proof asset records its own carve time |
 | Scope creep into sculpting and remeshing | Both sit next to "high-poly detail" | Named out of scope above |
 
-## 8. Open decisions for the owner
+## 8. Settled defaults
 
-Each has a proposal; "all proposals" is enough.
+Approved by the owner on 2026-11-13, on PR #12. A build may override any of them per asset.
 
-1. **Default solver.** Proposal: `auto`, meaning `MANIFOLD` for a closed mesh and `EXACT` otherwise, with the choice recorded in the manifest.
-2. **Engraving route.** Proposal: the default is high-poly geometry baked to a normal map, with the shipped mesh left clean; geometry engraving stays available for a recess deep enough to show in silhouette.
-3. **Text.** Proposal: no fonts in the shared toolkit, since a typeface is a licensed third-party asset. Engraving takes geometry and 2D paths the caller supplies. A game that wants lettering supplies its own font under its own licence, in its own repository, in Phase 7.
-4. **Joining touching modules.** Proposal: `carve.union`, not welding, for the reason the probe measured.
-5. **Minimum feature size.** Proposal: four texels across, so a groove still reads after mip-mapping, as an advisory default per asset, in keeping with Phase 2's rule that targets are advisory and reported rather than enforced by degrading the asset.
-6. **Self-intersection now or later.** Proposal: now, with a `limit`. It is the one gap v0.2 documents, and carving is exactly what creates it.
+| Decision | Approved |
+|---|---|
+| Boolean solver | `auto`: `MANIFOLD` when every operand is a valid closed mesh, `EXACT` otherwise, recorded in the manifest |
+| Engraving | high-poly geometry baked to a normal map by default; geometry engraving for a recess that shows in silhouette |
+| Fonts | none bundled in the shared toolkit; engraving takes geometry and 2D paths the caller supplies |
+| Joining modules | boolean union, never welding two solids together |
+| Minimum detail | four texels across, advisory and configurable per asset |
+| Self-intersection | implemented in Phase 3, with a bounded cost |
+
+Three corrections came with the approval, and each is in the design above rather than kept as a note:
+
+1. **Mirroring is two functions, not one flag.** The earlier draft said mirrored pieces stay separate and then showed a signature that welded them. `mirror_seam` completes a half-shape across the plane into one closed solid and refuses a shape with nothing on the plane; `mirror_copy` makes a twin and leaves two shells. See `geometry.py` in section 3.
+2. **Boolean safety covers the cutters and the result.** `auto` picks `MANIFOLD` only when the target and every cutter are closed, and every operation checks its output before returning it, because valid operands can still produce a broken mesh. See `carve.py` in section 3.
+3. **A bounded self-intersection check that stops early reports that it stopped.** Running out of budget is "unknown", never "clean", and `asset_report` fails on it. See `validate.py` in section 3.
+
+The standing scope limits are unchanged: no game repository, no game-specific design or lore, and no claim about any engine until Phase 6.
 
 ## 9. How the work splits
 
