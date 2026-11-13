@@ -604,8 +604,12 @@ def self_intersection_issues(obj, limit=DEFAULT_INTERSECTION_LIMIT, cells=16):
     if len(triangles) < 2:
         return []
 
-    low, high = _local_bounds(obj)
-    low, high = matrix @ low, matrix @ high
+    # The grid's bounds come from the transformed triangles themselves. Transforming two corners of the local
+    # bounding box would not do: under a rotation those two corners no longer span the world-space extent, and
+    # triangles outside it get clamped into the wrong cells, where they never meet what they cross.
+    points = [point for triangle in triangles for point in triangle]
+    low = Vector([min(point[i] for point in points) for i in range(3)])
+    high = Vector([max(point[i] for point in points) for i in range(3)])
     span = max((high - low)[i] for i in range(3)) or 1.0
     def cell_of(value, axis):
         return min(cells - 1, max(0, int((value - low[axis]) / span * cells)))

@@ -222,6 +222,20 @@ class GeometryChecks(unittest.TestCase):
         self.assertEqual(validate.mesh_issues(crossing, closed=False), [])  # v0.2 sees nothing wrong here
         self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(crossing)))
 
+    def test_self_intersection_is_found_on_a_rotated_object(self):
+        """The grid has to be built in world space: two corners of the local box do not span a rotated object."""
+        crossing = geo.export_copy([geo.box("a", (0.1, 0.1, 0.1)),
+                                    geo.box("b", (0.06, 0.06, 0.06), location=(0.05, 0, 0))], "crossing")
+        crossing.rotation_euler = (0.6, 0.4, 0.9)
+        crossing.location = (1.0, -2.0, 0.5)
+        bpy.context.view_layer.update()
+        self.assertIn("pass through each other", " ".join(validate.self_intersection_issues(crossing)))
+
+        clean = geo.box("clean", (0.1, 0.1, 0.1))
+        clean.rotation_euler = (0.6, 0.4, 0.9)
+        bpy.context.view_layer.update()
+        self.assertEqual(validate.self_intersection_issues(clean), [])
+
     def test_an_exhausted_budget_is_reported_not_passed(self):
         """Stopping early is "unknown", never "clean", and asset_report has to fail on it."""
         box = geo.box("box", (0.1, 0.1, 0.1))
