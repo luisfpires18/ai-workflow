@@ -18,9 +18,11 @@ FBX_SETTINGS = dict(
 
 def fbx(path, objects, **overrides):
     """Export objects to an FBX file with FBX_SETTINGS; keyword arguments override single settings."""
+    objects = list(objects)
+    if not objects:
+        raise ValueError("fbx() needs at least one object")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    objects = list(objects)
     with bpy.context.temp_override(selected_objects=objects, active_object=objects[0], object=objects[0]):
         result = bpy.ops.export_scene.fbx(filepath=str(path), **{**FBX_SETTINGS, **overrides})
     if result != {"FINISHED"}:
@@ -51,9 +53,11 @@ GLTF_SETTINGS = dict(export_format="GLB", use_selection=True, export_yup=True, e
 def gltf(path, objects, **overrides):
     """Export objects to a GLB with GLTF_SETTINGS. The glTF exporter reads the real selection, not a temp_override,
     so the objects are selected for the call and the previous selection and active object are restored after."""
+    objects = list(objects)
+    if not objects:
+        raise ValueError("gltf() needs at least one object")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    objects = list(objects)
     layer = bpy.context.view_layer
     previous = (layer.objects.active, [o for o in layer.objects if o.select_get()])
     for o in previous[1]:

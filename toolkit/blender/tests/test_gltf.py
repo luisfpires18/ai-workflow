@@ -124,8 +124,14 @@ class Gltf(unittest.TestCase):
         b.select_set(True)
         bpy.context.view_layer.objects.active = b
         export.gltf(self.dir / "a.glb", [a])
-        self.assertEqual(([o.name for o in bpy.context.view_layer.objects if o.select_get()],
-                          bpy.context.view_layer.objects.active), (["b"], b))
+        state = lambda: ([o.name for o in bpy.context.view_layer.objects if o.select_get()],  # noqa: E731
+                         bpy.context.view_layer.objects.active)
+        self.assertEqual(state(), (["b"], b))
+        for exporter in (export.gltf, export.fbx):
+            with self.subTest(exporter.__name__), self.assertRaises(ValueError):
+                exporter(self.dir / "none.glb", [])
+            self.assertEqual(state(), (["b"], b))
+            self.assertFalse((self.dir / "none.glb").exists())
 
 
 class Presets(unittest.TestCase):
