@@ -1,0 +1,107 @@
+"""engines/compare.py against the reports Unity, Unreal and Godot wrote in the recorded run (2026-11-14).
+
+The engines do not run in CI; these tests prove the comparison passes a good run and catches each kind of fault,
+by breaking a copy of a recorded report.
+"""
+import copy
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("compare", HERE.parent / "engines" / "compare.py")
+compare = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(compare)
+RECORDED = HERE / "fixtures" / "engines"
+EXPECTED = json.loads((RECORDED / "expected.json").read_text())
+REPORTS = {e: json.loads((RECORDED / f"{e}.json").read_text()) for e in ("unity", "unreal", "godot")}
+
+
+def failed(engine, report, check):
+    rows = compare.compare(engine, report, EXPECTED)
+    return [r for r in rows if r["status"] != "pass" and check in r["check"]]
+
+
+def marker(report, engine):
+    return compare._main_mesh(report["models"][EXPECTED["marker"][compare.FILES[engine]]])
+
+
+class Recorded(unittest.TestCase):
+    def test_every_engine_passes_its_recorded_run(self):
+        for engine, report in REPORTS.items():
+            with self.subTest(engine):
+                rows = compare.compare(engine, report, EXPECTED)
+                self.assertTrue(compare.passed(rows), [r for r in rows if r["status"] != "pass"])
+
+    def test_axis_mapping(self):
+        self.assertEqual(compare.to_engine([1, 2, 3], EXPECTED["axes"]["unity"]), [-1, 3, -2])
+        self.assertEqual(compare.to_engine([1, 2, 3], EXPECTED["axes"]["godot"]), [1, 3, -2])
+        self.assertEqual(compare.to_engine([1, 2, 3], EXPECTED["axes"]["unreal"]), [100, -200, 300])
+
+
+class Faults(unittest.TestCase):
+    def broken(self, engine):
+        return copy.deepcopy(REPORTS[engine])
+
+    def test_swapped_axes(self):
+        report = self.broken("godot")
+        for centre in marker(report, "godot")["centres"].values():
+            centre[0], centre[2] = centre[2], centre[0]
+        self.assertTrue(failed("godot", report, "axes"))
+        self.assertTrue(failed("godot", report, "front"))
+
+    def test_mirrored_axis(self):
+        report = self.broken("unity")
+        for centre in marker(report, "unity")["centres"].values():
+            centre[0] = -centre[0]
+        self.assertTrue(failed("unity", report, "axes: Right"))
+
+    def test_scale_of_100(self):
+        report = self.broken("unity")
+        mesh = marker(report, "unity")
+        mesh["size"] = [v * 100 for v in mesh["size"]]
+        self.assertTrue(failed("unity", report, "scale"))
+
+    def test_lost_material(self):
+        report = self.broken("unreal")
+        marker(report, "unreal")["materials"].pop()
+        self.assertTrue(failed("unreal", report, "materials"))
+
+    def test_inside_out_normals(self):
+        report = self.broken("godot")
+        mesh = marker(report, "godot")
+        mesh["normals_along_winding"], mesh["normals_against_winding"] = \
+            mesh["normals_against_winding"], mesh["normals_along_winding"]
+        self.assertTrue(failed("godot", report, "normals"))
+
+    def test_missing_lod_group(self):
+        report = self.broken("unity")
+        report["models"][EXPECTED["hammer_lods"]["fbx"]]["lod_group"] = 0
+        self.assertTrue(failed("unity", report, "LOD group"))
+
+    def test_wrong_texture_setting(self):
+        report = self.broken("unreal")
+        report["textures"]["test_panel_normal.png"]["flip_green_channel"] = False
+        self.assertTrue(failed("unreal", report, "texture settings"))
+
+    def test_missing_clip(self):
+        report = self.broken("godot")
+        report["models"][EXPECTED["lamp"]["glb"]]["clips"] = ["idle"]
+        self.assertTrue(failed("godot", report, "clips"))
+
+    def test_urp_material(self):
+        report = self.broken("unity")
+        report["urp"]["slots"]["_BumpMap"] = None
+        self.assertTrue(failed("unity", report, "URP"))
+
+    def test_engine_error_fails(self):
+        report = self.broken("godot")
+        report["error"] = "crashed"
+        self.assertTrue(failed("godot", report, "run"))
+
+    def test_not_run_is_not_a_pass(self):
+        rows = compare.compare("unreal", None, EXPECTED)
+        self.assertEqual([r["status"] for r in rows], ["not run"])
+        self.assertFalse(compare.passed(rows))
+        self.assertFalse(compare.passed([]))
