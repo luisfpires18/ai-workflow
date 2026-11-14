@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-10. Per-repo bundles: `presets/README.md`. Status comes from `claude plugin list`, `claude mcp list`, `~/.claude/skills` and PATH on this machine.
 
-Total entries: 🟢 40 installed, 🔴 25 not installed.
+Total entries: 🟢 41 installed, 🔴 25 not installed.
 
 ## Legend
 
@@ -94,6 +94,7 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 | **Humanizer** | 🟢 Installed, enabled | 🟩 Keep. Clean up stale project entries | [repo](https://github.com/blader/humanizer) | 🔍 Signals only: MIT | Writing | Removes AI tells from prose. |
 | **anthropic-skills** | 🟢 Installed | 🟩 Keep | Built in | 🏅 Official | Documents and setup | PDF, DOCX, XLSX, PPTX, skill-creator and more. |
 | **cowork-plugin-management** | 🟢 Installed, synced from claude.ai | 🟩 Keep if used | Synced | 🏅 Official | Plugin authoring | Creates and customizes plugins. |
+| **stop-slop** | 🟢 Installed skill, copy in `skills/stop-slop/` | 🟩 Keep | [repo](https://github.com/hardikpandya/stop-slop) | 🔍 Signals only: MIT, `SKILL.md` and reference files, no scripts | Writing | Removes AI writing patterns from prose. |
 
 ### 🔴 Not installed
 
