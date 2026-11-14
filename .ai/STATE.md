@@ -2,9 +2,13 @@
 
 Updated 2026-11-14 (Phase 3 complete; milestone runs now use a master session with one child session per task, PR #18).
 
-The Blender toolkit follows the seven-phase roadmap in issue #11, which is the source of truth for its sequence; the v0.x numbers below are its releases. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3 is v0.3.0, Phase 4 is v0.4.0 and Phase 5 is v0.5.0, all complete. On 2026-11-14 the owner approved Phases 4 to 6 in the shared toolkit ("i approve everything") and skipped Phase 7: adoption in the game repositories is not authorized.
+The Blender toolkit follows the seven-phase roadmap in issue #11, which is the source of truth for its sequence; the v0.x numbers below are its releases. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3 is v0.3.0, Phase 4 is v0.4.0, Phase 5 is v0.5.0 and Phase 6 is v0.6.0, all complete. On 2026-11-14 the owner approved Phases 4 to 6 in the shared toolkit ("i approve everything") and skipped Phase 7: adoption in the game repositories is not authorized.
 
 ## Done
+- #29: Phase 6 step 3 and the version itself, **toolkit 0.6.0**: the README's list of what was and was not verified in a real engine, `.ai/STATE.md`.
+- #28: Phase 6 step 2: `engines/` smoke run in Unity 6000.5.7f1 (URP), Unreal 5.8.4 and Godot 4.7.1, headless, 93 checks passed, report committed, `compare.py` replayed in CI. It found that `render.comparison_views` and `detail_views` reset every face to the first material (fixed). 282 tests.
+- #27: Phase 6 step 1: `export.gltf`, `gltf_issues`, `PRESETS` / `for_engine`, `unreal_issues`, `godot_issues`, `manifest.ENGINE_AXES` / `ENGINE_IMPORT` / `engine_entry`. 263 tests.
+- #26: the Phase 6 plan (`toolkit/blender/PLAN-v0.6.md`), Codex ACCEPTED under the milestone-run rule.
 - #25: Phase 5 step 3 and the version itself, **toolkit 0.5.0**: `examples/hammer_lods.py` (the hammer unchanged as LOD0, LOD1 and LOD2 at 0.36 and 0.72 mm, budgets, one FBX, manifest `lods` and `budget`, three renders), and a fix to `fbx_issues` for materials shared by several models. 255 tests.
 - #24: Phase 5 step 2: `triangulate` methods as parameters (defaults unchanged), `geometry.batch`, `triangle_quality_issues`, `draw_calls`, `texture_memory` (estimate), `budget` / `budget_report`, manifest `budget`. Material atlases measured and left out. 253 tests.
 - #23: Phase 5 step 1: `lod.py` (`lod_chain`, `deviation`, `normal_deviation`, `screen_heights`), `validate.lod_issues`, manifest `lods`. 246 tests.
@@ -25,9 +29,9 @@ The Blender toolkit follows the seven-phase roadmap in issue #11, which is the s
 - #10: v0.2 step 3 and the version itself, **toolkit 0.2.0**: `manifest.py` (per-asset record and folder index, with the Unity importer settings per texture), `validate.manifest_issues` / `urp_issues` / `urp_unconsumed`, `render.comparison_views`, and the panel proof asset. 100 tests.
 
 ## Current / next
-- Active: none. Phase 5 is complete.
-- Next: Phase 6 (engine integration) in the shared toolkit, with isolated fixtures only: plan PR first, then implementation, under the owner's approval of 2026-11-14.
+- Active: none. Phases 4, 5 and 6 are complete (toolkit 0.6.0).
+- Next: nothing queued. Phase 7, adoption in the game repositories, was skipped by the owner and is not authorized; it needs the owner's per-repository authorization.
 - Not authorized: adopting the toolkit in any game repository, which is Phase 7 and needs the owner's per-repository authorization. No game repository has been touched.
-- Open on #11: the owner's visual assessment of the hammer, panel, bracket, lamp and hammer LOD renders. Technical completion is not artistic approval.
+- Open on #11: the owner's visual assessment of the hammer, panel, bracket, lamp and hammer LOD renders, and in-engine screenshots (the engine run was headless). Technical completion is not artistic approval.
 - Decided in Phase 3: `self_intersection_issues` runs in `asset_report` only when the build asks (`self_intersection=True`). The v0.1 hammer reports 178 crossing pairs because its parts overlap by design. Bake ray settings are per asset: a flat-shaded low poly with shallow detail cut into its copy wants `cage=False` and a start just off the surface, checked by baking onto an untouched copy, which must come out flat.
-- Known gaps for an adoption task to settle: no Unity compatibility is claimed until a real engine import is tested, since `urp_issues` only reads URP Lit's documented rules inside Blender; FBX orientation is unchecked in a running engine; Runeforge's URP import has no metallic, roughness or AO slot, and its existing blade bake uses the `DIFFUSE` pass, which empties a metal's base colour; maps are 8-bit, so a normal map can band; no Unreal or Godot export presets and no glTF export; rigs are checked by a Blender round trip only, with the rig preset's experimental `bake_space_transform` unchecked in an engine.
+- Known gaps for an adoption task to settle: engine imports were verified once, headless, on this machine's Unity 6000.5.7f1, Unreal 5.8.4 and Godot 4.7.1 (`toolkit/blender/README.md`, "What has been verified in a real engine"), not in a game's own import pipeline; Unreal imports static meshes facing +Y and adds a root bone to rigs; Runeforge's URP import has no metallic, roughness or AO slot and its blade bake uses the `DIFFUSE` pass; maps are 8-bit; no engine runs in CI.
