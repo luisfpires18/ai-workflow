@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 
 from . import geometry as geo
 
-RATIO = "woo_lod_ratio"  # custom property: the ratio of LOD0's triangles a LOD was asked for
+RATIO = "woo_lod_ratio"  # custom property on LOD1 and later: the ratio of LOD0's triangles it was asked for
 
 
 def _check_ratios(ratios):
@@ -35,7 +35,6 @@ def lod_chain(obj, ratios=(0.5, 0.25), collection=None):
     base = obj.name
     target = collection or (obj.users_collection[0] if obj.users_collection else bpy.context.scene.collection)
     obj.name = f"{base}_LOD0"
-    obj[RATIO] = 1.0
     chain = [obj]
     for i, ratio in enumerate(ratios, start=1):
         copy = obj.copy()

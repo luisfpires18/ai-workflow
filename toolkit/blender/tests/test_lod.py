@@ -42,7 +42,9 @@ class Chain(unittest.TestCase):
 
     def test_lod0_is_the_source_unchanged(self):
         self.assertIs(self.lods[0], self.source)
-        self.assertEqual(validate.fingerprint(self.source), validate.fingerprint(hammer.build()))
+        facts = lambda o: (sorted(o.keys()), len(o.modifiers), validate.fingerprint(o))  # noqa: E731
+        after = facts(self.source)
+        self.assertEqual(after, facts(hammer.build()), "only the name changes")
 
     def test_measures(self):
         copy = self.lods[0].copy()
