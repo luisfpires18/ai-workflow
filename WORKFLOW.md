@@ -57,7 +57,7 @@ Why: every turn re-reads the whole context. One session running nine tasks pays 
    ```
    Choose the child's model by task size: Opus for design-heavy or large tasks, Sonnet for small ones.
 4. Wait. The app wakes the master when the child ends a turn. Never poll, and never read the child's transcript, diffs or logs.
-5. Check the result on GitHub only: PR merged, or the stop note. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
+5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
 6. Run children one at a time: they share the folder. Parallel children need their own worktrees and independent tasks.
 
 As a fallback in case a child hangs, the master may invoke the `loop` skill with no interval and this prompt; it schedules long wake-ups (20 minutes or more), and each one first checks whether a child is still working. The `loop` skill is part of this workflow, so it is allowed even where `.ai/PROJECT.md` lists only certain skills.
