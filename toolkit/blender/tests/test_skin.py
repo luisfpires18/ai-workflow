@@ -60,12 +60,31 @@ class Bind(unittest.TestCase):
     def test_scripted_weights_refuse_a_bone_that_is_not_deform(self):
         mesh, arm = scene()
         with self.assertRaises(ValueError):
-            rig.bind(mesh, arm, weights=lambda co: {"ghost": 1.0})
+            rig.bind(mesh, arm, weights=lambda co: {"ghost": 1.0} if co.z > 0.25 else {"base": 1.0})
+        self.assertEqual((mesh.parent, len(mesh.modifiers), len(mesh.vertex_groups)), (None, 0, 0))
 
     def test_an_unweighted_vertex_raises(self):
         mesh, arm = scene()
         with self.assertRaises(RuntimeError):
             rig.bind(mesh, arm, weights=lambda co: {"base": 1.0} if co.z < 0.25 else {})
+        self.assertEqual((mesh.parent, len(mesh.modifiers), len(mesh.vertex_groups)), (None, 0, 0))
+
+    def test_a_failed_bind_keeps_the_groups_the_mesh_already_had(self):
+        mesh, arm = scene()
+        mask = mesh.vertex_groups.new(name="base")
+        mask.add([0, 1], 0.25, "REPLACE")
+        with self.assertRaises(RuntimeError):
+            rig.bind(mesh, arm, weights=lambda co: {"base": 1.0} if co.z < 0.25 else {})
+        self.assertEqual([g.name for g in mesh.vertex_groups], ["base"])
+        self.assertEqual([w for w in rig.weights(mesh) if w], [{"base": 0.25}, {"base": 0.25}])
+        self.assertEqual((mesh.parent, len(mesh.modifiers)), (None, 0))
+
+    def test_invalid_influence_count_refuses_before_changing_the_mesh(self):
+        mesh, arm = scene()
+        for bad in (0, -1, 2.5, True, None):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                rig.bind(mesh, arm, max_influences=bad)
+            self.assertEqual((mesh.parent, len(mesh.modifiers), len(mesh.vertex_groups)), (None, 0, 0))
 
     def test_binding_twice_refuses(self):
         mesh, arm = scene()

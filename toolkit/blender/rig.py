@@ -178,22 +178,30 @@ def _scripted(mesh, arm, assign):
     modifier.object = arm
 
 
-def bind(mesh, arm, weights="AUTO", max_influences=4):
-    """Parent mesh to arm (keeping its world transform), add one Armature modifier and weight every vertex.
+def _snapshot(mesh):
+    return {"parent": mesh.parent, "inverse": mesh.matrix_parent_inverse.copy(), "world": mesh.matrix_world.copy(),
+            "modifiers": [m.name for m in mesh.modifiers], "groups": weights(mesh),
+            "names": [g.name for g in mesh.vertex_groups]}
 
-    weights="AUTO" uses Blender's automatic (bone heat) weights; a callable(world_co) -> {bone name: weight} sets
-    scripted weights, for rigid parts that heat weighting would blend across a gap. Afterwards weights below
-    MIN_WEIGHT are dropped, each vertex keeps its max_influences largest and they are scaled to sum to 1.
-    Raises ValueError when the mesh already has an Armature modifier, RuntimeError when a vertex is left unweighted.
-    """
-    if any(m.type == "ARMATURE" for m in mesh.modifiers):
-        raise ValueError(f"{mesh.name} already has an Armature modifier")
-    if weights == "AUTO":
-        _auto(mesh, arm)
-    elif callable(weights):
-        _scripted(mesh, arm, weights)
-    else:
-        raise ValueError(f"weights must be 'AUTO' or a callable, got {weights!r}")
+
+def _restore(mesh, before):
+    """Undo a failed bind: modifiers and vertex groups it added, weights it changed, the parent it set."""
+    for m in [m for m in mesh.modifiers if m.name not in before["modifiers"]]:
+        mesh.modifiers.remove(m)
+    for g in [g for g in mesh.vertex_groups if g.name not in before["names"]]:
+        mesh.vertex_groups.remove(g)
+    everything = list(range(len(mesh.data.vertices)))
+    for g in mesh.vertex_groups:
+        g.remove(everything)
+    for i, row in enumerate(before["groups"]):
+        for name, w in row.items():
+            mesh.vertex_groups[name].add([i], w, "REPLACE")
+    mesh.parent = before["parent"]
+    mesh.matrix_parent_inverse = before["inverse"]
+    mesh.matrix_world = before["world"]
+
+
+def _limit(mesh, arm, max_influences):
     deform = {b.name for b in arm.data.bones if b.use_deform}
     groups = {g.index: g for g in mesh.vertex_groups if g.name in deform}
     empty = 0
@@ -209,4 +217,31 @@ def bind(mesh, arm, weights="AUTO", max_influences=4):
             groups[index].add([v.index], w / total, "REPLACE")
     if empty:
         raise RuntimeError(f"{empty} vertices of {mesh.name} have no weight after binding")
+
+
+def bind(mesh, arm, weights="AUTO", max_influences=4):
+    """Parent mesh to arm (keeping its world transform), add one Armature modifier and weight every vertex.
+
+    weights="AUTO" uses Blender's automatic (bone heat) weights; a callable(world_co) -> {bone name: weight} sets
+    scripted weights, for rigid parts that heat weighting would blend across a gap. Afterwards weights below
+    MIN_WEIGHT are dropped, each vertex keeps its max_influences largest and they are scaled to sum to 1.
+    Raises ValueError on a bad max_influences or weights, or a mesh that already has an Armature modifier, and
+    RuntimeError when a vertex is left unweighted; a failed bind restores the mesh as it was.
+    """
+    if isinstance(max_influences, bool) or not isinstance(max_influences, int) or max_influences < 1:
+        raise ValueError(f"max_influences must be a whole number of at least 1, got {max_influences!r}")
+    if any(m.type == "ARMATURE" for m in mesh.modifiers):
+        raise ValueError(f"{mesh.name} already has an Armature modifier")
+    if weights != "AUTO" and not callable(weights):
+        raise ValueError(f"weights must be 'AUTO' or a callable, got {weights!r}")
+    before = _snapshot(mesh)
+    try:
+        if weights == "AUTO":
+            _auto(mesh, arm)
+        else:
+            _scripted(mesh, arm, weights)
+        _limit(mesh, arm, max_influences)
+    except Exception:
+        _restore(mesh, before)
+        raise
     return mesh
