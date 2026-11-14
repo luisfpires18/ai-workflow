@@ -39,6 +39,41 @@ def _main_mesh(model):
     return meshes[0] if meshes else None
 
 
+def _vector(value):
+    return isinstance(value, list) and len(value) == 3 and all(isinstance(v, (int, float)) for v in value)
+
+
+def _required(engine, fixture):
+    """The mesh fields a report must carry for a fixture: Unreal's skeletal import of the rig reports no triangles,
+    normals or transform, and Unreal static meshes have no transform of their own."""
+    fields = {"materials": list, "size": "vector"}
+    if not (engine == "unreal" and fixture == "lamp"):
+        fields.update(triangles=int, normals_along_winding=int, normals_against_winding=int)
+    if engine != "unreal" and fixture != "lamp":
+        fields.update(rotation="vector", scale="vector")
+    if fixture == "marker":
+        fields["centres"] = dict
+    return fields
+
+
+def _field_issues(engine, fixture, mesh, model):
+    missing = []
+    for key, kind in _required(engine, fixture).items():
+        value = mesh.get(key)
+        ok = _vector(value) if kind == "vector" else isinstance(value, kind) and not isinstance(value, bool)
+        if not ok:
+            missing.append(key)
+    if fixture == "lamp" and not isinstance(model.get("clips"), list):
+        missing.append("clips")
+    if fixture == "lamp" and not isinstance(model.get("bones", 0) or
+                                            max((m.get("bones", 0) for m in model.get("meshes", [])), default=0),
+                                            int):
+        missing.append("bones")
+    if fixture == "hammer_lods" and engine == "unity" and not isinstance(model.get("lod_group"), int):
+        missing.append("lod_group")
+    return missing
+
+
 def _close(a, b, tolerance):
     return all(abs(x - y) <= tolerance for x, y in zip(a, b))
 
@@ -70,6 +105,10 @@ def compare(engine, report, expected):
         mesh = _main_mesh(model)
         if mesh is None:
             rows.append(_row(engine, fixture, "imported", False, "no mesh in the report"))
+            continue
+        missing = _field_issues(engine, fixture, mesh, model)
+        if missing:
+            rows.append(_row(engine, fixture, "report complete", False, f"missing or malformed: {missing}"))
             continue
         if "materials" in mesh:
             got = sorted(m for m in mesh["materials"] if m)
@@ -125,7 +164,7 @@ def compare(engine, report, expected):
         wrong = {k: (got.get(k), v) for k, v in want.items() if str(got.get(k)).lower() != str(v).lower()}
         rows.append(_row(engine, file, "texture settings", not wrong, f"{wrong or want}"))
     if engine == "unity":
-        urp = report.get("urp", {})
+        urp = report.get("urp") if isinstance(report.get("urp"), dict) else {}
         maps = set(item["kind"] for item in expected.get("textures", {}).values())
         slots = urp.get("slots", {})
         needed = {"_BaseMap": "base_color", "_BumpMap": "normal", "_MetallicGlossMap": "metallic_smoothness"}

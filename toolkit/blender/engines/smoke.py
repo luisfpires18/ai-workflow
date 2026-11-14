@@ -54,6 +54,20 @@ def run(command, log, env=None, cwd=None):
     return result.returncode, round(time.time() - started, 1)
 
 
+def finish(report, steps):
+    """The engine's report, marked failed when any step ([(label, exit code)]) exited non-zero or no report was
+    written: a report file alone does not make a run good."""
+    report = dict(report) if isinstance(report, dict) else {"error": "no report written"}
+    bad = [f"{label} exited {code}" for label, code in steps if code != 0]
+    if bad:
+        report["error"] = "; ".join(filter(None, [report.get("error"), *bad]))
+    return report
+
+
+def _read(path):
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 def fixtures(blender):
     folder = OUT / "fixtures"
     code, seconds = run([blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python",
@@ -95,7 +109,7 @@ def unity(binary, folder):
                          "ToolkitSmoke.Run", "-quit", "-logFile", str(OUT / "unity.log")], OUT / "unity_stdout.log",
                         env={"SMOKE_OUT": str(out)})
     print(f"unity ran in {seconds} s (exit {code})")
-    return json.loads(out.read_text()) if out.exists() else {"error": f"no report; exit {code}; see unity.log"}
+    return finish(_read(out), [("unity", code)])
 
 
 def godot(binary, folder):
@@ -105,7 +119,7 @@ def godot(binary, folder):
     (project / "project.godot").write_text('config_version=5\n\n[application]\n\nconfig/name="toolkit smoke"\n')
     copy(folder, project, ["*.glb", "*.png", "textures.json"])
     copy(HERE / "godot", project, ["*.gd"])
-    run([binary, "--headless", "--path", str(project), "--import"], OUT / "godot_import.log")
+    imported, _ = run([binary, "--headless", "--path", str(project), "--import"], OUT / "godot_import.log")
     # Apply the manifest's Godot settings to each texture's .import file, then import again so Godot rewrites it.
     spec = json.loads((folder / "textures.json").read_text())
     for file, item in spec.items():
@@ -119,13 +133,14 @@ def godot(binary, folder):
             if not count:
                 text = text.replace("[params]\n", f"[params]\n\n{line}\n", 1)
         path.write_text(text)
-    run([binary, "--headless", "--path", str(project), "--import"], OUT / "godot_reimport.log")
+    reimported, _ = run([binary, "--headless", "--path", str(project), "--import"], OUT / "godot_reimport.log")
     out = OUT / "godot_report.json"
     out.unlink(missing_ok=True)
     code, seconds = run([binary, "--headless", "--path", str(project), "--script", "res://smoke.gd"],
                         OUT / "godot.log", env={"SMOKE_OUT": str(out)})
     print(f"godot ran in {seconds} s (exit {code})")
-    return json.loads(out.read_text()) if out.exists() else {"error": f"no report; exit {code}; see godot.log"}
+    return finish(_read(out), [("godot --import", imported), ("godot --import (settings)", reimported),
+                               ("godot smoke.gd", code)])
 
 
 def unreal(binary, folder):
@@ -143,7 +158,7 @@ def unreal(binary, folder):
                          "-unattended", "-nullrhi", "-nosplash", "-nop4"], OUT / "unreal.log",
                         env={"SMOKE_FIXTURES": str(folder), "SMOKE_OUT": str(out)})
     print(f"unreal ran in {seconds} s (exit {code})")
-    return json.loads(out.read_text()) if out.exists() else {"error": f"no report; exit {code}; see unreal.log"}
+    return finish(_read(out), [("unreal", code)])
 
 
 def main(argv):

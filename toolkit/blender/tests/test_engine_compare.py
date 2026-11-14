@@ -13,6 +13,9 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("compare", HERE.parent / "engines" / "compare.py")
 compare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(compare)
+smoke_spec = importlib.util.spec_from_file_location("smoke", HERE.parent / "engines" / "smoke.py")
+smoke = importlib.util.module_from_spec(smoke_spec)
+smoke_spec.loader.exec_module(smoke)
 RECORDED = HERE / "fixtures" / "engines"
 EXPECTED = json.loads((RECORDED / "expected.json").read_text())
 REPORTS = {e: json.loads((RECORDED / f"{e}.json").read_text()) for e in ("unity", "unreal", "godot")}
@@ -105,3 +108,41 @@ class Faults(unittest.TestCase):
         self.assertEqual([r["status"] for r in rows], ["not run"])
         self.assertFalse(compare.passed(rows))
         self.assertFalse(compare.passed([]))
+
+
+class Incomplete(unittest.TestCase):
+    def test_missing_fields_fail(self):
+        cases = [("unity", "marker", "triangles"), ("godot", "marker", "centres"), ("unreal", "panel", "size"),
+                 ("godot", "hammer_lods", "normals_along_winding"), ("unity", "panel", "rotation")]
+        for engine, fixture, field in cases:
+            with self.subTest(engine=engine, field=field):
+                report = copy.deepcopy(REPORTS[engine])
+                mesh = compare._main_mesh(report["models"][EXPECTED[fixture][compare.FILES[engine]]])
+                del mesh[field]
+                self.assertTrue(failed(engine, report, "report complete"))
+
+    def test_malformed_and_missing_model_fields_fail(self):
+        report = copy.deepcopy(REPORTS["unity"])
+        compare._main_mesh(report["models"][EXPECTED["marker"]["fbx"]])["size"] = [1, 2]
+        del report["models"][EXPECTED["lamp"]["fbx"]]["clips"]
+        del report["models"][EXPECTED["hammer_lods"]["fbx"]]["lod_group"]
+        rows = [r for r in compare.compare("unity", report, EXPECTED) if r["check"] == "report complete"]
+        self.assertEqual(sorted(r["fixture"] for r in rows), ["hammer_lods", "lamp", "marker"])
+        del report["urp"]
+        self.assertTrue(failed("unity", report, "URP"))
+
+
+class RunFailures(unittest.TestCase):
+    def test_a_nonzero_exit_fails_the_run_even_with_a_report(self):
+        report = smoke.finish(REPORTS["godot"], [("godot --import", 0), ("godot --import (settings)", 1),
+                                                  ("godot smoke.gd", 0)])
+        self.assertEqual(report["error"], "godot --import (settings) exited 1")
+        self.assertTrue(failed("godot", report, "run"))
+        self.assertNotIn("error", REPORTS["godot"], "the recorded report is not changed")
+
+    def test_no_report_fails(self):
+        self.assertEqual(smoke.finish(None, [("unity", 0)]), {"error": "no report written"})
+        self.assertTrue(failed("unity", smoke.finish(None, [("unity", 0)]), "run"))
+
+    def test_clean_exits_keep_the_report(self):
+        self.assertEqual(smoke.finish(REPORTS["unreal"], [("unreal", 0)]), REPORTS["unreal"])
