@@ -2,9 +2,10 @@
 
 Updated 2026-11-14 (Phase 3 complete; milestone runs now use a master session with one child session per task, PR #18).
 
-The Blender toolkit follows the seven-phase roadmap in issue #11, which is the source of truth for its sequence; the v0.x numbers below are its releases. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3 is v0.3.0, Phase 4 is v0.4.0, Phase 5 is v0.5.0 and Phase 6 is v0.6.0, all complete. On 2026-11-14 the owner approved Phases 4 to 6 in the shared toolkit ("i approve everything") and skipped Phase 7: adoption in the game repositories is not authorized.
+The Blender toolkit follows the seven-phase roadmap in issue #11, which is the source of truth for its sequence; the v0.x numbers below are its releases. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3 is v0.3.0, Phase 4 is v0.4.0, Phase 5 is v0.5.0 and Phase 6 is v0.6.0, all complete. On 2026-11-14 the owner approved Phases 4 to 6, then a Phase 7 plan for a first asset in each game; further adoption needs the owner's go-ahead.
 
 ## Done
+- Phase 7, first asset per game, on the owner's approval of a one-asset-first plan (2026-11-14): luisfpires18/woo-runeforge#444 (`steel_sword`, FBX identical, Unity `AssetPipelineTests` 160/160), luisfpires18/woo-rts#301 (`Rock`, FBX identical; Unity 6000.6.6f1 import not run here), luisfpires18/rpg_woo#44 (`fallen_tree`, toolkit checks, PNG pixel-identical). woo-arsenal and woo-3d have no Blender models. Each game pins toolkit `2e6e3cd` (0.6.0).
 - #29: Phase 6 step 3 and the version itself, **toolkit 0.6.0**: the README's list of what was and was not verified in a real engine, `.ai/STATE.md`.
 - #28: Phase 6 step 2: `engines/` smoke run in Unity 6000.5.7f1 (URP), Unreal 5.8.4 and Godot 4.7.1, headless, 93 checks passed, report committed, `compare.py` replayed in CI. It found that `render.comparison_views` and `detail_views` reset every face to the first material (fixed). 282 tests.
 - #27: Phase 6 step 1: `export.gltf`, `gltf_issues`, `PRESETS` / `for_engine`, `unreal_issues`, `godot_issues`, `manifest.ENGINE_AXES` / `ENGINE_IMPORT` / `engine_entry`. 263 tests.
@@ -30,8 +31,8 @@ The Blender toolkit follows the seven-phase roadmap in issue #11, which is the s
 
 ## Current / next
 - Active: none. Phases 4, 5 and 6 are complete (toolkit 0.6.0).
-- Next: nothing queued. Phase 7, adoption in the game repositories, was skipped by the owner and is not authorized; it needs the owner's per-repository authorization.
-- Not authorized: adopting the toolkit in any game repository, which is Phase 7 and needs the owner's per-repository authorization. No game repository has been touched.
+- Next: nothing queued. Further Phase 7 work (more assets per game, the runeforge bake fix, RTS buildings and rigs, toolkit geometry for rpg_woo props) needs the owner's decision after the first-asset results on #11.
+- Not authorized: any game-repository change beyond the first assets above; each next step needs the owner's go-ahead.
 - Open on #11: the owner's visual assessment of the hammer, panel, bracket, lamp and hammer LOD renders, and in-engine screenshots (the engine run was headless). Technical completion is not artistic approval.
 - Decided in Phase 3: `self_intersection_issues` runs in `asset_report` only when the build asks (`self_intersection=True`). The v0.1 hammer reports 178 crossing pairs because its parts overlap by design. Bake ray settings are per asset: a flat-shaded low poly with shallow detail cut into its copy wants `cage=False` and a start just off the surface, checked by baking onto an untouched copy, which must come out flat.
 - Known gaps for an adoption task to settle: engine imports were verified once, headless, on this machine's Unity 6000.5.7f1, Unreal 5.8.4 and Godot 4.7.1 (`toolkit/blender/README.md`, "What has been verified in a real engine"), not in a game's own import pipeline; Unreal imports static meshes facing +Y and adds a root bone to rigs; Runeforge's URP import has no metallic, roughness or AO slot and its blade bake uses the `DIFFUSE` pass; maps are 8-bit; no engine runs in CI.
