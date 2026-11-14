@@ -60,7 +60,7 @@ def clip(arm, name, keys, loop=False, interpolation="BEZIER"):
             if unknown:
                 raise ValueError(f"clip {name!r}: unknown channels {sorted(unknown)}")
     data = arm.animation_data or arm.animation_data_create()
-    previous = data.action
+    previous, previous_slot = data.action, data.action_slot
     action = bpy.data.actions.new(name)
     data.action = action
     try:
@@ -81,6 +81,8 @@ def clip(arm, name, keys, loop=False, interpolation="BEZIER"):
             _rest(pose_bone)
     finally:
         data.action = previous
+        if previous is not None:
+            data.action_slot = previous_slot
     for curve in fcurves(action):
         for point in curve.keyframe_points:
             point.interpolation = interpolation
@@ -104,22 +106,25 @@ def clips(arm):
 
 @contextlib.contextmanager
 def solo(arm, action, scene=None):
-    """Within the block, arm plays only action: NLA tracks muted, action active. Restores everything after."""
+    """Within the block, arm plays only action: NLA tracks muted, action active. Restores the action, its slot,
+    the tracks' mute flags and the frame afterwards, also when the block raises."""
     scene = scene or bpy.context.scene
     data = arm.animation_data or arm.animation_data_create()
-    state = (data.action, [t.mute for t in data.nla_tracks], scene.frame_current)
+    state = (data.action, data.action_slot, [t.mute for t in data.nla_tracks], scene.frame_current)
     for t in data.nla_tracks:
         t.mute = True
-    data.action = action
-    if action is not None and action.slots and data.action_slot is None:
-        data.action_slot = action.slots[0]
     try:
+        data.action = action
+        if action is not None and action.slots and data.action_slot is None:
+            data.action_slot = action.slots[0]
         yield scene
     finally:
         data.action = state[0]
-        for t, mute in zip(data.nla_tracks, state[1]):
+        if state[0] is not None:
+            data.action_slot = state[1]
+        for t, mute in zip(data.nla_tracks, state[2]):
             t.mute = mute
-        scene.frame_set(state[2])
+        scene.frame_set(state[3])
 
 
 def pose_at(arm, action, frame):
@@ -141,7 +146,9 @@ def deformed(mesh, arm, action, frames):
 
 
 def frames(action, step=1):
-    """Every step-th frame of the action's range, always including the last."""
+    """Every step-th frame of the action's range, always including the last. step is a whole number from 1."""
+    if isinstance(step, bool) or not isinstance(step, int) or step < 1:
+        raise ValueError(f"step must be a whole number of at least 1, got {step!r}")
     start, end = int(action.frame_range[0]), int(action.frame_range[1])
     picked = list(range(start, end + 1, step))
     return picked if picked[-1] == end else [*picked, end]

@@ -67,6 +67,29 @@ class Clips(unittest.TestCase):
         self.assertLess(max(abs(a - b) for a, b in zip(*direction)), 1e-6, "lift leaves middle unbent")
         self.assertAlmostEqual(lifted["base"][0][2], 0.05, 5)  # pose location is along the bone, its +Y is world +Z
 
+    def test_solo_restores_action_slot_and_tracks_even_on_error(self):
+        data = self.arm.animation_data
+        data.action = self.lift
+        slot = data.action_slot
+        self.assertIsNotNone(slot)
+        data.nla_tracks["lift"].mute = True
+        with self.assertRaises(KeyError), anim.solo(self.arm, self.bend):
+            self.assertEqual(data.action, self.bend)
+            raise KeyError("inside")
+        self.assertEqual((data.action, data.action_slot), (self.lift, slot))
+        self.assertEqual([t.mute for t in data.nla_tracks], [False, True])
+        anim.clip(self.arm, "more", {"top": [(1, {"rotation": (0, 0, 0)}), (3, {"rotation": (0.1, 0, 0)})]})
+        self.assertEqual((data.action, data.action_slot), (self.lift, slot), "clip() restores them too")
+        data.action = None
+        anim.pose_at(self.arm, self.bend, 5)
+        self.assertIsNone(data.action)
+
+    def test_frames(self):
+        self.assertEqual(anim.frames(self.bend, 7), [1, 8, 15, 20])
+        for bad in (0, -2, 1.5, True):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                anim.frames(self.bend, bad)
+
     def test_bad_input_raises_before_changing_anything(self):
         cases = {"unknown bone": {"ghost": [(1, {"rotation": (0, 0, 0)})]},
                  "half frame": {"base": [(1.5, {"rotation": (0, 0, 0)})]},
