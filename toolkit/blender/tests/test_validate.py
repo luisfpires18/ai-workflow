@@ -89,6 +89,10 @@ class FeatureSize(unittest.TestCase):
         self.assertEqual(validate.fingerprint(self.plate), before)  # reporting never changes the asset
         with self.assertRaises(ValueError):
             validate.feature_size_issues(self.plate, 1024, 1024, 0, features={"groove": 0.0004})
+        for width in (0.0, -0.001):
+            with self.assertRaises(ValueError) as caught:
+                validate.feature_size_issues(self.plate, 1024, 1024, features={"groove": width})
+            self.assertIn("feature widths must be positive", str(caught.exception))
         bare = geo.box("bare", (0.1, 0.1, 0.01))
         self.assertIn("no UV map", " ".join(validate.feature_size_issues(bare, 1024, features={"groove": 0.005})))
 

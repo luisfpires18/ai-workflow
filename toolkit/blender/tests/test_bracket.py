@@ -187,4 +187,3 @@ class Pipeline(unittest.TestCase):
             bpy.ops.wm.open_mainfile(filepath=str(out / "test_bracket.blend"))
             self.assertIn("test_bracket", bpy.data.objects)
             self.assertIn("test_bracket_high", bpy.data.objects)
-

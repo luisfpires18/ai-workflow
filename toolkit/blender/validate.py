@@ -673,6 +673,9 @@ def feature_size_issues(obj, size, density=None, minimum_texels=4, *, features):
     """
     if minimum_texels <= 0:
         raise ValueError("minimum_texels must be positive")
+    unmeasurable = {name: width for name, width in features.items() if not width > 0}
+    if unmeasurable:
+        raise ValueError(f"feature widths must be positive metres: {unmeasurable}")
     if density is None:
         from .uv import texel_density
 
