@@ -32,8 +32,17 @@ SLOT = (0.09, 0.022, 0.05)
 RIB = (0.012, 0.10, 0.006)
 RIBS, RIB_STEP = 4, 0.028
 GROOVE_INSET, GROOVE_WIDTH, GROOVE_DEPTH = 0.016, 0.005, 0.0012
+# Sloped walls, 2 mm each at 31 degrees: two texels a side at 1024 per metre. A square groove bakes to nothing.
+GROOVE_FLOOR = 0.001
 # 0.8 mm and wider self-intersects where the bores' rims meet their walls, and finish_edges refuses it.
 BEVEL = 0.0006
+
+# How the bake casts its rays: straight in along each face's normal, from just off the surface. The high poly is
+# this mesh with a groove cut in, so it never stands outside it: a ray needs no room outside the surface, only the
+# reach to the groove's floor. Measured against a copy with no groove, which must bake flat: a 3 mm start put ray
+# origins inside the ribs where they bridge the slot's bevel, and Blender's automatic cage tilted rays a median
+# 17 degrees across the plate's long triangles. Both baked as speckle.
+RAYS = {"cage": False, "cage_extrusion": 0.00001, "max_ray_distance": 2 * GROOVE_DEPTH}
 
 SPEC = {
     "bounds": ((-0.12, -0.08, 0.0), (0.12, 0.08, 0.02)),
@@ -92,10 +101,14 @@ def build():
     high.data = low.data.copy()
     high.name = high.data.name = f"{NAME}_high"
     high_parts.objects.link(high)
-    # The plate's own top face, not the highest face in the mesh: that is a rib, and engraving a 12 mm rib
-    # with a 5 mm border is both wrong and unreadable.
-    carve.engrave(high, faces=lambda face: face.normal.z > 0.9 and abs(face.calc_center_median().z - PLATE[2]) < 1e-4,
-                  width=GROOVE_WIDTH, depth=GROOVE_DEPTH, border=GROOVE_INSET)
+    # On the plate's own top face, not the highest face in the mesh: that is a rib, and a 16 mm border does not
+    # fit a 12 mm rib. Nor can carve.engrave do it on the plate: it insets from every edge of the faces it is
+    # given, and the plate's face has the bores, the slot and the ribs' feet in it. A 16 mm border from each of
+    # those folded the face over itself, and the bake recorded the folds as noise. A groove along a rectangle of
+    # its own clears all of them by 2.4 mm or more.
+    x, y = (half - GROOVE_INSET - GROOVE_WIDTH / 2 for half in (PLATE[0] / 2, PLATE[1] / 2))
+    carve.engrave_profile(high, [(-x, -y), (x, -y), (x, y), (-x, y), (-x, -y)], GROOVE_WIDTH, GROOVE_DEPTH,
+                          surface=PLATE[2], floor=GROOVE_FLOOR)
     return low, high
 
 
@@ -119,9 +132,7 @@ def main(argv):
     export.stamp([low], info)
 
     maps = bake.bake_maps(low, ("base_color", "normal", "roughness", "metallic"), high=high, out_dir=out,
-                          name=NAME, size=args.size, samples=args.samples,
-                          # the two meshes differ only by a 1.2 mm groove, so the cage is small
-                          cage_extrusion=0.003, max_ray_distance=0.01)
+                          name=NAME, size=args.size, samples=args.samples, **RAYS)
     maps["metallic_smoothness"] = bake.pack_metallic_smoothness(maps["metallic"], maps["roughness"],
                                                                 out / f"{NAME}_metallic_smoothness.png")
 
@@ -136,16 +147,24 @@ def main(argv):
                                                                color_space="sRGB" if kind == "base_color"
                                                                else "Non-Color")]
     report["normals"] = validate.normal_map_issues(maps["normal"], size=args.size, obj=low)
+    # The bake reads the high poly, so it is checked as well: a folded high once passed every check on the low.
+    report["high"] = (validate.mesh_issues(high) + validate.interior_face_issues(high)
+                      + validate.self_intersection_issues(high))
     fbx = export.fbx(out / f"{NAME}.fbx", [low])
     report["fbx"] = validate.fbx_issues(fbx, low)
 
     for hidden in ("Source", "High"):
         bpy.data.collections[hidden].hide_render = True
     render.studio(samples=args.samples, resolution=(args.size, args.size))
-    comparison = render.comparison_views(low, out, NAME, bake.baked_material("Baked", maps), args.views)
-    lo, hi = geo.bounds([low])
-    corner = {"groove": ((lo.x, lo.y, lo.z), (lo.x + 0.07, lo.y + 0.06, hi.z))}
-    details = render.detail_views([low], out, NAME, corner)
+    baked = bake.baked_material("Baked", maps)
+    comparison = render.comparison_views(low, out, NAME, baked, args.views)
+    # The groove's front left corner and the plate edge beside it, at about the size it is seen at, rendered from
+    # one camera with the low poly's own material and with the baked one. The groove is only in the second: it
+    # was cut into the high poly alone, so the low poly's own material has nothing there to show.
+    lo = geo.bounds([low])[0]
+    groove = {"groove": ((lo.x, lo.y, lo.z), (lo.x + 0.05, lo.y + 0.035, PLATE[2]))}
+    details = {"procedural": render.detail_views([low], out, NAME, groove),
+               "baked": render.detail_views([low], out, f"{NAME}_baked", groove, material=baked)}
 
     facts = validate.stats(low)
     record = manifest.build(
@@ -158,7 +177,8 @@ def main(argv):
         textures=[manifest.texture_entry(path, kind) for kind, path in sorted(maps.items())],
         renders={"procedural": [p.name for p in comparison["procedural"]],
                  "baked": [p.name for p in comparison["baked"]],
-                 "detail": {region: [p.name for p in paths] for region, paths in details.items()},
+                 "detail": {kind: {region: [p.name for p in paths] for region, paths in views.items()}
+                            for kind, views in details.items()},
                  "difference": comparison["difference"]},
         provenance={**info, "texel_density": density},
         checks=report)

@@ -8,6 +8,59 @@ from toolkit.blender import geometry as geo, materials as mat, reset_scene, vali
 UNIT = ((-0.5, -0.5, -0.5), (0.5, 0.5, 0.5))
 
 
+class AssetReportOptions(unittest.TestCase):
+    """Phase 3's geometry checks in asset_report: which run unasked, and which a build has to switch on."""
+
+    def setUp(self):
+        reset_scene()
+
+    def test_interior_faces_are_checked_unasked(self):
+        verts = [(x, y, z) for x in (0.0, 0.1, 0.2) for y in (0.0, 0.1) for z in (0.0, 0.1)]
+        at = verts.index
+        faces = []
+        for x0, x1 in ((0.0, 0.1), (0.1, 0.2)):  # two cells sharing the x = 0.1 wall, as welding leaves them
+            faces += [(at((x0, 0.0, 0.0)), at((x0, 0.1, 0.0)), at((x0, 0.1, 0.1)), at((x0, 0.0, 0.1))),
+                      (at((x1, 0.0, 0.0)), at((x1, 0.0, 0.1)), at((x1, 0.1, 0.1)), at((x1, 0.1, 0.0))),
+                      (at((x0, 0.0, 0.0)), at((x0, 0.0, 0.1)), at((x1, 0.0, 0.1)), at((x1, 0.0, 0.0))),
+                      (at((x0, 0.1, 0.0)), at((x1, 0.1, 0.0)), at((x1, 0.1, 0.1)), at((x0, 0.1, 0.1))),
+                      (at((x0, 0.0, 0.0)), at((x1, 0.0, 0.0)), at((x1, 0.1, 0.0)), at((x0, 0.1, 0.0))),
+                      (at((x0, 0.0, 0.1)), at((x0, 0.1, 0.1)), at((x1, 0.1, 0.1)), at((x1, 0.0, 0.1)))]
+        report = validate.asset_report(geo.mesh_object("sealed", verts, faces))
+        self.assertIn("sealed inside", " ".join(report["interior_faces"]))
+        self.assertNotIn("interior_faces", validate.asset_report(geo.box("box", (1, 1, 1)), interior_faces=False))
+
+    def test_shells_and_ngons_are_checked_only_when_the_build_states_them(self):
+        two = geo.export_copy([geo.box("a", (0.1, 0.1, 0.1)), geo.box("b", (0.1, 0.1, 0.1), location=(1, 0, 0))],
+                              "two")
+        self.assertNotIn("shells", validate.asset_report(two))  # a row of rivets is many pieces on purpose
+        self.assertIn("expected 1", " ".join(validate.asset_report(two, shells=1)["shells"]))
+        self.assertEqual(validate.asset_report(two, shells=2)["shells"], [])
+
+        disc = geo.lathe("disc", [(0.05, 0.0), (0.05, 0.02)], 12)
+        self.assertNotIn("ngons", validate.asset_report(disc))
+        self.assertIn("more than 4 sides", " ".join(validate.asset_report(disc, max_ngon=4)["ngons"]))
+
+    def test_self_intersection_is_off_unless_the_build_says_it_made_one_solid(self):
+        """Parts pushed together, like the hammer's head round its handle, cross on purpose."""
+        parts = geo.export_copy([geo.box("a", (0.1, 0.1, 0.1)),
+                                 geo.box("b", (0.06, 0.06, 0.06), location=(0.05, 0, 0))], "parts")
+        self.assertNotIn("self_intersection", validate.asset_report(parts))
+        report = validate.asset_report(parts, self_intersection=True)
+        self.assertIn("pass through each other", " ".join(report["self_intersection"]))
+        self.assertFalse(validate.passed(report))
+
+    def test_an_exhausted_budget_fails_the_report(self):
+        """Too big to check is not clean: the owner's correction to the plan."""
+        box = geo.box("box", (0.1, 0.1, 0.1))
+        geo.bevel(box, 0.01, 3)
+        geo.apply_modifiers(box)
+        report = validate.asset_report(box, self_intersection=True, intersection_limit=5)
+        self.assertIn("not proven free", " ".join(report["self_intersection"]))
+        self.assertFalse(validate.passed(report))
+        given_the_budget = validate.asset_report(box, self_intersection=True)
+        self.assertEqual(given_the_budget["self_intersection"], [])
+
+
 class Validate(unittest.TestCase):
     def setUp(self):
         reset_scene()
