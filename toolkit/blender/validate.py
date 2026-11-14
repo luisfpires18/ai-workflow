@@ -658,6 +658,39 @@ def ngon_issues(obj, max_sides=4):
         obj.evaluated_get(_depsgraph()).to_mesh_clear()
 
 
+def feature_size_issues(obj, size, density=None, minimum_texels=4, *, features):
+    """Features too fine for the texture that has to carry them. `features` is {name: width in metres}.
+
+    A 0.4 mm groove on an asset at 1024 texels per metre is less than half a texel wide, so a bake cannot carry it
+    whatever the mesh says. `density` is the asset's texels per metre; None measures the mean over `obj`'s UVs at
+    `size`. A finding names the width in texels and the density and texture size that would carry the feature at
+    `minimum_texels`, as `density_issues` does for a target that does not fit, so a build can widen the one or
+    raise the other knowingly.
+
+    Advisory, and no promise of legibility (PLAN-v0.3.md): four texels survive sampling and a mip level or two.
+    Whether a viewer sees the feature depends on distance, screen, mip and material, and is judged on a render at
+    gameplay size. Nothing here changes the asset.
+    """
+    if minimum_texels <= 0:
+        raise ValueError("minimum_texels must be positive")
+    if density is None:
+        from .uv import texel_density
+
+        density = texel_density(obj, size)["mean"]
+        if density <= 0:
+            return ["no UV map, so no texel density to judge features against"]
+    issues = []
+    for name, width in features.items():
+        texels = width * density
+        if texels < minimum_texels:
+            needed = minimum_texels / width
+            texture = 2 ** max(0, math.ceil(math.log2(size * needed / density)))
+            issues.append(f"{name}: {width * 1000:.3g} mm is {texels:.2g} texels at {density:.0f} texels per metre, "
+                          f"under the advisory {minimum_texels:g}; {needed:.0f} texels per metre would carry it, "
+                          f"a {texture} px texture at this layout")
+    return issues
+
+
 DEFAULT_INTERSECTION_LIMIT = 400_000
 
 

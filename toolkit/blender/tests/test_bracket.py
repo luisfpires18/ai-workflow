@@ -139,11 +139,26 @@ class Bake(unittest.TestCase):
             self.assertEqual(validate.normal_map_issues(carried, size=self.SIZE, obj=low), [])
 
 
+class FeatureSize(unittest.TestCase):
+    def test_the_groove_fits_the_default_density(self):
+        low, _ = prepared(1024)
+        self.assertEqual(validate.feature_size_issues(low, 1024, features={"groove": bracket.GROOVE_WIDTH}), [])
+
+    def test_a_small_run_names_the_texture_the_groove_needs(self):
+        low, _ = prepared(256)
+        issues = validate.feature_size_issues(low, 256, features={"groove": bracket.GROOVE_WIDTH})
+        self.assertEqual(len(issues), 1)
+        self.assertIn("under the advisory 4", issues[0])
+        self.assertIn("a 1024 px texture", issues[0])
+
+
 class Pipeline(unittest.TestCase):
     def test_the_pipeline_passes_and_records_itself(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            # At 256 texels per metre the 5 mm groove is 1.3 texels, under the default advisory 4; the run states
+            # a lower minimum, which test_a_small_run_names_the_texture_the_groove_needs covers.
             self.assertEqual(bracket.main(["--out", tmp, "--size", "256", "--samples", "4", "--density", "256",
-                                           "--views", "three_quarter"]), 0)
+                                           "--views", "three_quarter", "--min-texels", "1"]), 0)
             out = Path(tmp)
             record = manifest.read(out / "test_bracket.json")
             self.assertTrue(record["passed"], record["checks"])
@@ -152,7 +167,7 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(record["provenance"]["toolkit"], __version__)
 
             # The Phase 3 checks ran, on the shipped mesh and on the high poly the bake read.
-            for check in ("interior_faces", "shells", "self_intersection", "high"):
+            for check in ("interior_faces", "shells", "self_intersection", "high", "feature_size"):
                 self.assertIn(check, record["checks"])
                 self.assertEqual(record["checks"][check], [], check)
             self.assertEqual(record["mesh"]["shells"], 1)

@@ -61,6 +61,38 @@ class AssetReportOptions(unittest.TestCase):
         self.assertEqual(given_the_budget["self_intersection"], [])
 
 
+class FeatureSize(unittest.TestCase):
+    """An engraving too fine for its texture, reported against the asset's own texel density (PLAN-v0.3.md)."""
+
+    def setUp(self):
+        reset_scene()
+        from toolkit.blender import uv
+
+        self.plate = geo.box("plate", (0.1, 0.1, 0.01))
+        uv.unwrap(self.plate, padding=4, size=1024)
+        self.density = uv.set_texel_density(self.plate, 1024, size=1024, padding=4)["achieved"]
+
+    def test_a_groove_too_fine_for_its_texture_is_reported(self):
+        issues = validate.feature_size_issues(self.plate, 1024, 1024, features={"groove": 0.0004})
+        self.assertEqual(len(issues), 1)
+        self.assertIn("groove: 0.4 mm is 0.41 texels at 1024 texels per metre", issues[0])
+        self.assertIn("10000 texels per metre would carry it, a 16384 px texture", issues[0])
+        # Measured from the UVs when no density is given, which is what the asset actually holds.
+        self.assertGreater(self.density, 900)
+        self.assertIn("0.4 mm", " ".join(validate.feature_size_issues(self.plate, 1024, features={"g": 0.0004})))
+        self.assertEqual(validate.feature_size_issues(self.plate, 1024, features={"groove": 0.005}), [])
+
+    def test_feature_size_is_advisory_and_configurable(self):
+        before = validate.fingerprint(self.plate)
+        self.assertEqual(validate.feature_size_issues(self.plate, 1024, 1024, 0.25, features={"groove": 0.0004}), [])
+        self.assertTrue(validate.feature_size_issues(self.plate, 1024, 1024, 4, features={"groove": 0.0004}))
+        self.assertEqual(validate.fingerprint(self.plate), before)  # reporting never changes the asset
+        with self.assertRaises(ValueError):
+            validate.feature_size_issues(self.plate, 1024, 1024, 0, features={"groove": 0.0004})
+        bare = geo.box("bare", (0.1, 0.1, 0.01))
+        self.assertIn("no UV map", " ".join(validate.feature_size_issues(bare, 1024, features={"groove": 0.005})))
+
+
 class Validate(unittest.TestCase):
     def setUp(self):
         reset_scene()

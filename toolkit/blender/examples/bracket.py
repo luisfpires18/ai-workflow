@@ -119,6 +119,7 @@ def main(argv):
     parser.add_argument("--samples", type=int, default=16)
     parser.add_argument("--density", type=float, default=DENSITY)
     parser.add_argument("--views", nargs="*", default=["front", "three_quarter"])
+    parser.add_argument("--min-texels", type=float, default=4, help="advisory width of the groove in texels")
     args = parser.parse_args(argv)
     out = args.out.resolve()
 
@@ -142,6 +143,10 @@ def main(argv):
                                    shells=1, self_intersection=True)
     report["uv_layout"] = validate.uv_island_issues(low, args.size, PADDING)
     report["density"] = validate.density_issues(low, args.density, args.size, result=density)
+    # 5 mm is 5.1 texels at the default 1024 per metre; a smaller run states a lower minimum or reports the texture
+    # that would carry it.
+    report["feature_size"] = validate.feature_size_issues(low, args.size, density["achieved"], args.min_texels,
+                                                          features={"groove": GROOVE_WIDTH})
     report["textures"] = [issue for kind, path in maps.items()
                           for issue in validate.texture_issues(path, size=args.size,
                                                                color_space="sRGB" if kind == "base_color"
