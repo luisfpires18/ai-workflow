@@ -141,7 +141,10 @@ class Manifest(unittest.TestCase):
             broken["lods"][2]["triangles"] = 10 ** 6
             path.write_text(json.dumps(broken))
             issues = validate.manifest_issues(path)
-            self.assertTrue(any("not named <base>_LOD1" in i for i in issues), issues)
+            self.assertTrue(any("not named test_hammer_LOD1" in i for i in issues), issues)
+            broken["lods"][1] = {**entry[1], "name": "other_LOD1"}
+            path.write_text(json.dumps(broken))
+            self.assertTrue(any("not named test_hammer_LOD1" in i for i in validate.manifest_issues(path)))
             broken["lods"][1] = entry[1]
             path.write_text(json.dumps(broken))
             self.assertTrue(any("not lighter" in i for i in validate.manifest_issues(path)))

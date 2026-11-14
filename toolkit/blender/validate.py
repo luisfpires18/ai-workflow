@@ -568,9 +568,11 @@ def _lod_entry_issues(lods):
     if not isinstance(lods, list) or not lods:
         return ["lods is not a non-empty list"]
     issues = []
+    first = lods[0].get("name", "") if isinstance(lods[0], dict) else ""
+    base = first[:-len("_LOD0")] if isinstance(first, str) and first.endswith("_LOD0") else None
     for i, entry in enumerate(lods):
-        if not isinstance(entry, dict) or not str(entry.get("name", "")).endswith(f"_LOD{i}"):
-            issues.append(f"lods[{i}] is not named <base>_LOD{i}")
+        if not isinstance(entry, dict) or base is None or entry.get("name") != f"{base}_LOD{i}":
+            issues.append(f"lods[{i}] is not named {base or '<base>'}_LOD{i}")
             continue
         if not isinstance(entry.get("triangles"), int) or isinstance(entry.get("triangles"), bool)                 or entry["triangles"] < 1:
             issues.append(f"{entry['name']} triangles is not a positive whole number")
