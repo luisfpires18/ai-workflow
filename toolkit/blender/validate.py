@@ -1437,7 +1437,9 @@ def lod_issues(lods, max_deviation, max_normal_angle=20.0, tolerance=0.1):
             issues.append(f"{obj.name} should be named {base}_LOD{i}")
         issues += [f"{label}: {issue}" for issue in mesh_issues(obj)]
         ratio = obj.get(lod_module.RATIO)
-        if ratio is not None and triangles[i] > triangles[0] * ratio * (1 + tolerance):
+        if not _number(ratio) or not 0 < ratio < 1:
+            issues.append(f"{label}: no valid {lod_module.RATIO} (a ratio in (0, 1)), so its triangle target is unknown")
+        elif triangles[i] > triangles[0] * ratio * (1 + tolerance):
             issues.append(f"{label}: {triangles[i]} triangles, over {ratio:g} of LOD0's {triangles[0]} by more than "
                           f"{tolerance:.0%}")
         if triangles[i] >= triangles[i - 1]:

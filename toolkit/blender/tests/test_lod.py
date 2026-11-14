@@ -69,6 +69,13 @@ class Rules(unittest.TestCase):
         self.lods[2][lod.RATIO] = 0.1
         self.assertReports("over 0.1 of LOD0's")
 
+    def test_missing_or_invalid_ratio(self):
+        del self.lods[1][lod.RATIO]
+        self.lods[2][lod.RATIO] = 1.5
+        issues = validate.lod_issues(self.lods, MAX_DEVIATION)
+        for name in ("test_hammer_LOD1", "test_hammer_LOD2"):
+            self.assertTrue(any(i.startswith(f"{name}: no valid woo_lod_ratio") for i in issues), issues)
+
     def test_not_lighter_than_the_one_before(self):
         self.lods[2], self.lods[1] = self.lods[1], self.lods[2]
         self.lods[1].name, self.lods[2].name = "swap", "test_hammer_LOD2"
