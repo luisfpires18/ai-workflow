@@ -42,6 +42,53 @@ def fbx_rig(path, arm, meshes, **overrides):
     return fbx(path, [arm, *meshes], **{**FBX_RIG_SETTINGS, **overrides})
 
 
+# glTF/GLB, for Godot and anything else that reads glTF: Blender (x, y, z) becomes glTF (x, z, -y), metres,
+# modifiers applied, one primitive per material, normals and the first UV layer written.
+GLTF_SETTINGS = dict(export_format="GLB", use_selection=True, export_yup=True, export_apply=True, export_extras=True,
+                     export_texcoords=True, export_normals=True, export_materials="EXPORT")
+
+
+def gltf(path, objects, **overrides):
+    """Export objects to a GLB with GLTF_SETTINGS. The glTF exporter reads the real selection, not a temp_override,
+    so the objects are selected for the call and the previous selection and active object are restored after."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    objects = list(objects)
+    layer = bpy.context.view_layer
+    previous = (layer.objects.active, [o for o in layer.objects if o.select_get()])
+    for o in previous[1]:
+        o.select_set(False)
+    for o in objects:
+        o.select_set(True)
+    layer.objects.active = objects[0]
+    try:
+        result = bpy.ops.export_scene.gltf(filepath=str(path), **{**GLTF_SETTINGS, **overrides})
+    finally:
+        for o in objects:
+            o.select_set(False)
+        for o in previous[1]:
+            o.select_set(True)
+        layer.objects.active = previous[0]
+    if result != {"FINISHED"}:
+        raise RuntimeError(f"glTF export of {path} failed: {result}")
+    return path
+
+
+# What each engine imports. Unity and Unreal both import FBX_SETTINGS' file at the right scale with identity
+# transforms (PLAN-v0.6.md, section 1); Godot's native path is glTF.
+PRESETS = {"unity": "fbx", "unreal": "fbx", "godot": "glb"}
+
+
+def for_engine(engine, path, objects):
+    """Export objects for engine ("unity", "unreal" or "godot") with that engine's preset; path's suffix is
+    replaced by the preset's (.fbx or .glb)."""
+    if engine not in PRESETS:
+        raise ValueError(f"unknown engine {engine!r}; known: {sorted(PRESETS)}")
+    kind = PRESETS[engine]
+    target = Path(path).with_suffix(f".{kind}")
+    return fbx(target, objects) if kind == "fbx" else gltf(target, objects)
+
+
 def provenance(generator, **fields):
     """Where an asset came from: generator (a repository-relative script path), toolkit version and commit,
     Blender version, plus caller fields such as asset_id, source_type or licence."""
