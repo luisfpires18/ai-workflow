@@ -21,7 +21,7 @@ Two sessions in one repository folder share its checked-out branch and `.ai/tmp/
 1. Pick a session ID once, for example `claude-<yyyymmdd-hhmm>`, and keep using it.
 2. Fetch `scripts/session.sh` from this repository to `.ai/tmp/session.sh` and run `bash .ai/tmp/session.sh claim <id>`. Exit 3 (`BUSY`) means another session holds the folder: do not touch it; tell the owner, and work only read-only.
 3. Before each branch switch or review, run `bash .ai/tmp/session.sh check <id>`, and pass `AI_SESSION=<id>` to `review.sh`.
-4. At the end of the session (or of a milestone run), run `bash .ai/tmp/session.sh release <id>`.
+4. At the end of the session (in a milestone run, at the end of each child session), run `bash .ai/tmp/session.sh release <id>`.
 A lock untouched for 2 hours counts as abandoned.
 
 ## Issue scope and authorization
@@ -44,24 +44,42 @@ The owner approves at milestone boundaries only. "Start milestone #N" (the track
 - When no startable task is left, report the milestone summary on the tracker (done, blocked and why, decisions taken as TBD, and the deferred owner checks of every task as one checklist) and stop. Closing the milestone and starting the next one need the owner.
 
 ### Running one unattended
-The owner says "Run milestone #<tracker>" in a Claude Code desktop session in the repository. Claude then starts the loop itself, by invoking the `loop` skill with no interval and this prompt. Do not ask first, and do not run tasks by hand instead: the `loop` skill is part of this workflow, not a task skill, so it is allowed even where `.ai/PROJECT.md` lists only certain skills.
+The owner says "Run milestone #<tracker>" in a Claude Code desktop session in the repository. That session becomes the **master**: it runs no task itself and starts one **child session** per task. Do not ask first.
+
+Why: every turn re-reads the whole context. One session running nine tasks pays for every earlier task on every later tool call; a child per task keeps each context near its own size (about 70k baseline plus its own work).
+
+**Master** (keeps its context small; Sonnet or Haiku at low effort is enough):
+1. Read the tracker. Find the first startable unticked task, and any open PR for it.
+2. Check the preconditions below.
+3. Start a child session with `start_session`: fresh context (never a fork), its own name, and this brief only:
+   ```text
+   Task #<issue> of milestone #<tracker>. Follow the shared workflow from "Start of session" through close-out, with MILESTONE_RUN=<tracker>. If a PR for it is open, continue it. End by reporting merged, or stopped and why, on the PR or Issue.
+   ```
+   Choose the child's model by task size: Opus for design-heavy or large tasks, Sonnet for small ones.
+4. Wait. The app wakes the master when the child ends a turn. Never poll, and never read the child's transcript, diffs or logs.
+5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
+6. Run children one at a time: they share the folder. Parallel children need their own worktrees and independent tasks.
+
+As a fallback in case a child hangs, the master may invoke the `loop` skill with no interval and this prompt; it schedules long wake-ups (20 minutes or more), and each one first checks whether a child is still working. The `loop` skill is part of this workflow, so it is allowed even where `.ai/PROJECT.md` lists only certain skills.
 
 ```text
 Run milestone #<tracker> following the shared workflow's "Milestone run".
 ```
 
-The loop re-enters the session whenever a turn ends, so the run continues task after task without the owner; context is compacted automatically. Each iteration (a wake-up, a new session, or after compaction) resumes from GitHub alone:
-1. Read the tracker. Find the first unticked task, and any open PR for it.
-2. If that PR exists, continue it (fix, review or close out); otherwise start the task.
-3. After each close-out, check the stop conditions below, then go on.
+The master's state lives on the tracker, so a restarted master resumes from GitHub alone.
+
+**Child**:
+- Claims the folder with its own session ID (see "One session per folder") and releases it at close-out. The master never claims the folder.
+- Reads only what it needs. `review.sh` keeps Codex's full output in its log file; read the verdict and findings, not the whole log.
+- Context ceiling: at about 300k tokens, commit, push, comment on the PR where the work stands and what is left, and stop. The master starts a fresh child for the same task, which continues the open PR. An Issue likely to exceed this should be split when the milestone is planned.
 
 Before the first task, and before each new task:
 - Check the repository's tool preconditions in `.ai/PROJECT.md` (for Unity: the editor must be closed).
 - Run `bash .ai/tmp/review.sh --usage`. It prints `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>`.
 
-**Pausing for the Codex limit.** At 97% or more of the weekly limit, start no new task (finish the current one only if its review already passed). Post a pause note on the tracker with the reset time, and keep the loop alive: at each wake-up, if the reset time has not passed, do nothing and wait again (up to an hour per wait). Once it has passed, continue the run. The usage figures only refresh after the next Codex run, so after the reset time trust the clock, not the old percentage.
+**Pausing for the Codex limit.** At 97% or more of the weekly limit, start no new task (finish the current one only if its review already passed). Post a pause note on the tracker with the reset time, and keep the master's loop alive (start it if it is not running): at each wake-up, if the reset time has not passed, do nothing and wait again (up to an hour per wait). Once it has passed, continue the run. The usage figures only refresh after the next Codex run, so after the reset time trust the clock, not the old percentage.
 
-The run stops the loop only when the milestone summary is posted.
+The run ends (and stops the fallback loop) only when the milestone summary is posted.
 
 ## Plan
 Discuss scope, acceptance criteria, tests and evidence. A plan is approved only when the owner says so. The owner creates or approves the Issue.

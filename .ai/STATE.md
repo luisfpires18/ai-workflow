@@ -1,6 +1,6 @@
 # Current state
 
-Updated 2026-11-14 (Phase 3 step 3 merged; Phase 3 complete).
+Updated 2026-11-14 (Phase 3 complete; milestone runs now use a master session with one child session per task, PR #18).
 
 The Blender toolkit follows the seven-phase roadmap in issue #11, which is the source of truth for its sequence; the v0.x numbers below are its releases. Phase 1 is v0.1.0, Phase 2 is v0.2.0 and Phase 3 is v0.3.0, all complete. Every later phase needs the owner's approval of a plan before implementation, and Phase 7, adoption in the game repositories, is not authorized.
 
