@@ -17,7 +17,7 @@ Claude does not create Issues unless the owner asks. ChatGPT is optional: the ow
 3. Summarize the state and the next step. A queued task is not permission to start it.
 
 ### One session per folder
-Two sessions in one repository folder share its checked-out branch and `.ai/tmp/`, so one silently breaks the other's work. Before changing anything in the folder (switching branches, committing, running `review.sh`):
+Two sessions in one repository folder share its checked-out branch and `.ai/tmp/`, so one silently breaks the other's work. This applies to every tier, Small included. Before changing anything in the folder (switching branches, committing, running `review.sh`):
 1. Pick a session ID once, for example `claude-<yyyymmdd-hhmm>`, and keep using it.
 2. Fetch `scripts/session.sh` from this repository to `.ai/tmp/session.sh` and run `bash .ai/tmp/session.sh claim <id>`. Exit 3 (`BUSY`) means another session holds the folder: do not touch it; tell the owner, and work only read-only.
 3. Before each branch switch or review, run `bash .ai/tmp/session.sh check <id>`, and pass `AI_SESSION=<id>` to `review.sh`.
@@ -41,7 +41,7 @@ Every task has one tier. Claude sets it from the request and the code it touches
 The active Issue is the source of truth for what work is authorized. A Small task has no Issue, so the PR body quotes the owner's request as its scope.
 - **Investigation or planning Issue:** authorizes the inspection, analysis and written plan it requests. Deliver the plan as a design document in a draft PR, so Codex can review it; put open numbers and choices under "TBD" or "Owner decision" instead of inventing them. It does not authorize implementation, project or save changes, commits or pushes unless it says so.
 - **Implementation Issue (Standard or Large):** start only when the owner directs it. That start authorizes the complete in-scope delivery: scoped commits, pushing the feature branch, opening and updating a draft PR, publishing required evidence, running the Codex review, making its in-scope corrections, and merging on ACCEPTED. Do not ask again for these routine steps unless the Issue withholds them.
-- **Small task (no Issue):** the owner's chat request is the authorization and the scope. Run the same flow without asking again: branch, implement, test, push, open a draft PR whose body quotes the owner's request as its scope, run `review.sh <PR> none`, and merge on ACCEPTED. Production releases still follow the repository's rules.
+- **Small task (no Issue):** the owner's chat request is the authorization and the scope. Run the same flow without asking again: claim the folder ("One session per folder" applies to every tier), branch, implement, test, push, open a draft PR whose body quotes the owner's request as its scope, run `AI_SESSION=<id> review.sh <PR> none`, and merge on ACCEPTED. Production releases still follow the repository's rules.
 - **Unclear scope or a real blocker:** do the authorized independent work first, publish the findings and the exact decision needed, then ask only that decision.
 
 The start authorization carries across sessions. A review verdict neither revokes nor creates it. Changing scope, deploying and starting a tracker run always need the owner.
