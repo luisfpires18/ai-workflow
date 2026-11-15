@@ -79,6 +79,22 @@ Not needed (off in every preset): `gamedev`, `ebitengine`, `other-engines`, `web
 **Duplicates to avoid:** `ponytail@local-desktop-app-uploads` (an old upload) next to `ponytail@ponytail`; keep only `ponytail@ponytail`.
 
 
+## Mandatory tools (start by default)
+Every machine needs these three. They must be on at session start with no manual step.
+
+| Tool | Install | Starts by default via |
+|---|---|---|
+| Caveman (`caveman@caveman`) | plugin, Core bundle | its SessionStart hook (default mode `full`; `CAVEMAN_DEFAULT_MODE` overrides) |
+| RTK (`rtk` binary, v1.2.0+) | binary on PATH (Windows: `C:\Users\<user>\.local\bin\rtk.exe`) | `rtk init -g --auto-patch` (PreToolUse hook in `~/.claude/settings.json`: `rtk hook claude`) |
+| Ponytail (`ponytail@ponytail`) | plugin, Core bundle | its SessionStart hook |
+
+Check:
+```bash
+rtk --version
+rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
+```
+After install, start a new Claude session and confirm the Caveman and Ponytail mode banners appear.
+
 ## Standalone skills
 | Skills | Install |
 |---|---|
