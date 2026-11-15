@@ -55,7 +55,7 @@ Why: every turn re-reads the whole context. One session running nine tasks pays 
    ```text
    Task #<issue> of milestone #<tracker>. Follow the shared workflow from "Start of session" through close-out, with MILESTONE_RUN=<tracker>. If a PR for it is open, continue it. End by reporting merged, or stopped and why, on the PR or Issue.
    ```
-   Choose the child's model by task size: Opus for design-heavy or large tasks, Sonnet for small ones.
+   Default child model is Sonnet, implementing from an Opus-written plan. The plan names the files to touch, the existing helpers to reuse, and the verification command. Use an Opus child only for design-heavy or novel work (new architecture, tricky math, debugging an unknown cause), or after a Sonnet child stopped twice on the same task.
 4. Wait. The app wakes the master when the child ends a turn. Never poll, and never read the child's transcript, diffs or logs.
 5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
 6. Run children one at a time: they share the folder. Parallel children need their own worktrees and independent tasks.
@@ -103,6 +103,8 @@ After publishing the report, Claude runs the Codex review as described in `REVIE
 - **ACCEPTED:** go to close-out. Exception: for an investigation or planning Issue, or any Issue whose acceptance criteria require owner approval, ACCEPTED only means the plan is complete and in scope. Mark the PR ready, ask the owner to approve, and merge only after the owner says so. During a milestone run, ACCEPTED is the approval (see "Milestone run").
 - **NEED CHANGES:** the verdict itself authorizes the listed in-scope corrections. Make them, verify them, push, report on the PR, and review again.
 - **DECLINED:** stop and report to the owner.
+
+When Sonnet implemented the change, Claude also runs one Opus review of the PR diff (an `Agent` subagent with `model: opus`, read-only, returning ACCEPTED, NEED CHANGES with a list, or DECLINED). Run it after Codex's first verdict, not on every re-review. The stricter of the two verdicts applies. Opus findings count toward the same 15-review cap.
 
 A correction that would change scope, deploy, or start another task is never made from a verdict; report it to the owner instead.
 
