@@ -3,27 +3,24 @@
 How a roadmap goes from a brainstorm to Issues that a milestone run can implement unattended.
 
 ## Flow
-1. **Brainstorm** in ChatGPT (or any chat model). Start the chat by pasting the prompt below.
-2. **Export.** When the roadmap is settled, say "the issues". Save the reply as `roadmap.md` anywhere outside the repository (it is input, not a project file).
-3. **Dry run** from the project's repository root:
-   ```bash
-   python D:/Workspace/ai-workflow/scripts/roadmap.py roadmap.md
-   ```
-   It checks the file (every task under a milestone, unique ids, each dependency listed before the task that needs it) and prints what it would create. Fix the file and run again until it is clean.
-4. **Create:**
-   ```bash
-   python D:/Workspace/ai-workflow/scripts/roadmap.py roadmap.md --create
-   ```
-   Per milestone it creates a GitHub Milestone `M<n>: <title>` (reused if it already exists), a tracker Issue labelled `milestone`, and one Issue per task labelled `agent-ready`, all assigned to that Milestone. Task ids (`T3`) become real Issue numbers in each Dependency line and in the tracker's task list.
-5. **Review** the tracker on GitHub. Anything under "Open questions" gets answered on the Issue before the milestone starts.
-6. **Run** it: `Run milestone #<tracker>.`
+1. **Brainstorm** in ChatGPT. Start the chat by pasting the prompt below.
+2. **Draft.** When the roadmap is settled, say `draft`. ChatGPT shows every milestone and task in the format below. Ask for changes until it is right.
+3. **Approve.** Say `approve <owner>/<repo>`. ChatGPT creates the Issues on GitHub through its GitHub connector, in this order:
+   1. the GitHub Milestone `M<n>: <title>` for each milestone (reused if it already exists);
+   2. every task Issue, labelled `agent-ready`, assigned to its Milestone, with task ids (`T3`) replaced by the real Issue numbers of tasks already created;
+   3. the tracker Issue for each milestone, labelled `milestone`, whose "Tasks" checklist lists the real Issue numbers in run order.
+   It then posts the list of what it created.
+4. **Check** the tracker on GitHub. Answer anything under "Open questions" on the Issue before the milestone starts. If ChatGPT could not set a Milestone or label, ask Claude to fix it.
+5. **Run** it in Claude: `Run milestone #<tracker>.`
 
 The native Milestone gives filtering and a progress bar. The tracker Issue is what a milestone run reads: its checklist is the task order.
 
+**Fallback** when ChatGPT cannot reach GitHub: copy the approved draft into a Claude session in the project and say "create these issues". Claude saves it to a file and runs `python D:/Workspace/ai-workflow/scripts/roadmap.py <file>` (a dry run that checks it), then the same command with `--create`, after you confirm.
+
 ## Rules
-- Every new task Issue comes from a roadmap file or the "Task" Issue template. No free-form task Issues.
+- Every new task Issue comes from an approved roadmap draft or the "Task" Issue template. No free-form task Issues.
 - A task belongs to exactly one Milestone. Ideas without a milestone go in one `Backlog` Milestone and are not run.
-- Changing a planned milestone: edit its Issues and tracker on GitHub, not the old `roadmap.md`. Re-running `--create` on the same file duplicates the Issues.
+- Changing a planned milestone: edit its Issues and tracker on GitHub. Approving the same draft twice (or re-running `--create`) duplicates the Issues.
 
 ## Prompt
 Paste everything below the line at the start of the brainstorm.
@@ -32,7 +29,7 @@ Paste everything below the line at the start of the brainstorm.
 
 You are helping me plan a roadmap for a software project. Claude Code will implement each task unattended, from the GitHub Issue alone, and Codex will review it. So every task must be clear enough that a developer who has never seen this chat can implement and verify it.
 
-While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "the issues", output ONE markdown code block containing every milestone and task in order, using exactly these header lines (they are parsed by a script):
+While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "draft", output ONE markdown code block containing every milestone and task in order, using exactly these header lines. Create nothing until I say "approve <owner>/<repo>". Then, with your GitHub connector: create each milestone as a GitHub Milestone named "M<n>: <title>" (reuse one with that name); create every task Issue in file order, titled with the text after "TASK T<n>: ", labelled agent-ready, in its Milestone, with the header line removed, "**Tracker:**" left as the milestone name and each T id in "**Dependency:**" replaced by that task's real Issue number; then create each tracker Issue titled "M<n>: <title>", labelled milestone, in its Milestone, with a "## Tasks" checklist of "- [ ] #<issue> <title> (depends on: #<issue> or None)" in run order. Finally list every Issue you created with its number. If you cannot set a label or Milestone, say which ones.
 
 ```markdown
 === MILESTONE M1: <milestone outcome>
