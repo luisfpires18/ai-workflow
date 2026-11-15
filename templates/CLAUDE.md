@@ -15,5 +15,8 @@ Rules in this repository override the shared workflow where they differ. If the 
 ## Skills and plugins
 Use only the skills, plugins and MCP servers listed under "Skills" in `.ai/PROJECT.md`, plus the skills the shared workflow itself uses (the `loop` skill for milestone runs). Do not invoke others, even if they are installed and look related. If a task needs one that is not listed, name it and ask the owner. The full inventory, with safety notes, is `SKILLS.md` in luisfpires18/ai-workflow; read it only when choosing or reviewing skills.
 
+## Working from an Issue
+Read the acceptance criteria and verification commands first, and don't finish until every box passes. Report a box you could not check as unchecked, with the reason.
+
 ## Repository rules
 <hard rules specific to this repository, or "None">

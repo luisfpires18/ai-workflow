@@ -17,7 +17,8 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
 | `modules/` | Rules a repository opts into from its `.ai/PROJECT.md`; `blender` is mandatory for games |
 | `toolkit/blender/` | Shared Blender Python (geometry, materials, renders, FBX export, validation) that game repositories pin by commit; see its `README.md` |
-| `templates/` | `CLAUDE.md`, `.ai/` files and GitHub Issue/PR templates |
+| `templates/` | `CLAUDE.md`, `.ai/` files and GitHub Issue (task, milestone tracker) and PR templates |
+| `ROADMAP.md` | Prompt to paste into ChatGPT so a roadmap brainstorm ends in Issues in the template format |
 
 ## Adopt in a repository
 ```bash
