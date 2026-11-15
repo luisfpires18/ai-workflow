@@ -7,6 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Roadmap script self-check
+        run: python3 scripts/roadmap_test.py
+        working-directory: .
       - name: Shell syntax
         run: for f in scripts/*.sh; do bash -n "$f"; done
       - name: ShellCheck

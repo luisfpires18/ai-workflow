@@ -1,0 +1,51 @@
+"""Self-check for roadmap.py: python scripts/roadmap_test.py"""
+import roadmap
+
+SAMPLE = """\
+=== MILESTONE M1: Login works
+## Outcome
+Users can sign in.
+
+## Tasks
+- [ ] placeholder
+
+## Open questions
+- None
+
+=== TASK T1: Add login form
+**Tracker:** M1
+**Dependency:** None
+
+## Goal
+A form.
+
+=== TASK T2: Wire login API
+**Tracker:** M1
+**Dependency:** T1
+
+## Goal
+An API.
+"""
+
+ms = roadmap.parse(SAMPLE)
+assert [t["id"] for t in ms[0]["tasks"]] == ["T1", "T2"]
+assert ms[0]["tasks"][1]["deps"] == ["T1"]
+
+numbers = {"T1": 11, "T2": 12}
+body = roadmap.task_body(ms[0]["tasks"][1], 10, numbers)
+assert "**Tracker:** #10" in body and "**Dependency:** #11" in body, body
+
+tracker = roadmap.tracker_body(ms[0], numbers)
+assert "placeholder" not in tracker, tracker
+assert "- [ ] #12 Wire login API (depends on: #11)" in tracker, tracker
+assert "## Open questions" in tracker and tracker.index("## Open questions") < tracker.index("## Tasks")
+
+for bad in ["=== TASK T1: x\n", "=== MILESTONE M1: m\n=== TASK T2: b\n**Dependency:** T1\n"]:
+    try:
+        roadmap.parse(bad)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError(f"accepted bad input: {bad!r}")
+
+print("roadmap.py self-check passed")
