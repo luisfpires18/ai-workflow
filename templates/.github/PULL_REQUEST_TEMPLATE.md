@@ -10,7 +10,7 @@ Issue: #<n>. This PR does not close the Issue automatically.
 <Release tag or files, each with its scenario; or "None">
 
 ## Deferred
-<checks left for the milestone end, per .ai/PROJECT.md; or "None">
+<checks left for the tracker end, per .ai/PROJECT.md; or "None">
 
 ## Known limits
 - <or "None">
