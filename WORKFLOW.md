@@ -60,6 +60,11 @@ Why: every turn re-reads the whole context. One session running nine tasks pays 
    - `claude-sonnet-5-5` (default): implementing from an Opus-written plan that names the files to touch, the helpers to reuse, and the verification command.
    - `claude-haiku-5-5`: mechanical or read-only work (doc ticks, renames, STATE updates, lookups).
    - `claude-fable-5-2`: only where the owner asks for it, or a task Opus failed.
+
+   **Plan, then implement.** Each task that is not trivial runs as two sequential child sessions started by the master, in Auto mode (never Plan mode: its approval waits for the owner and stalls the run):
+   1. **Plan child** (Opus), brief: `Plan task #<issue> of milestone #<tracker>. Change no code. Write the plan to .ai/plans/<issue>.md (files to touch, helpers to reuse, verification command), open a draft PR with only that file, and run the Codex review until ACCEPTED. Report the PR and verdict.` Codex's ACCEPTED is the plan approval (see "Plan-only PRs" in `REVIEW.md`); DECLINED stops the task. The master archives the plan child when it reports.
+   2. **Implement child** (Sonnet), brief: the task brief above, plus `Implement the approved plan in .ai/plans/<issue>.md on PR #<PR>.`
+   Trivial tasks (one file, obvious change) skip the plan child. If Codex is at its weekly limit, the plan child may use an Opus `Agent` subagent as the reviewer instead.
 4. Wait. The app wakes the master when the child ends a turn. Never poll, and never read the child's transcript, diffs or logs.
 5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
 6. Run children one at a time: they share the folder. Parallel children need their own worktrees and independent tasks.
