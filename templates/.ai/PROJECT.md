@@ -11,7 +11,7 @@ Roadmap: <pinned roadmap Issue, tracker Issues, or GitHub Milestones>
 
 ## Skills
 Only these, chosen from `SKILLS.md` in luisfpires18/ai-workflow:
-- Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, `tech-debt-audit`, and the built-in `loop` skill for milestone runs.
+- Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, `tech-debt-audit`, and the built-in `loop` skill for tracker runs and Large tasks.
 - Game repositories: `blender` MCP and `scripts/blender.sh`: 3D work (`modules/blender.md`).
 - <skill, plugin or MCP server>: <what it is used for here>
 
