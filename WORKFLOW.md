@@ -55,7 +55,11 @@ Why: every turn re-reads the whole context. One session running nine tasks pays 
    ```text
    Task #<issue> of milestone #<tracker>. Follow the shared workflow from "Start of session" through close-out, with MILESTONE_RUN=<tracker>. If a PR for it is open, continue it. End by reporting merged, or stopped and why, on the PR or Issue.
    ```
-   Default child model is Sonnet: pass `model: "claude-sonnet-5-5"` to `start_session` (omitted, the child inherits the master's model). It implements from an Opus-written plan. The plan names the files to touch, the existing helpers to reuse, and the verification command. Use an Opus child only for design-heavy or novel work (new architecture, tricky math, debugging an unknown cause), or after a Sonnet child stopped twice on the same task.
+   Always pass `model` and `permission_mode: "auto"` to `start_session`. Omitted, the child inherits the master's model and mode; a child can never get a higher permission mode than the master, so the owner starts the master in Auto. Pick the model per task:
+   - `claude-opus-5-5`: planning, design-heavy or novel work (new architecture, tricky math, debugging an unknown cause), or after a Sonnet child stopped twice on the same task.
+   - `claude-sonnet-5-5` (default): implementing from an Opus-written plan that names the files to touch, the helpers to reuse, and the verification command.
+   - `claude-haiku-5-5`: mechanical or read-only work (doc ticks, renames, STATE updates, lookups).
+   - `claude-fable-5-2`: only where the owner asks for it, or a task Opus failed.
 4. Wait. The app wakes the master when the child ends a turn. Never poll, and never read the child's transcript, diffs or logs.
 5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
 6. Run children one at a time: they share the folder. Parallel children need their own worktrees and independent tasks.
@@ -71,6 +75,9 @@ The master's state lives on the tracker, so a restarted master resumes from GitH
 **Child**:
 - Claims the folder with its own session ID (see "One session per folder") and releases it at close-out. The master never claims the folder.
 - Reads only what it needs. `review.sh` keeps Codex's full output in its log file; read the verdict and findings, not the whole log.
+- Owns exactly one task, and reports only to the session that started it.
+- **Sub-nesting:** if the task is too big for one context, or has independent parallel parts, the child becomes a master for that task: it starts its own nested sessions (same rules: one responsibility each, explicit `model` and `permission_mode`, reporting back to it). Parallel nested sessions need their own worktrees; sequential ones (step 1, then step 2) may share the folder.
+- Archives each nested session it started once that session's work is merged or done.
 - Context ceiling: at about 300k tokens, commit, push, comment on the PR where the work stands and what is left, and stop. The master starts a fresh child for the same task, which continues the open PR. An Issue likely to exceed this should be split when the milestone is planned.
 
 Before the first task, and before each new task:
