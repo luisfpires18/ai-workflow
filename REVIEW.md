@@ -28,7 +28,7 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached, `3
 `.ai/tmp/` must be in `.gitignore`.
 
 ## Plan-only PRs
-A draft PR whose only change is `.ai/plans/<issue>.md` is a plan for review, not an implementation. Judge it against the Issue: does it cover every acceptance criterion and stay in scope, name the files to touch and the existing helpers to reuse, and give a verification command a cheaper model can run? Do not ask for code or tests. ACCEPTED means the plan is approved for implementation.
+A draft PR with no file changes is a plan for review: the plan is the PR body. Judge it against the Issue: does it cover every acceptance criterion and stay in scope, name the files to touch and the existing helpers to reuse, and give a verification command a cheaper model can run? Do not ask for code or tests. ACCEPTED means the plan is approved for implementation.
 
 ## Verdict block
 ```text

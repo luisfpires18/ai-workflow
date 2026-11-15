@@ -62,11 +62,11 @@ Why: every turn re-reads the whole context. One session running nine tasks pays 
    - `claude-fable-5-2`: only where the owner asks for it, or a task Opus failed.
 
    **Plan, then implement.** Each task that is not trivial runs as two sequential child sessions started by the master, in Auto mode (never Plan mode: its approval waits for the owner and stalls the run):
-   1. **Plan child** (Opus), brief: `Plan task #<issue> of milestone #<tracker>. Change no code. Write the plan to .ai/plans/<issue>.md (files to touch, helpers to reuse, verification command), open a draft PR with only that file, and run the Codex review until ACCEPTED. Report the PR and verdict.` Codex's ACCEPTED is the plan approval (see "Plan-only PRs" in `REVIEW.md`); DECLINED stops the task. The master archives the plan child when it reports.
-   2. **Implement child** (Sonnet), brief: the task brief above, plus `Implement the approved plan in .ai/plans/<issue>.md on PR #<PR>.`
+   1. **Plan child** (Opus), brief: `Plan task #<issue> of milestone #<tracker>. Change no code. Open a draft PR from one empty commit (`git commit --allow-empty`) with the plan as the PR body (files to touch, helpers to reuse, verification command), and run the Codex review until ACCEPTED; revise the PR body on NEED CHANGES. No plan file is committed. Report the PR and verdict.` Codex's ACCEPTED is the plan approval (see "Plan-only PRs" in `REVIEW.md`); DECLINED stops the task. The master deletes the plan child (`delete_session`) when it reports.
+   2. **Implement child** (Sonnet), brief: the task brief above, plus `Implement the approved plan in the body of draft PR #<PR>, on that PR.`
    Trivial tasks (one file, obvious change) skip the plan child. If Codex is at its weekly limit, the plan child may use an Opus `Agent` subagent as the reviewer instead.
 4. Wait. The app wakes the master when the child ends a turn. Never poll, and never read the child's transcript, diffs or logs.
-5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, archive the child, and go to step 1.
+5. Check the result on GitHub only: PR merged, or the stop note. The child's close-out owns the `.ai/STATE.md` update; the master checks only that the merged PR's file list includes it (`gh pr view <PR> --json files`), without reading the diff. If it is missing, the next child adds it before starting its own task. Post one line on the tracker (task, PR, merged or stopped and why, the child's context use if known), tick the task if merged, delete the child (`delete_session`), and go to step 1.
 6. Run children one at a time: they share the folder. Parallel children need their own worktrees and independent tasks.
 
 As a fallback in case a child hangs, the master may invoke the `loop` skill with no interval and this prompt; it schedules long wake-ups (20 minutes or more), and each one first checks whether a child is still working. The `loop` skill is part of this workflow, so it is allowed even where `.ai/PROJECT.md` lists only certain skills.
@@ -82,7 +82,7 @@ The master's state lives on the tracker, so a restarted master resumes from GitH
 - Reads only what it needs. `review.sh` keeps Codex's full output in its log file; read the verdict and findings, not the whole log.
 - Owns exactly one task, and reports only to the session that started it.
 - **Sub-nesting:** if the task is too big for one context, or has independent parallel parts, the child becomes a master for that task: it starts its own nested sessions (same rules: one responsibility each, explicit `model` and `permission_mode`, reporting back to it). Parallel nested sessions need their own worktrees; sequential ones (step 1, then step 2) may share the folder.
-- Archives each nested session it started once that session's work is merged or done.
+- Deletes each nested session it started (`delete_session`) once that session's work is merged or done. The owner allows this without asking.
 - Context ceiling: at about 300k tokens, commit, push, comment on the PR where the work stands and what is left, and stop. The master starts a fresh child for the same task, which continues the open PR. An Issue likely to exceed this should be split when the milestone is planned.
 
 Before the first task, and before each new task:
