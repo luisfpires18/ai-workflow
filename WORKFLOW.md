@@ -50,6 +50,7 @@ Standard and Large child tasks plan before they implement. The plan is the body 
 ## Implement
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
 - Feature branch into the integration branch named in `.ai/PROJECT.md`. Never change the branch strategy.
+- **Pre-push gate:** before every push, run the checks `.ai/PROJECT.md` lists as the gate (typecheck, lint, format, build, spec load). Never push on an unrun gate.
 - **Tests:** per task, run only the filtered tests for the area touched (`.ai/PROJECT.md` "Tests for a task"). No full suite or full build per task. Check the PR's GitHub Actions result, not a full local run. The full CI check runs once at milestone end.
 - A PR that changes only docs, workflow files or editor/agent settings needs no tests; its report says so in one line.
 - Report each verification level separately (compile, tests, runtime, visual, packaged build). Passing one never proves another.
