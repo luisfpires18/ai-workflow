@@ -68,7 +68,10 @@ Rules:
 - One at a time: they share the folder. Parallel work needs its own worktree and an independent task.
 - Return a short report. The main session checks GitHub (PR merged or stop note), not the transcript or logs.
 - Near 300k tokens: commit, push, comment on the PR with what is left, and return. The main session starts a new subagent on the same PR.
-- Announce each hand-off on its own line: `Sending it to SONNET: <step>`, then `SONNET returned back with a report: <one-line result>`.
+- Status line in the main chat for every subagent, on its own line:
+  - Start: `Running #<issue> - <task title> (<step>, <model>)`, e.g. `Running #32 - Polish UI (implement, SONNET)`.
+  - End: `Done #<issue> - <step>: <one-line result>` or `Stopped #<issue> - <step>: <reason>`.
+- Keep the task list current (`update_plan`): one line per Issue in the tracker or run, with its state (pending, running, merged, stopped).
 - Do not delegate steps under about three tool calls.
 - Keep design, combat or save logic, review fixes and changes across three or more files in the main chat.
 
