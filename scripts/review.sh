@@ -73,6 +73,9 @@ rm -rf "$dir" "$media"
 mkdir -p "$dir" "$media"
 gh pr view "$PR" --json title,body,comments,reviews,headRefName,headRefOid > "$dir/pr.json"
 pr_diff > "$dir/pr.diff"
+# No code diff yet: a plan PR. Codex then reviews the plan in the PR body, not code it cannot find.
+plan_only=0
+[ -s "$dir/pr.diff" ] || plan_only=1
 if [ "$ISSUE" = none ]; then
   echo '{"note":"No Issue: owner-directed PR. The PR body states the scope."}' > "$dir/issue.json"
 else
@@ -125,6 +128,16 @@ milestone_line=""
 media_line="There is no evidence media for this PR."
 [ "$has_media" -gt 0 ] && media_line="Evidence media is listed in $media/index.md with absolute paths; video frames are in the listed _frames folders. View every image with your view_image tool, passing its absolute path. Do not use computer use, a browser or any other app to open images: view_image reads local files directly. Check each image against the PR's claims. Videos are sampled frames only."
 
+if [ "$plan_only" = 1 ]; then
+  review_items="- Plan: the PR body is the implementation plan for the Issue; there is no code diff yet. Check that it covers the Issue's scope and acceptance criteria, names concrete steps, files and checks, and respects the approval boundaries. Do not require code or test results.
+- Scope: nothing outside the Issue in the plan, nothing required missing.
+- Earlier review comments on this PR: are their required changes done?"
+else
+  review_items="- Correctness of the changed code, including edge cases and failure paths.
+- Scope: nothing outside the Issue, nothing required missing.
+- Tests: the checks .ai/PROJECT.md requires for a task, and whether the reported results support the claims.
+- Earlier review comments on this PR: are their required changes done?"
+fi
 prompt=$(cat <<EOF
 You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
 Read the shared workflow in .ai/tmp/review/: WORKFLOW.md, REVIEW.md, OWNER.md, and the modules in
@@ -134,10 +147,7 @@ Read PR #$PR from .ai/tmp/review/pr.json (body, all comments) and .ai/tmp/review
 $media_line
 
 Review the PR against the Issue:
-- Correctness of the changed code, including edge cases and failure paths.
-- Scope: nothing outside the Issue, nothing required missing.
-- Tests: the checks .ai/PROJECT.md requires for a task, and whether the reported results support the claims.
-- Earlier review comments on this PR: are their required changes done?
+$review_items
 State for each check whether you inspected code, viewed media, relied on a reported result, or executed something.
 If you could not read a file you needed, say so and do not give a verdict.
 $milestone_line
