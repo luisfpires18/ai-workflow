@@ -141,7 +141,7 @@ Mandatory. The mods are in this repo under `mods/`; `<repo>` is this repo's full
 |---|---|
 | Model selector (`model-selector@claude-model-selector`) | `claude plugin marketplace add <repo>/mods/claude-model-selector`, then `claude plugin install model-selector@claude-model-selector` |
 | Token-saving mods (`input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`, all `@token-saving-mods`) | `claude plugin marketplace add <repo>/mods/token-saving-mods`, then `claude plugin install <name>@token-saving-mods` for each |
-| Prompt Master (`prompt-master`, a button above the prompt box that rewrites a draft into a full prompt) | copy `mods/prompt-master` to `~/.claude/mods/prompt-master`, then set `"CLAUDE_CODE_PLUGIN_DIRS": "<home>\\.claude\\mods\\prompt-master"` under `env` in `~/.claude/settings.json` |
+| Prompt Master (`prompt-master@prompt-master`, a button above the prompt box that rewrites a draft into a full prompt) | `claude plugin marketplace add <repo>/mods/prompt-master`, then `claude plugin install prompt-master@prompt-master` |
 
 To update a mod, copy the newer folder over `mods/<name>` (leave out `.claude/mods-logs`) and commit.
 
