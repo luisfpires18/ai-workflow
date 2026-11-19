@@ -5,7 +5,7 @@ Each preset is a `.claude/settings.json` that lists every installed plugin expli
 ## Bundles
 | Bundle | Plugins | Standalone skills and MCP servers |
 |---|---|---|
-| **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit`; RTK hook; built-in anthropic-skills |
+| **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit`; RTK hook; built-in anthropic-skills; mods from `mods/` (token-saving mods, model selector, Prompt Master; see `SETUP.md`, "Mods") |
 | **Game** (every game) | `genres`, `disciplines`, `workflows`, `router` (all `@awesome-gamedev-agent-skills`) | GameDevelopmentAudit, `game-review` |
 | **Assets and audio** (every game) | — | `blender-image-to-3d`, `blender` MCP and `scripts/blender.sh` (both mandatory, `modules/blender.md`), Meshy MCP, ElevenLabs `sound-effects`, `music`, `text-to-speech` |
 | **Unity** | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory` (official), `unity-perf@anthropic-plugin-directory` | `unity-mcp` |

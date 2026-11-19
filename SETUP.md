@@ -132,4 +132,17 @@ MCP versus script, and modelling practice: `modules/blender.md`.
 `rpgmaker-mz` and `context-mode` come with their plugins. Meshy and ElevenLabs need the owner's API keys.
 
 ## Other tools from `SKILLS.md`
-RTK (`rtk`, Bash hook) and the Graphify CLI: optional; install from the repositories listed in `SKILLS.md` if the owner wants them.
+RTK is mandatory (see "Mandatory tools"). The Graphify CLI is optional; install it from the repository listed in `SKILLS.md` if the owner wants it.
+
+## Mods (desktop app)
+Mandatory. The mods are in this repo under `mods/`; `<repo>` is this repo's full path.
+
+| Mod | Install |
+|---|---|
+| Model selector (`model-selector@claude-model-selector`) | `claude plugin marketplace add <repo>/mods/claude-model-selector`, then `claude plugin install model-selector@claude-model-selector` |
+| Token-saving mods (`input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`, all `@token-saving-mods`) | `claude plugin marketplace add <repo>/mods/token-saving-mods`, then `claude plugin install <name>@token-saving-mods` for each |
+| Prompt Master (`prompt-master`, a button above the prompt box that rewrites a draft into a full prompt) | copy `mods/prompt-master` to `~/.claude/mods/prompt-master`, then set `"CLAUDE_CODE_PLUGIN_DIRS": "<home>\\.claude\\mods\\prompt-master"` under `env` in `~/.claude/settings.json` |
+
+To update a mod, copy the newer folder over `mods/<name>` (leave out `.claude/mods-logs`) and commit.
+
+Check: `claude plugin list` shows every mod above as enabled, and the Prompt Master button appears in a new session.

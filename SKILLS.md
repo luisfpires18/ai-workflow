@@ -69,6 +69,9 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 | **Agent Skills standard** | 🟢 In use: skills CLI lock lists 29 skills | 🟩 Keep, nothing to install | [spec](https://agentskills.io) | 🏅 Open standard from Anthropic, Apache-2.0 | Skill format | `SKILL.md` folder format your skills already follow. `npx skills` is the Vercel installer for it. |
 | **RTK** | 🟢 Installed v1.2.0, Bash hook only | 🟩 Keep | [repo](https://github.com/rtk-ai/rtk) | 🔍 Signals only: Apache-2.0, 86k stars, checksum verified, telemetry off by default. Rewrites Bash commands | Token saving | Compresses command output before Claude reads it. `rtk gain` shows savings. |
 | **Caveman** | 🟢 Installed v4.1.0, enabled | 🟩 Keep | [repo](https://github.com/JuliusBrussee/caveman) | 🔍 Signals only: Apache-2.0. Session hook active | Token saving | Terse response mode. |
+| **Token-saving mods** (9: `input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`) | 🟢 Installed, enabled | 🟩 Keep, mandatory | this repo: `mods/token-saving-mods` | 🔍 Local mod pack, reviewed in repo | Token saving | Desktop app mods that route input, effort, model and research to cheaper paths and show the savings. Install: `SETUP.md`, "Mods". |
+| **Model selector** (`model-selector@claude-model-selector`) | 🟢 Installed, enabled | 🟩 Keep, mandatory | this repo: `mods/claude-model-selector` | 🔍 Local mod pack, reviewed in repo | Token saving | Desktop app mod for picking the model per prompt. Install: `SETUP.md`, "Mods". |
+| **Prompt Master** (`prompt-master`) | 🟢 Installed via `CLAUDE_CODE_PLUGIN_DIRS` | 🟩 Keep, mandatory | this repo: `mods/prompt-master` | 🔍 Local mod, reviewed in repo | Prompting | Button above the prompt box that rewrites a rough draft into a full prompt. Install: `SETUP.md`, "Mods". |
 
 ### 🔴 Not installed
 
