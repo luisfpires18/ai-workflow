@@ -118,16 +118,15 @@ claude mcp add --scope user azure -- npx -y @azure/mcp@latest server start
 ```
 Only if the tool is installed on that PC:
 - `unity-mcp`: `claude mcp add --scope user unity-mcp -- <home>/.unity/relay/relay_win.exe --mcp` (the relay comes with Unity's AI package).
-- `blender` (official Blender Lab MCP, Blender 5.1+): see "Blender" below.
+- `blender` (MCP for Blender, ahujasid): see "Blender" below.
 - `godot-playtest`: install https://github.com/64ix/godot-playtest under `~/.claude/mcp-servers/godot-playtest`, then `claude mcp add --scope user godot-playtest -- node <home>/.claude/mcp-servers/godot-playtest/node_modules/godot-playtest-mcp/dist/index.js`.
 
 ### Blender
 MCP versus script, and modelling practice: `modules/blender.md`.
 1. Script route: set `BLENDER_BIN` to `blender.exe` if Blender is not on PATH (`setx BLENDER_BIN "D:\Apps\Blender 5.2\blender.exe"`). Test: `scripts/blender.sh toolkit/blender/tests/run.py` (the toolkit is tested with Blender 5.2.3 LTS).
-2. Add-on: download `mcp-<version>.zip` from https://projects.blender.org/lab/blender_mcp/releases, then `"$BLENDER_BIN" -c extension install-file -r user_default --enable mcp-<version>.zip`. In Blender, Preferences > System > Allow Online Access must be on (owner's choice), and the add-on's preferences can turn on Auto-start.
-3. Server: `py -3.13 -m venv ~/.claude/mcp-servers/blender-mcp`, then `~/.claude/mcp-servers/blender-mcp/Scripts/python -m pip install "git+https://projects.blender.org/lab/blender_mcp.git@v<version>#subdirectory=mcp"`.
-4. `claude mcp add --scope user blender -- <home>/.claude/mcp-servers/blender-mcp/Scripts/blender-mcp.exe`
-5. Headless bridge (no GUI): `"$BLENDER_BIN" --background --online-mode --command blender_mcp`.
+2. Server: `claude mcp add --scope user blender -- uvx mcp-for-blender` (needs `uv`: `winget install --id=astral-sh.uv -e`).
+3. Add-on: `uvx mcp-for-blender install-addon`, then in Blender enable "MCP for Blender" under Preferences > Add-ons. It starts its server when Blender opens (3D viewport, `N`, "MCP for Blender" tab to check).
+4. Do not enable the official Blender Lab MCP add-on as well: both use port 9876.
 
 `rpgmaker-mz` and `context-mode` come with their plugins. Meshy and ElevenLabs need the owner's API keys.
 

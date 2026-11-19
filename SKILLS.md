@@ -231,8 +231,8 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
-| **Blender MCP** (`blender`) | 🟢 Connected (VICTUS) | 🟩 Keep, mandatory for games | [repo](https://projects.blender.org/lab/blender_mcp) | 🏅 Official Blender Lab, GPL-3.0. ⚠️ Runs unsandboxed code in Blender | 3D | Live Blender inspection, screenshots, API docs. Pair with `scripts/blender.sh` for builds (`modules/blender.md`). |
-| **BlenderMCP** (ahujasid) | 🔴 Not installed | 🟥 Skip, same port 9876 as the official one | [repo](https://github.com/ahujasid/mcp-for-blender) | ⚠️ Caution: runs code in Blender. MIT, 33.6k stars | 3D | Live Blender control. |
+| **MCP for Blender** (`blender`, ahujasid) | 🟢 Connected (VICTUS) | 🟩 Keep, mandatory for games (owner's choice, 2026-11-19) | [repo](https://github.com/ahujasid/mcp-for-blender) | ⚠️ Caution: runs unsandboxed code in Blender. MIT | 3D | Live Blender control and inspection. Pair with `scripts/blender.sh` for builds (`modules/blender.md`). |
+| **Blender MCP** (official Blender Lab) | 🔴 Server removed (VICTUS) | 🟥 Skip, same port 9876 as MCP for Blender | [repo](https://projects.blender.org/lab/blender_mcp) | 🏅 Official Blender Lab, GPL-3.0 | 3D | Replaced 2026-11-19: its add-on would not load in the GUI Blender on VICTUS. |
 | **SpriteCook** | 🔴 Not installed | 🟥 Skip, Runeforge uses Blender renders | Anthropic Directory | 🔍 Directory reviewed | 2D art | Sprites, tilesets and UI kits. |
 | **Game Assets Enhancer** | 🔴 Not installed | 🟥 Skip | [repo](https://github.com/adamlyttleapps/claude-skill-game-assets-enhancer) | ❔ Not reviewed. Paid fal.ai | 2D art | Style guide and sprite generation. |
 
