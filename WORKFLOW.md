@@ -56,7 +56,7 @@ Standard and Large child tasks plan before they implement. The plan is the body 
 - Report each verification level separately (compile, tests, runtime, visual, packaged build). Passing one never proves another.
 
 ## Subagents
-No nested sessions. Work runs in the current session and its Agent subagents. Sessions are only for a separate, long-lived task the owner starts.
+Work runs in the current session and its Agent subagents. Exception, tracker runs (owner, 2026-11-20): the master may start one session per child task without asking, so its own context stays small. One task session at a time: they share the folder and the master's claim. The task session runs the plan and implement subagents itself and stops at Codex ACCEPTED; the master checks GitHub, merges, updates `STATE.md` and starts the next. The master must be in `bypassPermissions`, or each start waits on an approval card. No parallel task sessions unless each has its own worktree and the project allows it.
 
 - **Small:** current session does all. Cheap steps may go to subagents.
 - **Standard:** current session starts a plan subagent (Opus), then an implement subagent (Sonnet).
