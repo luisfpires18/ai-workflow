@@ -45,9 +45,7 @@ PY
 if git diff --quiet; then echo "$REPO: already in sync"; exit 0; fi
 added=$(git diff -U0 .claude/settings.json | grep -E '^\+ ' | sed 's/^+ *//' | tr '\n' ' ')
 git switch -qc "$BRANCH"
-git commit -qam "$SUBJECT
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git commit -qam "$SUBJECT"
 git push -qu origin "$BRANCH"
 cat > "$work/body.md" <<EOF
 Owner-directed, no Issue. Syncs \`.claude/settings.json\` with the current luisfpires18/ai-workflow \`$PRESET\` preset, so plugins installed since this repository adopted the preset load only where they belong.

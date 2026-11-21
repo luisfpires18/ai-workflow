@@ -16,3 +16,4 @@ Apply everywhere unless `.ai/PROJECT.md` overrides.
 - **Record every install here.** Any plugin, skill, MCP server or tool installed or removed for this workflow is added in the same turn to `SKILLS.md`, `SETUP.md` and, if it affects loading, `presets/`. A new plugin ID then goes to every repository with `scripts/sync-preset.sh`; the repository list per preset is in `presets/README.md`.
 - **Plain, short reports.** Lead with the result, then what was and was not verified.
 - **Names and lore:** never introduce names that copy another game. Never change existing lore without the owner.
+- **No AI attribution in commits.** Commit messages never carry a `Co-Authored-By: Claude` line.
