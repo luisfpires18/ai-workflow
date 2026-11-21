@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Merges the current preset into a repository's .claude/settings.json and delivers it as a reviewed PR.
 # Usage: sync-preset.sh <owner/repo> <preset> <branch> <commit subject>
-# Mandatory plugins (on in the preset) are forced on; other preset entries only fill gaps, so a
-# repository's own choices stay. Runs in a temporary sparse clone and deletes it afterwards.
+# Every plugin on in the preset is forced on; other preset entries only fill gaps, so a
+# repository's other choices stay. The PR targets the integration branch from .ai/PROJECT.md. Runs in a temporary sparse clone and deletes it afterwards.
 # Exit: 0 merged or nothing to do, 10 review not accepted (PR left open), 2 setup error.
 set -euo pipefail
 
@@ -21,6 +21,12 @@ GIT_LFS_SKIP_SMUDGE=1 git clone -q --filter=blob:none --no-checkout "https://git
 cd "$work/repo"
 MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone '/.claude/settings.json' '/.ai/' '/CLAUDE.md' '/STATE.md' '/.gitignore'
 GIT_LFS_SKIP_SMUDGE=1 git checkout -q "$base"
+# WORKFLOW.md: PRs target the integration branch named in .ai/PROJECT.md, not always the default branch.
+int=$(sed -n 's/^Integration branch: `\([^`]*\)`.*/\1/p' .ai/PROJECT.md 2>/dev/null | head -1)
+if [ -n "$int" ] && [ "$int" != "$base" ] && git rev-parse -q --verify "origin/$int" >/dev/null; then
+  base=$int
+  GIT_LFS_SKIP_SMUDGE=1 git checkout -q "$base"
+fi
 mkdir -p .claude
 [ -f .claude/settings.json ] || echo '{}' > .claude/settings.json
 
@@ -44,9 +50,9 @@ git commit -qam "$SUBJECT
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push -qu origin "$BRANCH"
 cat > "$work/body.md" <<EOF
-Owner-directed, no Issue. Syncs \`.claude/settings.json\` with the current luisfpires18/ai-workflow \`$PRESET\` preset, so plugins installed since this repository adopted the preset load only where they belong (new Taste, Impeccable and Unreal Engine Skills plugin IDs from the UFO PC).
+Owner-directed, no Issue. Syncs \`.claude/settings.json\` with the current luisfpires18/ai-workflow \`$PRESET\` preset, so plugins installed since this repository adopted the preset load only where they belong.
 
-Mandatory plugins are forced on; other preset entries only fill gaps, so this repository's own choices are unchanged.
+Every plugin that is on in the preset is forced on; other preset entries only fill gaps, so this repository's other choices are unchanged.
 
 Changed lines: $added
 

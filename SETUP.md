@@ -66,7 +66,7 @@ Plugins (one `install` each):
 |---|---|
 | Core | `ponytail@ponytail`, `caveman@caveman`, `context-mode@context-mode`, `humanizer@humanizer` |
 | Game | `genres@awesome-gamedev-agent-skills`, `disciplines@awesome-gamedev-agent-skills`, `workflows@awesome-gamedev-agent-skills`, `router@awesome-gamedev-agent-skills` |
-| Engines | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory`, `unity-perf@anthropic-plugin-directory`, `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit`, `unreal@awesome-gamedev-agent-skills`, `unreal-engine-skills@anthropic-plugin-directory`, `rpgmaker-mz@rpgmaker-mz-mcp` |
+| Engines | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory`, `unity-perf@anthropic-plugin-directory`, `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit`, `unreal@awesome-gamedev-agent-skills`, `unreal-engine-skills@anthropic-plugin-directory` (VICTUS) or `unreal-engine-skills-for-claude-code@claude-plugins-official` (UFO), `rpgmaker-mz@rpgmaker-mz-mcp` |
 | Frontend | `frontend-design@claude-plugins-official`; Taste and Impeccable (step 4) |
 | Optional, off in every preset | `ui-ux-pro-max@ui-ux-pro-max-skill`, `superdesign@claude-plugins-official` |
 
@@ -107,9 +107,9 @@ After install, start a new Claude session and confirm the Caveman and Ponytail m
 | Godot genre skills (7: `godot-ability-system`, `godot-audio-systems`, `godot-combat-system`, `godot-genre-action-rpg`, `godot-genre-rts`, `godot-procedural-generation`, `godot-tilemap-mastery`) | https://github.com/thedivergentai/Game-Dev-Agentic-Skills |
 | `blender-image-to-3d` | https://github.com/majidmanzarpour/blender-game-skills |
 | ElevenLabs `sound-effects`, `music`, `text-to-speech`, `setup-api-key` | https://github.com/elevenlabs/skills (`setup-api-key` contains a symbolic link: copy with links followed, for example `cp -rL`) |
-| `tech-debt-audit` | `curl -o ~/.claude/skills/tech-debt-audit/SKILL.md https://raw.githubusercontent.com/ksimback/tech-debt-skill/main/SKILL.md` (create the folder first) |
+| `tech-debt-audit` (optional) | `curl -o ~/.claude/skills/tech-debt-audit/SKILL.md https://raw.githubusercontent.com/ksimback/tech-debt-skill/main/SKILL.md` (create the folder first) |
 | `huashu-design` | `git clone https://github.com/alchaincyf/huashu-design ~/.claude/skills/huashu-design` |
-| `code-audit`, animation and UI pack (`animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `improve-animations`, `review-animations`, `find-animation-opportunities`, `emil-design-eng`, `apple-design`, `ask-sonner`, `break-ui`, `pick-ui-library`, `prototype`, `mobile-native`, `write-swift`) | this repo: copy `skills/<name>` to `~/.claude/skills/<name>` |
+| `code-audit`, animation and UI pack (`animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `improve-animations`, `review-animations`, `find-animation-opportunities`, `emil-design-eng`, `apple-design`, `ask-sonner`, `break-ui`, `pick-ui-library`, `prototype`, `mobile-native`, `write-swift`, `stop-slop`) | this repo: copy `skills/<name>` to `~/.claude/skills/<name>` |
 
 ## MCP servers (user scope)
 ```bash
@@ -143,6 +143,6 @@ Mandatory. The mods are in this repo under `mods/`; `<repo>` is this repo's full
 | Token-saving mods (`input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`, all `@token-saving-mods`) | `claude plugin marketplace add <repo>/mods/token-saving-mods`, then `claude plugin install <name>@token-saving-mods` for each |
 | Prompt Master (`prompt-master@prompt-master`, a button above the prompt box that rewrites a draft into a full prompt) | `claude plugin marketplace add <repo>/mods/prompt-master`, then `claude plugin install prompt-master@prompt-master` |
 
-To update a mod, copy the newer folder over `mods/<name>` (leave out `.claude/mods-logs`) and commit.
+To update a mod, copy the newer folder over `mods/<name>` (leave out every `.claude/` folder, such as `.claude/mods-logs` and `.claude/handoffs`; `.gitignore` excludes them) and commit.
 
 Check: `claude plugin list` shows every mod above as enabled, and the Prompt Master button appears in a new session.

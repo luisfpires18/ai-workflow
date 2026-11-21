@@ -24,7 +24,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 ```bash
 bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
 ```
-It never overwrites existing files, except that it merges the preset into an existing `.claude/settings.json` (mandatory plugins forced on); the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
+It never overwrites existing files, except that it merges the preset into an existing `.claude/settings.json` (every plugin that is on in the preset is forced on; other entries only fill gaps); the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
 
 Game presets (Unity, Godot, Unreal and RPG Maker) also include the [asset licence and provenance registry](templates/licences/assets/README.md) under `licences/assets/`. The adoption PR reports any existing registry files it skipped. Existing game repositories can adopt the template through their own reviewed migration.
 
@@ -40,9 +40,9 @@ Edit it here, once. Every repository reads the current version at the start of e
 | Say | What happens |
 |---|---|
 | `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and checks everything on a new PC (`SETUP.md` steps) |
-| `Run milestone #<tracker>.` | Claude starts a loop and works through every task in the tracker unattended |
+| `Run tracker #<tracker>.` | Claude starts a loop and works through every task in the tracker unattended |
 | `Codex usage?` | Runs `review.sh --usage`: plan usage and the weekly reset time |
-| `Status of milestone #<tracker>.` | Tasks done, in review, blocked, and the next one |
+| `Status of tracker #<tracker>.` | Tasks done, in review, blocked, and the next one |
 | `Start #<issue>.` | One task through the full flow: branch, implement, test, report, Codex review, merge |
 | `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` on that PR and acts on the verdict |
 | `Sync presets to all repos.` | Runs `scripts/sync-preset.sh` for every repository: one reviewed PR each |

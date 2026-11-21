@@ -4,7 +4,7 @@ Apply everywhere unless `.ai/PROJECT.md` overrides.
 
 - **Do the authorized steps; don't ask again.** If the Issue, a start instruction or a Codex ACCEPTED already covers a step, do it. Ask only for decisions the workflow reserves to the owner.
 - **Codex ACCEPTED means merge** into the integration branch, even when that deploys a dev site: the owner tests on dev and approves each production release.
-- **Keep checks proportionate.** During a task, run only the tests for the area you touched. Full suites and builds run once at the end of a milestone (scaled to its size: midpoint too for large ones), unless the project says otherwise. Owner's reason: a full suite per task makes a milestone take a day for five Issues.
+- **Keep checks proportionate.** When tests run is in `WORKFLOW.md` ("Implement", "Tracker run"). Owner's reason: a full suite per task makes a milestone take a day for five Issues.
 - **No performance measurement until asked.** No profiling, frame-time tables or memory budgets in early milestones.
 - **Never risk the machine.** Avoid heavy operations (clean reimports, full rebuilds) unless the owner asks; they have crashed this PC before.
 - **Automated runs are silent.** Tests, batch runs and recorded playthroughs must not play sound on the owner's speakers. Unity: set `AudioListener.volume = 0f` when `Application.isBatchMode` (one guard in the audio entry point covers every test); other engines: their mute or no-audio switch. Evidence that needs sound records it without playing it aloud.
@@ -12,8 +12,7 @@ Apply everywhere unless `.ai/PROJECT.md` overrides.
   `Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -match [regex]::Escape('<project path>') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
   Godot and Unreal: the same, matching their editor process and the project path in its command line.
 - **No clutter in the workspace.** Work in branches. Temporary clones outside the workspace (for example in the session scratch folder) are fine; delete them when done. Do not leave extra copies of a repository in `D:\Workspace`.
-- **Ponytail is mandatory.** The `ponytail` plugin stays enabled in every repository; presets force it on and no project may turn it off.
-- **Taste and Impeccable are mandatory for frontend projects.** The `web` preset forces `taste-skill` and `impeccable` on; any repository with a web or app UI uses both for UI work.
-- **Record every install here.** Any plugin, skill, MCP server or tool installed or removed for this workflow is added in the same turn to `SKILLS.md`, `SETUP.md` and, if it affects loading, `presets/`. A new plugin ID then goes to every repository with `scripts/sync-preset.sh` (repositories: runeforge, woo-rts `unity`; woo-arsenal `godot`; woo-3d `unreal`; rpg_woo `rpgmaker`; nextvision, lorevolve, rtub `web`).
+- **Mandatory plugins stay on.** No project may turn off a plugin `presets/README.md` marks mandatory.
+- **Record every install here.** Any plugin, skill, MCP server or tool installed or removed for this workflow is added in the same turn to `SKILLS.md`, `SETUP.md` and, if it affects loading, `presets/`. A new plugin ID then goes to every repository with `scripts/sync-preset.sh`; the repository list per preset is in `presets/README.md`.
 - **Plain, short reports.** Lead with the result, then what was and was not verified.
 - **Names and lore:** never introduce names that copy another game. Never change existing lore without the owner.

@@ -3,19 +3,19 @@
 ## Roles
 | Role | Who | Does |
 |---|---|---|
-| Owner | you | Brainstorms (ChatGPT optional) and writes Issues. Approves plans and scope changes. Decides deployments, tracker runs, scope changes. |
+| Owner | you | Brainstorms (ChatGPT optional) and writes Issues. Approves plans. Decides what "Issue scope and authorization" reserves for the owner. |
 | Implementer | Claude Code | Investigates, implements, tests, publishes reports, runs the Codex review, merges on ACCEPTED. |
 | Reviewer | Codex CLI, read-only | Reviews the PR against its Issue (or PR body) and returns one verdict. Never edits files. |
 
 Claude creates Issues only when the owner asks.
 
 ## Start of session
-1. Read `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, the modules in `.ai/PROJECT.md`, then `.ai/PROJECT.md` and `.ai/STATE.md`. Game repositories also read `modules/blender.md` for 3D or Blender work.
+1. Read `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, then `.ai/PROJECT.md`, the modules it lists, and the state file it names (`.ai/STATE.md` by default).
 2. Read the active Issue and PR on GitHub. GitHub is current; `STATE.md` can lag.
 3. Summarize the state and next step. A queued task is not permission to start it.
 
 ### One session per folder
-Two sessions in one folder share its branch and `.ai/tmp/`. This applies to every tier.
+Two sessions in one folder share its branch and `.ai/tmp/`.
 1. Pick a session ID once, e.g. `claude-<yyyymmdd-hhmm>`.
 2. Fetch `scripts/session.sh` to `.ai/tmp/session.sh`, then `bash .ai/tmp/session.sh claim <id>`. Exit 3 (`BUSY`): do not touch the folder; tell the owner; work read-only.
 3. Before each branch switch or review: `bash .ai/tmp/session.sh check <id>`; pass `AI_SESSION=<id>` to `review.sh`.
@@ -42,18 +42,44 @@ The active Issue is the source of truth. A Small task's PR body quotes the owner
 - **Small task:** the owner's request is the authorization. Same flow: claim folder, branch, implement, test, push, draft PR quoting the request, `AI_SESSION=<id> bash .ai/tmp/review.sh <PR> none`, merge on ACCEPTED.
 - **Unclear scope or a real blocker:** finish the authorized independent work, publish findings and the exact decision needed, then ask only that decision.
 
-The start authorization carries across sessions. A review verdict neither revokes nor creates it. Scope changes, deployments and starting a tracker run always need the owner.
+The start authorization carries across sessions. A review verdict neither revokes nor creates it.
+
+**Always needs explicit owner direction:** scope changes, starting a tracker run, production deploys and releases, repository settings, and deleting branches, releases or evidence. This is the only list; other sections refer to it.
 
 ## Plan
-Standard and Large child tasks plan before they implement. The plan is the body of a draft PR made from one empty commit (`git commit --allow-empty`): files to touch, helpers to reuse, verification command, deferred owner checks. Codex reviews it (see "Plan-only PRs" in `REVIEW.md`). ACCEPTED approves the plan; in a tracker run ACCEPTED is the owner's approval. A Small task has no plan step. If Codex is at its weekly limit, the plan subagent may use an Opus `Agent` reviewer instead.
+Standard and Large child tasks plan before they implement. The plan is the body of a draft PR made from one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Codex reviews it (see "Plan-only PRs" in `REVIEW.md`). ACCEPTED approves the plan; in a tracker run ACCEPTED is the owner's approval. A Small task has no plan step.
+
+An accepted plan PR is not closed out. Push the implementation commits to the same PR and run the review again. Plan rounds count toward the PR's 15-review cap.
 
 ## Implement
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
 - Feature branch into the integration branch named in `.ai/PROJECT.md`. Never change the branch strategy.
-- **Pre-push gate:** before every push, run the checks `.ai/PROJECT.md` lists as the gate (typecheck, lint, format, build, spec load). Never push on an unrun gate.
-- **Tests:** per task, run only the filtered tests for the area touched (`.ai/PROJECT.md` "Tests for a task"). No full suite or full build per task. Check the PR's GitHub Actions result, not a full local run. The full CI check runs once at milestone end.
-- A PR that changes only docs, workflow files or editor/agent settings needs no tests; its report says so in one line.
+- **Pre-push gate:** before every push, run the checks `.ai/PROJECT.md` "Pre-push gate" lists (typecheck, lint, format, incremental build or compile, spec load). It is never the full build. Never push on an unrun gate.
+- **Tests:** per task, run only the filtered tests for the area touched (`.ai/PROJECT.md` "Tests for a task"). No full suite or full build per task. Check the PR's GitHub Actions result, not a full local run. When the full suite runs: see "Tracker run".
+- A push that changes only docs, workflow files or editor/agent settings skips the gate and needs no tests; its report says so in one line.
 - Report each verification level separately (compile, tests, runtime, visual, packaged build). Passing one never proves another.
+
+## Reuse before you build (mandatory)
+Steps 1-5 apply to every repository with a UI codebase; step 6 applies to all code. The frontend is where it matters most: no screen, layout or component gets rebuilt from scratch.
+
+1. **Search first.** Before writing any UI, search the shared component locations named in `.ai/PROJECT.md` "Shared code" (if that section is missing, every `components/` folder; for example `components/`, `components/ui/`, `packages/ui/`) and the screens of the same kind in `pages/` or `app/`. Use what already does the job.
+2. **Extend, don't fork.** If a component almost fits, add a prop or variant to it. Never copy it, rename it, or build a near-duplicate.
+3. **New component only as a last resort.** Create one only when no existing component can reasonably be reused or extended. Say why in one line in the PR report.
+4. **One source of truth.** Shared components live only in the shared locations, one component per file, named for what it is. Feature-specific ones go in that feature's folder. Move a component to the shared location as soon as a second screen needs it, if that file is in scope; otherwise note it in the report.
+5. **Same kind, same parts.** Every screen of the same kind (list, detail, form, settings, dashboard) uses the same shared layout and components, so a change to one component updates every screen.
+6. **Backend too.** Reuse existing services, helpers, queries and DTOs in the layer where they already live. Extend them instead of writing a parallel version.
+
+The plan names the components and helpers it reuses or extends; a Small task names them in the PR report. Duplicating an existing component or helper is a NEED CHANGES finding in review.
+
+## Keep files small (mandatory)
+Applies to every file you create or edit.
+
+1. **Split at 300 lines.** Once a file approaches 300 lines, split it before adding more.
+2. **500 lines is the hard maximum.** No file you create or grow may exceed it.
+3. **Split by responsibility.** Use partials, child components, hooks, helpers and separate modules. Each new file has one clear job, and the reuse rules above still apply.
+4. **Files already over the limit.** Do not grow them. Split one in this change only if the Issue (or a Small task's request) covers it; otherwise name it in the PR report and propose a split Issue.
+
+Applies to code and markup. Exempt: Markdown docs, generated, vendored and lock files, including `skills/`, `mods/` and other third-party copies (for example `package-lock.json`, migrations, build output). A file this PR creates or grows past 500 lines is a NEED CHANGES finding in review.
 
 ## Subagents
 No nested sessions. Work runs in the current session and its Agent subagents. Sessions are only for a separate, long-lived task the owner starts.
@@ -63,7 +89,7 @@ No nested sessions. Work runs in the current session and its Agent subagents. Se
 - **Large:** current session is the master. It runs one child task at a time, each as Standard or Small. A child still too big is split into child Issues first; the owner creates them.
 
 Rules:
-- Agent tool, `subagent_type` general-purpose. `model`: `claude-opus-5-5` for planning, design-heavy or novel work, or after a failed attempt; `claude-sonnet-5-5` for implementing an approved plan (default); `claude-haiku-5-5` for mechanical or read-only work. `claude-fable-5-2` only when the owner asks.
+- Agent tool, `subagent_type` general-purpose. `model`: `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` only when the owner asks.
 - The main session claims the folder once and releases it at close-out. Subagents do not.
 - Brief each one with the Issue or PR number, tier, tracker (if any) and what done looks like. Never fork the conversation.
 - One at a time: they share the folder. Parallel work needs its own worktree and an independent task.
@@ -72,7 +98,7 @@ Rules:
 - Status line in the main chat for every subagent, on its own line:
   - Start: `Running #<issue> - <task title> (<step>, <model>)`, e.g. `Running #32 - Polish UI (implement, SONNET)`.
   - End: `Done #<issue> - <step>: <one-line result>` or `Stopped #<issue> - <step>: <reason>`.
-- Keep the task list current (`update_plan`): one line per Issue in the tracker or run, with its state (pending, running, merged, stopped).
+- Keep the session's task list current (`update_plan` in the desktop app, `TodoWrite` in the CLI): one line per Issue in the tracker or run, with its state (pending, running, merged, stopped).
 - Do not delegate steps under about three tool calls.
 - Keep design, combat or save logic, review fixes and changes across three or more files in the main chat.
 
@@ -89,7 +115,7 @@ A tracker is an Issue whose checklist lists child tasks in order. "Run tracker #
 - Full test suite and build: once after the last child task merges, before the summary. For about 8+ child tasks, also at the midpoint. Post results, failures included.
 - No startable task left: post the summary on the tracker (done, blocked and why, TBD decisions, one checklist of deferred owner checks) and stop. Closing it or starting another needs the owner.
 
-**Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time. Schedule a wake-up with the `loop` skill for the reset, then resume. Usage figures refresh only after the next Codex run, so trust the clock after the reset.
+**Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time. Schedule a one-time wake-up at the reset time (for example `CronCreate`), then resume. Usage figures refresh only after the next Codex run, so trust the clock after the reset.
 
 ## Evidence and handoff
 Before ending any session, publish one of: investigation result, implementation and test report, or blocker report. Use the active PR, otherwise the Issue. Do not ask first.
@@ -104,7 +130,7 @@ After the report, Claude runs Codex as in `REVIEW.md`. The verdict decides:
 - **NEED CHANGES:** the verdict authorizes the listed in-scope corrections. Make them, verify, push, report, re-review.
 - **DECLINED:** stop and report to the owner.
 
-When Sonnet implemented, Claude also runs one read-only Opus review of the diff (`Agent`, `model: opus`) after Codex's first verdict, not on every re-review. The stricter verdict applies. Opus counts toward the cap.
+When Sonnet implemented, Claude also runs one read-only Opus review of the diff (`Agent`, `model: opus`) after Codex's first verdict, not on every re-review. The stricter verdict applies. Opus does not count toward the cap; the cap counts only Codex comments.
 
 A correction that changes scope, deploys or starts another task is never made from a verdict; report it.
 
@@ -112,17 +138,19 @@ A correction that changes scope, deploys or starts another task is never made fr
 
 ## Close-out
 On ACCEPTED, without asking:
-1. Mark the draft PR ready and merge into the integration branch.
-2. Close the Issue, if any, and tick it in its tracker or parent.
-3. Update `.ai/STATE.md` (current and next pointers) in the same PR, or in a small follow-up commit if already merged.
+1. Update `.ai/STATE.md` (current and next pointers), commit, and push to the PR branch.
+2. Mark the draft PR ready and merge into the integration branch.
+3. Close the Issue, if any, and tick it in its tracker or parent.
 4. Report the merge and the next queued task.
 
-A merge that deploys a dev or staging site is allowed as part of the merge. Production releases need the owner after dev testing. Deploys to production, scope changes, repository settings, and deleting branches, releases or evidence always need explicit owner direction.
+A merge that deploys a dev or staging site is allowed as part of the merge. Production releases happen only after dev testing, and only as the owner list under "Issue scope and authorization" says.
+
+Exception: `scripts/sync-preset.sh` PRs change only `.claude/settings.json`. They skip the STATE update, and the script deletes their head branch on merge.
 
 Then stop, unless a tracker run is active; then start the next task.
 
 ## Record locations
-Roadmap, trackers, milestones: GitHub Issues named in `.ai/PROJECT.md`. Plans: the plan PR body. Reports, evidence, reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: `.ai/DECISIONS.md` or linked Issues. Project facts and commands: `.ai/PROJECT.md`.
+Roadmap, trackers, milestones: GitHub Issues named in `.ai/PROJECT.md`. Plans: the plan PR body. Reports, evidence, reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: linked Issues, or a decisions file listed in `.ai/PROJECT.md` "Documentation index". Project facts and commands: `.ai/PROJECT.md`.
 
 ## Model and effort
-Use the cheapest setting that does the task well. Do not ask the owner to switch models. The Codex review model and effort are fixed in `REVIEW.md`. The main chat never changes model; route work through subagents.
+Use the cheapest setting that does the task well. Do not ask the owner to switch models. The Codex review model is set in `scripts/review.sh`; its effort defaults there and can change in `.ai/PROJECT.md` "Review overrides". The main chat never changes model; route work through subagents.

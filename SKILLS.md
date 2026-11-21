@@ -1,6 +1,6 @@
 # Claude plugins and skills
 
-Last updated: 2026-11-10. Per-repo bundles: `presets/README.md`. Status comes from `claude plugin list`, `claude mcp list`, `~/.claude/skills` and PATH on this machine.
+Per-repo bundles: `presets/README.md`. Status comes from `claude plugin list`, `claude mcp list`, `~/.claude/skills` and PATH on this machine.
 
 Total entries: 🟢 41 installed, 🔴 25 not installed.
 
@@ -204,7 +204,7 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
-| **Unreal Engine Skills** | 🟢 Installed v3.1.1 (`unreal-engine-skills@anthropic-plugin-directory`, user scope, 2026-11-10) | 🟩 Keep. On in the `unreal` preset only. Align with woo-3d issue #40 | [repo](https://github.com/epicgames/unreal-engine-skills-for-claude-code-plugin) | 🏅 Official. Session hook | Unreal | Controls Unreal Editor through MCP. |
+| **Unreal Engine Skills** | 🟢 Installed v3.1.1 (`unreal-engine-skills@anthropic-plugin-directory`, or `unreal-engine-skills-for-claude-code@claude-plugins-official` on some machines, user scope) | 🟩 Keep. On in the `unreal` preset only. Align with woo-3d issue #40 | [repo](https://github.com/epicgames/unreal-engine-skills-for-claude-code-plugin) | 🏅 Official. Session hook | Unreal | Controls Unreal Editor through MCP. |
 
 ---
 

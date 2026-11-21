@@ -1,6 +1,6 @@
 # Roadmap
 
-How a roadmap goes from a brainstorm to Issues that a milestone run can implement unattended.
+How a roadmap goes from a brainstorm to Issues that a tracker run can implement unattended.
 
 ## Flow
 1. **Brainstorm** in ChatGPT. Start the chat by pasting the prompt below.
@@ -11,9 +11,9 @@ How a roadmap goes from a brainstorm to Issues that a milestone run can implemen
    3. the tracker Issue for each milestone, labelled `milestone`, whose "Tasks" checklist lists the real Issue numbers in run order.
    It then posts the list of what it created.
 4. **Check** the tracker on GitHub. Answer anything under "Open questions" on the Issue before the milestone starts. If ChatGPT could not set a Milestone or label, ask Claude to fix it.
-5. **Run** it in Claude: `Run milestone #<tracker>.`
+5. **Run** it in Claude: `Run tracker #<tracker>.`
 
-The native Milestone gives filtering and a progress bar. The tracker Issue is what a milestone run reads: its checklist is the task order.
+The native Milestone gives filtering and a progress bar. The tracker Issue is what a tracker run reads: its checklist is the task order.
 
 **Fallback** when ChatGPT cannot reach GitHub: copy the approved draft into a Claude session in the project and say "create these issues". Claude saves it to a file and runs `python D:/Workspace/ai-workflow/scripts/roadmap.py <file>` (a dry run that checks it), then the same command with `--create`, after you confirm.
 
@@ -47,7 +47,7 @@ While we brainstorm, ask me about anything you would otherwise guess: names, val
 
 === TASK T1: [<PROJECT>-<NNN>] <short outcome>
 **Type:** Implementation | Investigation/plan only
-**Size:** Trivial | Normal | Large
+**Size:** Standard | Large
 **Tracker:** M1
 **Dependency:** <T ids it needs first, e.g. "T1, T2", or "None">
 **Expected PRs:** Exactly one PR for this issue.
@@ -72,7 +72,7 @@ Rules:
 - Each task block follows its milestone block. Task ids (T1, T2...) are unique across the whole file; milestone ids are M1, M2...
 - A dependency must be a task listed earlier in the file. No circular dependencies.
 - One task, one outcome, one PR. If it needs more than about a day of focused work or touches unrelated areas, split it.
-- Size: Trivial is one file with an obvious change. Large means it should be split; use it only when it cannot be.
+- Size: Standard (plan first, then implement) or Large (split into child Issues first), as `WORKFLOW.md` "Task size" defines them. A Small change (one or two files, obvious) needs no Issue: leave it out of the roadmap.
 - Acceptance criteria are observable and checkable, one box per result. Never "it works".
 - Current and expected behavior are stated so the gap can be checked.
 - Out of scope names what must not change.
