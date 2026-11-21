@@ -81,8 +81,12 @@ Applies to every file you create or edit.
 
 Applies to code and markup. Exempt: Markdown docs, generated, vendored and lock files, including `skills/`, `mods/` and other third-party copies (for example `package-lock.json`, migrations, build output). A file this PR creates or grows past 500 lines is a NEED CHANGES finding in review.
 
-## Subagents
-No nested sessions. Work runs in the current session and its Agent subagents. Sessions are only for a separate, long-lived task the owner starts.
+## Subagents and separate chats
+For each delegation, pick the approach that fits and tell the owner which one and why, in one line, before starting:
+- **Subagent:** a small or sequential step whose result the main session needs right away (a lookup, one task's plan or implement step).
+- **Separate chat:** several independent tasks that could run in parallel. Do not queue many subagents: the owner waits on the whole queue. Give the owner one self-contained prompt per chat to paste: repository and folder, Issue or PR, tier, scope and out of scope, files, verification command, and what done looks like. Each chat claims its own folder or worktree (see "One session per folder") and works on its own branch.
+
+The rules below apply to subagents.
 
 - **Small:** current session does all. Cheap steps may go to subagents.
 - **Standard:** current session starts a plan subagent (Opus), then an implement subagent (Sonnet).
@@ -92,7 +96,7 @@ Rules:
 - Agent tool, `subagent_type` general-purpose. `model`: `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` only when the owner asks.
 - The main session claims the folder once and releases it at close-out. Subagents do not.
 - Brief each one with the Issue or PR number, tier, tracker (if any) and what done looks like. Never fork the conversation.
-- One at a time: they share the folder. Parallel work needs its own worktree and an independent task.
+- One at a time: they share the folder. Parallel work goes to separate chats, each with its own worktree and an independent task.
 - Return a short report. The main session checks GitHub (PR merged or stop note), not the transcript or logs.
 - Near 300k tokens: commit, push, comment on the PR with what is left, and return. The main session starts a new subagent on the same PR.
 - Status line in the main chat for every subagent, on its own line:
