@@ -80,18 +80,20 @@ Not needed (off in every preset): `gamedev`, `ebitengine`, `other-engines`, `web
 
 
 ## Mandatory tools (start by default)
-Every machine needs these three. They must be on at session start with no manual step.
+Every machine needs these four. They must be on at session start with no manual step.
 
 | Tool | Install | Starts by default via |
 |---|---|---|
 | Caveman (`caveman@caveman`) | plugin, Core bundle | its SessionStart hook (default mode `full`; `CAVEMAN_DEFAULT_MODE` overrides) |
 | RTK (`rtk` binary, v1.2.0+) | binary on PATH (Windows: `C:\Users\<user>\.local\bin\rtk.exe`) | `rtk init -g --auto-patch` (PreToolUse hook in `~/.claude/settings.json`: `rtk hook claude`) |
 | Ponytail (`ponytail@ponytail`) | plugin, Core bundle | its SessionStart hook |
+| File-size hook (`scripts/file-size-hook.py`) | this repository cloned at `D:/Workspace/ai-workflow` (adjust the path on another PC) | PreToolUse hook in `~/.claude/settings.json`: matcher `Write\|Edit\|MultiEdit`, command `python "D:/Workspace/ai-workflow/scripts/file-size-hook.py"` |
 
 Check:
 ```bash
 rtk --version
 rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
+python D:/Workspace/ai-workflow/scripts/file-size-hook.py --test   # expect: ok
 ```
 After install, start a new Claude session and confirm the Caveman and Ponytail mode banners appear.
 

@@ -11,6 +11,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `skills/` | Copies of installed skills that have no public source, for `SETUP.md` |
 | `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
 | `scripts/session.sh` | Lets one Claude session hold a repository folder at a time |
+| `scripts/file-size-hook.py` | Claude Code hook that blocks an edit taking a code file past 500 lines |
 | `scripts/review.sh` | Runs one Codex review of a PR and posts it |
 | `scripts/sync-preset.sh` | Merges the current preset into a repository's `.claude/settings.json` as a reviewed PR (run after any plugin install) |
 | `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |

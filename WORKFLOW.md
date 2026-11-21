@@ -79,7 +79,7 @@ Applies to every file you create or edit.
 3. **Split by responsibility.** Use partials, child components, hooks, helpers and separate modules. Each new file has one clear job, and the reuse rules above still apply.
 4. **Files already over the limit.** Do not grow them. Split one in this change only if the Issue (or a Small task's request) covers it; otherwise name it in the PR report and propose a split Issue.
 
-Applies to code and markup. Exempt: Markdown docs, generated, vendored and lock files, including `skills/`, `mods/` and other third-party copies (for example `package-lock.json`, migrations, build output). A file this PR creates or grows past 500 lines is a NEED CHANGES finding in review.
+Applies to code and markup. Exempt: Markdown docs, generated, vendored and lock files, including `skills/`, `mods/` and other third-party copies (for example `package-lock.json`, migrations, build output). A file this PR creates or grows past 500 lines is a NEED CHANGES finding in review. A Claude Code hook (`scripts/file-size-hook.py`, installed per PC by `SETUP.md`) blocks such an edit as it is made.
 
 ## Subagents and separate chats
 For each delegation, pick the approach that fits and tell the owner which one and why, in one line, before starting:
