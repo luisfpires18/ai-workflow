@@ -10,7 +10,7 @@ Tier: <Small|Standard|Large>. Issue: #<n>, or "None (owner request: <quote>)". T
 <Release tag or files, each with its scenario; or "None">
 
 ## Deferred
-<checks left for the tracker end, per .ai/PROJECT.md; or "None">
+<checks left for the milestone end, per .ai/PROJECT.md; or "None">
 
 ## Known limits
 - <or "None">

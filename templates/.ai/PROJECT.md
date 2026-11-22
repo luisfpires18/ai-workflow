@@ -4,7 +4,8 @@ Name: <name>
 Repository: https://github.com/luisfpires18/<repo> (<private|public>)
 Integration branch: `<master|dev>`
 Stack: <engine/framework and version>
-Roadmap: <pinned roadmap Issue, tracker Issues, or GitHub Milestones>
+Roadmap: GitHub Milestones (tasks are Issues in them)
+Task prefix: `<e.g. RTS>` (task Issue titles: `[RTS-001] <outcome>`, numbered in order)
 State file: `.ai/STATE.md`
 
 ## Shared workflow modules

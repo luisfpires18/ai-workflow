@@ -1,0 +1,17 @@
+<!-- Paste into a GitHub Milestone's description (Milestones page). Title the Milestone "M<n>: <milestone outcome>". Milestones are never Issues. -->
+## Outcome
+<one or two sentences: what is true when the whole milestone is done>
+
+## Out of scope for this milestone
+- <what waits for a later milestone>
+
+## Tasks
+Run in this order. A task starts only when its dependency is merged; closed Issues are done.
+1. #<issue> [<PREFIX>-001] <short outcome> (depends on: None)
+1. #<issue> [<PREFIX>-002] <short outcome> (depends on: #<issue>)
+
+## Owner checks at milestone end
+- [ ] <manual check the owner does once every task is merged, or "None">
+
+## Open questions
+- <or "None">

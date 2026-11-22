@@ -19,7 +19,7 @@ One workflow for all of luisfpires18's repositories: the owner plans and writes 
 | `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
 | `modules/` | Rules a repository opts into from its `.ai/PROJECT.md`; `blender` is mandatory for games |
 | `toolkit/blender/` | Shared Blender Python (geometry, materials, renders, FBX export, validation) that game repositories pin by commit; see its `README.md` |
-| `templates/` | `CLAUDE.md`, `.ai/` files and GitHub Issue (task, milestone tracker) and PR templates |
+| `templates/` | `CLAUDE.md`, `.ai/` files and GitHub task Issue and PR templates, and `MILESTONE.md` (a Milestone description) |
 | `ROADMAP.md` | Prompt to paste into ChatGPT so a roadmap brainstorm ends in Issues in the template format |
 
 ## Adopt in a repository
@@ -42,9 +42,9 @@ Edit it here, once. Every repository reads the current version at the start of e
 | Say | What happens |
 |---|---|
 | `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and checks everything on a new PC (`SETUP.md` steps) |
-| `Run tracker #<tracker>.` | Claude starts a loop and works through every task in the tracker unattended |
+| `Run milestone M<n>.` | Claude works through every open task Issue in that GitHub Milestone unattended |
 | `Codex usage?` | Runs `review.sh --usage`: plan usage and the weekly reset time |
-| `Status of tracker #<tracker>.` | Tasks done, in review, blocked, and the next one |
+| `Status of milestone M<n>.` | Tasks done, in review, blocked, and the next one |
 | `Start #<issue>.` | One task through the full flow: branch, implement, test, report, Codex review, merge |
 | `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` on that PR and acts on the verdict |
 | `Sync presets to all repos.` | Runs `scripts/sync-preset.sh` for every repository: one reviewed PR each |

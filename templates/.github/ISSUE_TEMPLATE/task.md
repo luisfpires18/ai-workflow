@@ -1,13 +1,13 @@
 ---
 name: Task
 about: One approved task for Claude to implement and Codex to review
-title: "[<PROJECT>-<NNN>] <short outcome>"
+title: "[<PREFIX>-<NNN>] <short outcome>"
 labels: agent-ready
 ---
 
 **Type:** Implementation | Investigation/plan only
 **Size:** Standard (plan first, then implement) | Large (split it into child Issues first). A Small change (one or two files, obvious) needs no Issue at all: see "Task size" in `WORKFLOW.md`.
-**Tracker:** #<tracker Issue, or "None">
+**Milestone:** <M<n>: title; also set it in the Issue's Milestone field; or "None">
 **Dependency:** #<issue this one needs first, or "None">
 **Expected PRs:** Exactly one PR for this issue, into the integration branch named in `.ai/PROJECT.md`. Split only when one diff would be too large to review, and say on this issue how and why. Never bundle another issue's work.
 
