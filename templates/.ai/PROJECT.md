@@ -13,6 +13,7 @@ State file: `.ai/STATE.md`
 ## Skills
 Only these, chosen from `SKILLS.md` in luisfpires18/ai-workflow:
 - Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, and the built-in `loop` skill. Optional: `tech-debt-audit`.
+- Frontend apps: `playwright-cli` (mandatory): drive the app in a real browser, check UI changes, take screenshots.
 - Game repositories: `blender` MCP and `scripts/blender.sh`: 3D work (`modules/blender.md`).
 - <skill, plugin or MCP server>: <what it is used for here>
 

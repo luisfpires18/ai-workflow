@@ -12,7 +12,7 @@ Each preset is a `.claude/settings.json` that lists every installed plugin expli
 | **Godot** | `godot@awesome-gamedev-agent-skills`, `godot-agent-kit` | 7 Godot genre skills; `godot`, `godot-playtest` MCP |
 | **Unreal** | `unreal@awesome-gamedev-agent-skills`, the official Unreal Engine Skills (one of two plugin IDs per machine; see `SETUP.md`) | its editor MCP |
 | **RPG Maker** | `rpgmaker-mz` (includes its MCP) | — |
-| **Frontend** | `taste-skill`, `impeccable` (both mandatory), `frontend-design` | `web-design-guidelines`, `playwright-cli`, animation pack, `awesome-design-md`, `huashu-design` |
+| **Frontend** | `taste-skill`, `impeccable`, `playwright-cli` skill (all mandatory), `frontend-design` | `web-design-guidelines`, animation pack, `awesome-design-md`, `huashu-design` |
 | **Cloud** | — | Azure MCP |
 
 Off everywhere: `gamedev` (it bundles every engine, so it would load Godot and Unreal skills in a Unity repo), `playwright` (`playwright-cli` covers it), `security-guidance`, `ebitengine`, `other-engines`, `web-engines`, `superdesign`, `ui-ux-pro-max` (overlap Taste and Impeccable). Turn one on in a repository's copy when a project needs it, for example `web-engines` for PixiJS.

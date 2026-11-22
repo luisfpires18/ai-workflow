@@ -140,7 +140,7 @@ Read `SKILL.md` and hooks before installing anything marked 🔍, ⚠️ or ❔.
 | Name | Status | Suggestion | Link | Safe? | Focus | Description |
 |---|---|---|---|---|---|---|
 | **playwright plugin** | 🟡 Installed, disabled | 🟥 Remove, `playwright-cli` covers it | [repo](https://github.com/anthropics/claude-plugins-official) | 🏅 Official | Browser testing | Playwright integration. |
-| **playwright-cli** | 🟢 Installed skill | 🟩 Keep | [repo](https://github.com/microsoft/playwright-cli) | 🏅 Official | Browser testing | Browser automation and tests. |
+| **playwright-cli** | 🟢 Installed skill | 🟩 Keep, mandatory for frontend apps | [repo](https://github.com/microsoft/playwright-cli) | 🏅 Official | Browser testing | Browser automation and tests. |
 | **PixiJS skills (27)** | 🟢 Installed skills | 🟩 Keep if using PixiJS | [repo](https://github.com/pixijs/pixijs-skills) | 🏅 Official | Web 2D rendering | PixiJS v8 reference skills. |
 
 ---

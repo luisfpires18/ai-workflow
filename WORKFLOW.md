@@ -124,6 +124,8 @@ A tracker is an Issue whose checklist lists child tasks in order. "Run tracker #
 **Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time. Schedule a one-time wake-up at the reset time (for example `CronCreate`), then resume. Usage figures refresh only after the next Codex run, so trust the clock after the reset.
 
 ## Evidence and handoff
+**Frontend apps (mandatory):** check every UI change in a real browser with `playwright-cli` (or `npx playwright cli` where the repository has Playwright), and commit the screenshots it takes with the PR so Codex sees them (`REVIEW.md` step 4). If it cannot run, say why in the report.
+
 Before ending any session, publish one of: investigation result, implementation and test report, or blocker report. Use the active PR, otherwise the Issue. Do not ask first.
 
 A report states: references (Issue, PR, commit), work done and not done, actual commands and results, known limits, and the owner decision needed. A draft PR body adds the Issue link and an evidence index. No automatic closing keywords.

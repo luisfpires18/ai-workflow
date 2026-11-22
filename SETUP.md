@@ -104,7 +104,7 @@ After install, start a new Claude session and confirm the Caveman and Ponytail m
 |---|---|
 | `web-design-guidelines` | `npx skills add vercel-labs/agent-skills` |
 | `awesome-design-md` | `npx skills add wearescientist/awesome-design-md` |
-| `playwright-cli` | `npx skills add microsoft/playwright-cli` (it also adds a skill named `dev`, for working on the playwright-cli repository itself; remove it if unwanted) |
+| `playwright-cli` (mandatory for frontend apps) | `npm i -g @playwright/cli` (the `playwright-cli` command), then `npx skills add microsoft/playwright-cli` (it also adds a skill named `dev`, for working on the playwright-cli repository itself; remove it if unwanted) |
 | PixiJS (27, `pixijs*`) | `npx skills add pixijs/pixijs-skills` |
 | GameDevelopmentAudit (11: `game-feel-audit`, `elegance-audit`, `emotion-engine-audit`, `skill-curve-audit`, `reward-psychology-audit`, `decision-flow-audit`, `game-interface-audit`, `multiplayer-dynamics-audit`, `game-design-director`, `game-narrative-tools`, `playtest-protocol`) | https://github.com/Lagunaswift/GameDevelopmentAudit |
 | `game-review` | https://github.com/fagemx/gstack-game/tree/main/skills/game-review |
