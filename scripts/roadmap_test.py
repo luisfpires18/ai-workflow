@@ -40,6 +40,7 @@ assert "placeholder" not in desc, desc
 assert "1. #12 [WEB-002] Wire login API (depends on: #11)" in desc, desc
 assert "## Open questions" in desc and desc.index("## Open questions") < desc.index("## Tasks")
 
+assert roadmap.parse("=== MILESTONE M1: m\n=== TASK T1: [UNITY-RUNEFORGE201] x\n")
 for bad in ["=== TASK T1: [WEB-001] x\n",
             "=== MILESTONE M1: m\n=== TASK T2: [WEB-002] b\n**Dependency:** T1\n",
             "=== MILESTONE M1: m\n=== TASK T1: no prefix\n"]:

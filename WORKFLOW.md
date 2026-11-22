@@ -158,7 +158,7 @@ Exception: `scripts/sync-preset.sh` PRs change only `.claude/settings.json`. The
 Then stop, unless a milestone run is active; then start the next task.
 
 ## Record locations
-Milestones: GitHub Milestones. Tasks: GitHub Issues, titled `[<PREFIX>-<NNN>] <outcome>` with the prefix from `.ai/PROJECT.md` (e.g. `[RTS-001]`). Plans: the plan PR body. Reports, evidence, reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: linked Issues, or a decisions file listed in `.ai/PROJECT.md` "Documentation index". Project facts and commands: `.ai/PROJECT.md`.
+Milestones: GitHub Milestones. Tasks: GitHub Issues, titled `[<PREFIX>-<NNN>] <outcome>` with the prefix and number style from `.ai/PROJECT.md` "Task prefix" (e.g. `[RTS-001]`). Plans: the plan PR body. Reports, evidence, reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: linked Issues, or a decisions file listed in `.ai/PROJECT.md` "Documentation index". Project facts and commands: `.ai/PROJECT.md`.
 
 ## Model and effort
 Use the cheapest setting that does the task well. Do not ask the owner to switch models. The Codex review model is set in `scripts/review.sh`; its effort defaults there and can change in `.ai/PROJECT.md` "Review overrides". The main chat never changes model; route work through subagents.

@@ -30,7 +30,7 @@ def parse(text):
         elif current is None:
             sys.exit(f"{ident} comes before any MILESTONE block")
         else:
-            if not re.match(r"\[[A-Z0-9]+-\d{3,}\] ", title):
+            if not re.match(r"\[[A-Z][A-Z0-9-]*\d{3,}\] ", title):  # [RTS-001], [UNITY-RUNEFORGE201]
                 sys.exit(f"{ident} title must start with '[<PREFIX>-<NNN>] ', e.g. '[RTS-001] ': {title}")
             dep = re.search(r"^\*\*Dependency:\*\*\s*(.*)$", body, re.M)
             deps = re.findall(r"\bT\d+\b", dep.group(1)) if dep else []
