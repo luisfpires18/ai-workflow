@@ -90,9 +90,10 @@ def new_issue(title, body, milestone, label):
 
 
 def main():
-    if len(sys.argv) < 2:
+    files = [a for a in sys.argv[1:] if a != "--create"]
+    if len(files) != 1 or files[0].startswith("-"):
         sys.exit(__doc__)
-    milestones = parse(open(sys.argv[1], encoding="utf-8").read())
+    milestones = parse(open(files[0], encoding="utf-8").read())
     create = "--create" in sys.argv
     if create:
         ensure_label("milestone")

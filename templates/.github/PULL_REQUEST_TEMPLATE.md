@@ -1,4 +1,4 @@
-Issue: #<n>. This PR does not close the Issue automatically.
+Tier: <Small|Standard|Large>. Issue: #<n>, or "None (owner request: <quote>)". This PR does not close the Issue automatically.
 
 ## Changes
 - <what changed and why>

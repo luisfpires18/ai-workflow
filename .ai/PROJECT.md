@@ -10,7 +10,8 @@ Roadmap: owner-directed changes in chat; no tracker Issue
 - `blender`: for `toolkit/blender/` and `scripts/blender.sh`.
 
 ## Skills
-- Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, `tech-debt-audit`, and the built-in `loop` skill.
+- Core, always on: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, and the built-in `loop` skill. Optional: `tech-debt-audit`.
+- `lp-humanizer` (this repository's `.claude/skills/`): every piece of prose, as `CLAUDE.md` requires.
 - `blender` MCP and `scripts/blender.sh`: toolkit work (`modules/blender.md`).
 
 ## Commands

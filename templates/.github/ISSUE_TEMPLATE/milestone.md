@@ -1,6 +1,6 @@
 ---
 name: Milestone tracker
-about: One milestone; its checklist is the task order a milestone run follows
+about: One milestone; its checklist is the task order a tracker run follows
 title: "[<PROJECT>] M<N>: <milestone outcome>"
 labels: milestone
 ---
