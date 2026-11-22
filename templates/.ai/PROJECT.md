@@ -29,6 +29,7 @@ Plugins not listed are disabled for this repository in `.claude/settings.json` (
 
 ## Shared code
 Read before every task (`WORKFLOW.md`, "Reuse before you build").
+- UI rules doc: `<path, e.g. docs/design/ui-components.md>` (a hook blocks UI edits until it is read; delete the line if there is none)
 - Shared UI components: <path, e.g. `src/components/ui/`, `packages/ui/src/components/`>
 - Feature components: <path pattern, e.g. `src/components/<feature>/`>
 - Screens: <path, e.g. `src/pages/`>

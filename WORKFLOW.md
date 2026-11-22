@@ -69,7 +69,7 @@ Steps 1-5 apply to every repository with a UI codebase; step 6 applies to all co
 5. **Same kind, same parts.** Every screen of the same kind (list, detail, form, settings, dashboard) uses the same shared layout and components, so a change to one component updates every screen.
 6. **Backend too.** Reuse existing services, helpers, queries and DTOs in the layer where they already live. Extend them instead of writing a parallel version.
 
-The plan names the components and helpers it reuses or extends; a Small task names them in the PR report. Duplicating an existing component or helper is a NEED CHANGES finding in review.
+Before the first UI edit, read the UI rules doc named in `.ai/PROJECT.md` (a hook, `scripts/ui-rules-hook.py`, blocks UI edits until it is read). The plan names the components and helpers it reuses or extends; a Small task names them in the PR report. Duplicating an existing component or helper is a NEED CHANGES finding in review.
 
 ## Keep files small (mandatory)
 Applies to every file you create or edit.

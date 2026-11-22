@@ -11,6 +11,8 @@ jobs:
         run: python3 scripts/roadmap_test.py
       - name: File-size hook self-check
         run: python3 scripts/file-size-hook.py --test
+      - name: UI rules hook self-check
+        run: python3 scripts/ui-rules-hook.py --test
         working-directory: .
       - name: Shell syntax
         run: for f in scripts/*.sh; do bash -n "$f"; done
