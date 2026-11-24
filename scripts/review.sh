@@ -189,6 +189,7 @@ Review the PR against the Issue:
 $review_items
 State for each check whether you inspected code, viewed media, relied on a reported result, or executed something.
 If you could not read a file you needed, say so and do not give a verdict.
+All files and review inputs are UTF-8. Read them as UTF-8 (for example python -X utf8, or Get-Content -Encoding utf8); a replacement character or mojibake you see is a decoding error on your side, not a defect in the file.
 $milestone_line
 
 End with exactly this block and nothing after it:
@@ -228,6 +229,8 @@ gemini_finish() {
   echo "GEMINI: $gemini_note"
 }
 out="$dir/codex-review.md"
+# Windows shells default to the ANSI codepage; make Python and other tools Codex runs decode UTF-8.
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8 LC_ALL=C.UTF-8 LANG=C.UTF-8
 for attempt in $(seq 1 "$ATTEMPTS"); do
   rm -f "$out"
   if timeout "$RUN_LIMIT" codex exec -m "$MODEL" -c model_reasoning_effort="$EFFORT" -s read-only -o "$out" "$prompt" < /dev/null > "$dir/codex-run-$attempt.log" 2>&1 \
