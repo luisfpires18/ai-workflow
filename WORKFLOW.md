@@ -13,7 +13,7 @@ ChatGPT or Claude may create Issues, from the template only (`ROADMAP.md`, `scri
 3. Summarize state and next step. A queued task is not permission to start it.
 
 ### One session per folder
-Sessions in one folder share its branch and `.ai/tmp/`. Pick an ID once (`claude-<yyyymmdd-hhmm>`) and fetch `scripts/session.sh` to `.ai/tmp/session.sh`.
+Sessions in one folder share its branch and `.ai/tmp/`. Pick an ID once (`claude-<yyyymmdd-hhmm>`) and fetch `scripts/session.sh`, `gate.py` and `issue-lint.py` into `.ai/tmp/` (same `gh api` command as `review.sh` in `REVIEW.md`).
 - Start: `bash .ai/tmp/session.sh claim <id>`. Exit 3 (`BUSY`): leave the folder alone, tell the owner, work read-only.
 - Before each branch switch or review: `bash .ai/tmp/session.sh check <id>`; pass `AI_SESSION=<id>` to `review.sh`.
 - End: `bash .ai/tmp/session.sh release <id>`.
@@ -48,13 +48,13 @@ Start authorization carries across sessions. A verdict neither grants nor revoke
 **Owner needed (everything else runs without them):** a stuck task, a PR Codex has not ACCEPTED at the cap, anything on the list above, and feel or fun checks at milestone end (games).
 
 ## Plan
-Standard tasks and Large children plan first. The plan is the body of a draft PR with one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Codex reviews it (`REVIEW.md`, "Plan-only PRs"). ACCEPTED approves it; in a milestone run that is the owner's approval. Push the implementation to the same PR and review again. Plan rounds count toward the cap.
+Standard tasks and Large children plan first. Run `python .ai/tmp/issue-lint.py <issue>` first: `LINT: FAIL` means ask for the missing parts; it also names the plan model (`fable` for Large, investigation or risky work, else `opus`). The plan is the body of a draft PR with one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Codex reviews it (`REVIEW.md`, "Plan-only PRs"). ACCEPTED approves it; in a milestone run that is the owner's approval. Push the implementation to the same PR and review again. Plan rounds count toward the cap.
 
 ## Implement
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
 - Feature branch into the integration branch in `.ai/PROJECT.md`. Never change the branch strategy.
 - **Dev pushes:** `apps` web projects push to dev without asking (the owner tests in dev). Games have no dev branch.
-- **Pre-push gate:** before every push, run `.ai/PROJECT.md` "Pre-push gate" (typecheck, lint, format, incremental build, spec load). Never the full build. Never push on an unrun gate.
+- **Pre-push gate:** before every push and every review, run `python .ai/tmp/gate.py`: it runs the integration branch's `.ai/checks.sh` (typecheck, lint, format, incremental build, spec load) and fails a branch that edits protected checks. Never the full build. Never push or review on a failed gate.
 - **Tests:** only the filtered tests for the area touched (`.ai/PROJECT.md` "Tests for a task"). No full suite or build per task; check the PR's GitHub Actions instead. The full suite runs in "Milestone run".
 - A push of only docs, workflow files or editor/agent settings skips the gate and tests; the report says so in one line.
 - Report each verification level separately (compile, tests, runtime, visual, packaged build). One never proves another.
@@ -79,7 +79,7 @@ Exempt: Markdown docs, generated, vendored and lock files (`skills/`, `mods/`, `
 
 ## Task subagents and handoff
 Every task step (plan, implement, fix) runs as a subagent: Agent tool, `general-purpose`, fresh context, no approval card. The current session only dispatches and checks GitHub. Never fork the conversation.
-- **Models:** `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` only when the owner asks.
+- **Models:** `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` when `issue-lint.py` names it or the owner asks.
 - **Brief:** Issue or PR number, tier, risk, Milestone (if any), what done looks like. Return a short report.
 - **Folder:** the dispatching session claims the folder and releases it at close-out; subagents do not. One subagent at a time per folder.
 - **Context limit:** `scripts/context-hook.py` warns at 30% and blocks at 35% of the model window. At the block the subagent commits and pushes WIP, posts a handoff comment on the PR with **Done / Left / Next / Open findings**, and returns. Long tasks are expected; there is no limit on handoffs.
