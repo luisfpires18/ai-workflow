@@ -8,7 +8,7 @@ How a roadmap goes from a brainstorm to GitHub Milestones and task Issues that a
 3. **Approve.** Say `approve <owner>/<repo>`. ChatGPT creates the Issues on GitHub through its GitHub connector, in this order:
    1. the GitHub Milestone `M<n>: <title>` for each milestone (reused if it already exists);
    2. every task Issue, titled `[<PREFIX>-<NNN>] <outcome>`, labelled `agent-ready`, assigned to its Milestone, with task ids (`T3`) replaced by the real Issue numbers of tasks already created;
-   3. the Milestone's description: the milestone block plus a "Tasks" list of the real Issue numbers in run order. No milestone Issue.
+   3. the Milestone's description: the milestone block plus a "Tasks" list of the real Issue numbers in run order, and an empty `## Run log` section (the master's memory, see `WORKFLOW.md` "Milestone run"). No milestone Issue.
    It then posts the list of what it created.
 4. **Check** the Milestone on GitHub. Answer anything under "Open questions" (edit its description) before the milestone starts. If ChatGPT could not set a Milestone or label, ask Claude to fix it.
 5. **Run** it in Claude: `Run milestone M<n>.`
@@ -18,7 +18,7 @@ The Milestone gives filtering and a progress bar; its description's Tasks list i
 **Fallback** when ChatGPT cannot reach GitHub: copy the approved draft into a Claude session in the project and say "create these issues". Claude saves it to a file and runs `python D:/Workspace/ai-workflow/scripts/roadmap.py <file>` (a dry run that checks it), then the same command with `--create`, after you confirm.
 
 ## Rules
-- Every new task Issue comes from an approved roadmap draft or the "Task" Issue template. No free-form task Issues.
+- ChatGPT or Claude may create Issues, template only. Every new task Issue comes from an approved roadmap draft or the "Task" Issue template. No free-form task Issues.
 - A task belongs to exactly one Milestone. Ideas without a milestone go in one `Backlog` Milestone and are not run.
 - Changing a planned milestone: edit its Issues and the Milestone description on GitHub. Approving the same draft twice (or re-running `--create`) duplicates the Issues.
 
@@ -29,7 +29,7 @@ Paste everything below the line at the start of the brainstorm.
 
 You are helping me plan a roadmap for a software project. Claude Code will implement each task unattended, from the GitHub Issue alone, and Codex will review it. So every task must be clear enough that a developer who has never seen this chat can implement and verify it.
 
-While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "draft", output ONE markdown code block containing every milestone and task in order, using exactly these header lines. Create nothing until I say "approve <owner>/<repo>". Then, with your GitHub connector: create each milestone as a GitHub Milestone named "M<n>: <title>" (reuse one with that name); create every task Issue in file order, titled with the text after "TASK T<n>: ", labelled agent-ready, in its Milestone, with the header line removed, "**Milestone:**" set to the milestone name and each T id in "**Dependency:**" replaced by that task's real Issue number; then set each Milestone's description to its milestone block plus a "## Tasks" list of "1. #<issue> <title> (depends on: #<issue> or None)" in run order. Never create an Issue for a milestone. Finally list every Issue you created with its number. If you cannot set a label or Milestone, say which ones.
+While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "draft", output ONE markdown code block containing every milestone and task in order, using exactly these header lines. Create nothing until I say "approve <owner>/<repo>". Then, with your GitHub connector: create each milestone as a GitHub Milestone named "M<n>: <title>" (reuse one with that name); create every task Issue in file order, titled with the text after "TASK T<n>: ", labelled agent-ready, in its Milestone, with the header line removed, "**Milestone:**" set to the milestone name and each T id in "**Dependency:**" replaced by that task's real Issue number; then set each Milestone's description to its milestone block plus a "## Tasks" list of "1. #<issue> <title> (depends on: #<issue> or None)" in run order and an empty "## Run log" heading. Never create an Issue for a milestone. Finally list every Issue you created with its number. If you cannot set a label or Milestone, say which ones.
 
 ```markdown
 === MILESTONE M1: <milestone outcome>

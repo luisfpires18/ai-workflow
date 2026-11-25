@@ -15,3 +15,6 @@ Run in this order. A task starts only when its dependency is merged; closed Issu
 
 ## Open questions
 - <or "None">
+
+## Run log
+<!-- The master adds one line per task result: #<issue> <merged|stuck|skipped> PR #<n>, <handoffs>. Leave empty. -->

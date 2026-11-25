@@ -2,8 +2,10 @@
 
 ## Roles
 - **Owner:** writes Issues, approves plans, holds the decisions in "Issue scope and authorization".
-- **Claude Code:** investigates, implements, tests, reports, runs the Codex review, merges on ACCEPTED. Creates Issues only when the owner asks.
+- **Claude Code:** investigates, implements, tests, reports, runs the Codex review, merges on ACCEPTED.
 - **Codex CLI:** read-only reviewer. Reviews the PR against its Issue (or PR body), returns one verdict, never edits.
+
+ChatGPT or Claude may create Issues, from the template only (`ROADMAP.md`, `scripts/roadmap.py`). No free-form Issues.
 
 ## Start of session
 1. Read `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `.ai/PROJECT.md`, the modules it lists and its state file (default `.ai/STATE.md`).
@@ -19,17 +21,18 @@ Sessions in one folder share its branch and `.ai/tmp/`. Pick an ID once (`claude
 A lock untouched for 2 hours is abandoned. Only the main session claims; subagents do not.
 
 ## Task size
-Claude sets one tier per task; the owner can change it. The PR body's first line states it.
+Every task has one tier and one risk (low, medium, high). Claude sets both at intake; the owner can change them. The PR body's first line states them.
 
-| Tier | When | Issue | Plan | Runs as |
+| Tier | Use when | Issue | Plan | Runs as |
 |---|---|---|---|---|
-| **Small** | One area, 1-2 files, obvious, no open decision | None: the chat request is the scope | None | Current session |
-| **Standard** | Several files in one area, or a choice the owner must see | Required, owner-created | Plan PR, Codex-reviewed | Plan subagent (`opus`), then implement subagent (`sonnet`) |
-| **Large** | Over one context (about 300k tokens), or parts verifiable alone | Child task Issues in a GitHub Milestone | Each child as Standard or Small | Master session, one child at a time |
+| **Small** | One area, one or two files, obvious change, no open decision | None: the owner's chat request is the scope | None | Current session |
+| **Standard** | Several files in one area, or a choice the owner must see first | Required | Plan PR, Codex-reviewed, before code | Subagent per step |
+| **Large** | Too big for one context, or parts that can each be verified alone | Required: child task Issues in a GitHub Milestone | Each child plans as Standard or Small | Master plus one subagent per task |
 
-- Standard or Large without an Issue: ask the owner to create one or to confirm Small. Do not start.
+Risk is high for data loss, auth, saves, networking, payments, migrations, secrets or deploy config; medium for shared behavior many screens or callers use; low otherwise.
+- Standard or Large without an Issue: Claude asks for one (or Small confirmation). It does not start.
 - A Small task that needs a plan, a decision or a second area: stop, ask for an Issue, run it as Standard.
-- Large without child tasks: propose the split (order, scope, tier) and wait. A child still too big is split into child Issues first; the owner creates them.
+- A Large task without child tasks: Claude proposes the split in its report and creates the Issues from the template.
 
 ## Issue scope and authorization
 The active Issue is the source of truth. A Small task's PR body quotes the owner's request as its scope.
@@ -40,10 +43,12 @@ The active Issue is the source of truth. A Small task's PR body quotes the owner
 
 Start authorization carries across sessions. A verdict neither grants nor revokes it.
 
-**Owner-only (the single list):** scope changes, starting a milestone run, production deploys and releases, repository settings, deleting branches, releases or evidence.
+**Always needs explicit owner direction (the single list):** scope changes, starting a milestone run, production deploys and releases, repository settings, deleting branches, releases or evidence.
+
+**Owner needed (everything else runs without them):** a stuck task, a PR Codex has not ACCEPTED at the cap, anything on the list above, and feel or fun checks at milestone end (games).
 
 ## Plan
-Standard tasks and Large children plan first. The plan is the body of a draft PR with one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Codex reviews it (`REVIEW.md`, "Plan-only PRs"). ACCEPTED approves it; in a milestone run that is the owner's approval. Push the implementation to the same PR and review again. Plan rounds count toward the 15-review cap.
+Standard tasks and Large children plan first. The plan is the body of a draft PR with one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Codex reviews it (`REVIEW.md`, "Plan-only PRs"). ACCEPTED approves it; in a milestone run that is the owner's approval. Push the implementation to the same PR and review again. Plan rounds count toward the cap.
 
 ## Implement
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
@@ -72,34 +77,42 @@ For every code or markup file you create or edit:
 
 Exempt: Markdown docs, generated, vendored and lock files (`skills/`, `mods/`, `package-lock.json`, migrations, build output). Creating or growing a file past 500 lines is NEED CHANGES; `scripts/file-size-hook.py` (installed per PC by `SETUP.md`) blocks the edit.
 
-## Subagents and separate chats
-Before each delegation, tell the owner in one line which route and why.
-- **Subagent:** a small or sequential step the main session needs right away. Agent tool, `general-purpose`. `model`: `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` to implement an approved plan (default); `haiku` for mechanical or read-only work; `fable` only when the owner asks. Brief it with Issue or PR, tier, Milestone and what done looks like; never fork the conversation. One at a time: they share the folder. It returns a short report; check GitHub (merged PR or stop note), not the transcript. Near 300k tokens it commits, pushes, comments what is left on the PR and returns; start a new subagent on the same PR.
-- **Separate chat:** independent tasks that can run in parallel; do not queue many subagents. Give the owner one self-contained prompt per chat: repository and folder, Issue or PR, tier, scope and out of scope, files, verification command, what done looks like. Each chat claims its own folder or worktree and branch.
-- **Main chat keeps:** steps under about three tool calls, design, combat or save logic, review fixes, changes across three or more files.
-
-Status line per subagent, on its own line: `Running #<issue> - <title> (<step>, <MODEL>)` at start (e.g. `Running #32 - Polish UI (implement, SONNET)`); `Done #<issue> - <step>: <result>` or `Stopped #<issue> - <step>: <reason>` at the end. Keep the task list current (`update_plan` in the desktop app, `TodoWrite` in the CLI): one line per task Issue with its state (pending, running, merged, stopped).
-
-Use the cheapest setting that does the job. The main chat never changes model and never asks the owner to switch; route work through subagents.
+## Task subagents and handoff
+Every task step (plan, implement, fix) runs as a subagent: Agent tool, `general-purpose`, fresh context, no approval card. The current session only dispatches and checks GitHub. Never fork the conversation.
+- **Models:** `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` only when the owner asks.
+- **Brief:** Issue or PR number, tier, risk, Milestone (if any), what done looks like. Return a short report.
+- **Folder:** the dispatching session claims the folder and releases it at close-out; subagents do not. One subagent at a time per folder.
+- **Context limit:** `scripts/context-hook.py` warns at 30% and blocks at 35% of the model window. At the block the subagent commits and pushes WIP, posts a handoff comment on the PR with **Done / Left / Next / Open findings**, and returns. Long tasks are expected; there is no limit on handoffs.
+- **Next subagent:** the master starts a new one on the same PR while there is progress since the last handoff (new commits, or more checks passing). No progress over 2 consecutive handoffs means stuck: note it on the Issue and skip to the next independent task.
+- **Self-split:** if the Left list has parts that can each be verified alone, the subagent creates child Issues from the template (`scripts/roadmap.py --create`), links them on the parent, and continues with the first.
+- **Status line** per subagent: `Running #<issue> - <title> (<step>, <model>)`, then `Done #<issue> - <step>: <result>` or `Stopped #<issue> - <step>: <reason>`. Keep the task list current (`update_plan` or `TodoWrite`): one line per task, with its state.
+- Keep design, combat or save logic and changes across three or more files out of `haiku`. Do not delegate steps under about three tool calls.
+- **Parallel work** needs independent tasks, each in its own worktree or separate chat with one self-contained prompt (repository, Issue or PR, tier, scope, files, verification, done).
+- Use the cheapest model that does the job. The main chat never changes model and never asks the owner to switch.
 
 ## Milestone run
-Milestones are GitHub Milestones, never Issues. The description holds outcome, out of scope, owner checks, open questions and a "Tasks" list in run order (`templates/MILESTONE.md`); its open task Issues are what is left. "Run milestone <M<n> or title>" authorizes every open task Issue in it, in that order.
+Milestones are GitHub Milestones, never Issues; Issues are tasks only. A Milestone's description holds its outcome, out of scope, "Tasks" list in run order, owner checks, open questions and `## Run log` (template: `templates/MILESTONE.md`). "Run milestone <M<n> or title>" authorizes every open task Issue in it, in order.
+1. Read the Run log, then find the first startable open task and any open PR for it. Skip a task whose dependency is blocked.
+2. Check preconditions: `.ai/PROJECT.md` tool preconditions, and `bash .ai/tmp/review.sh --usage`.
+3. Dispatch the task's subagents with `MILESTONE_RUN="<milestone title>"` on every review.
+4. Check GitHub: PR merged, or stop note. Confirm the merged PR includes `.ai/STATE.md`. Close the task Issue if merged.
+5. Append one line to the Run log (task, result, PR, handoffs). Go to step 1.
 
-The master keeps its context small: it may start one task session per task without asking. It must run in `bypassPermissions`, or each start waits on an approval card. One task session at a time (shared folder and claim), unless each has its own worktree and the project allows it. The task session runs its plan and implement subagents and stops at Codex ACCEPTED; the master checks GitHub, merges, updates `STATE.md` and starts the next.
-1. Pick the first startable open task (skip one whose dependency is blocked) and any open PR for it.
-2. Check `.ai/PROJECT.md` tool preconditions (e.g. Unity editor closed) and `bash .ai/tmp/review.sh --usage`.
-3. Run it with `MILESTONE_RUN="<milestone title>"` on every review.
-4. Check GitHub: PR merged and its files include `.ai/STATE.md` (`gh pr view <PR> --json files`), then close the Issue; or a stop note. Go to step 1.
+- **Master memory is GitHub.** The Run log is the record; after `/compact` or a restart the master re-reads it. The master is exempt from the context hard stop (`AI_ROLE=master`) and runs `/compact` at 35%. For long or overnight runs `scripts/milestone-loop.py` is a script master with no context. Both read the same Run log, so they can be swapped mid-milestone.
+- Owner checks inside a task are deferred to the milestone end. They never block a task; each PR lists them.
+- A stuck task, a Codex cap, DECLINED, a scope change or a real blocker halts only that task. Report it on its Issue and continue with the next independent task.
+- Full test suite and build: once after the last task merges (for about 8+ tasks, also at the midpoint). Post results, failures included.
+- No startable task left: append "## Run summary" to the Milestone description (done, blocked and why, TBD decisions, one checklist of owner checks), say it in chat, and stop. Closing the Milestone or starting another needs the owner.
 
-- Owner checks inside a task are deferred to the milestone end and never block. Each PR lists them.
-- A stop (15-review cap, 3 failed Codex runs, DECLINED, scope change, real blocker) halts only that task. Report it on its PR or Issue and go on with the next independent task.
-- Full test suite and build: once after the last merge, and at the midpoint for 8+ tasks. Post results, failures included.
-- Nothing startable left: append "## Run summary" to the Milestone description (done, blocked and why, TBD decisions, one checklist of deferred owner checks), say it in chat, stop. Closing the Milestone or starting another needs the owner.
+**Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time, schedule a one-time wake-up then (for example `CronCreate`), and resume. Usage refreshes only after the next Codex run, so trust the clock after the reset.
 
-**Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time, schedule a one-time wake-up then (e.g. `CronCreate`), and resume. Usage refreshes only after the next Codex run, so trust the clock after the reset.
+## Kinds
+- **Games:** one job at a time (one editor, one folder). Runs are silent (`OWNER.md`). Validate assets with the ai-toolkits CLI. Blender is mandatory: `modules/blender.md`. Renders are the evidence. Feel and fun checks go to the owner at milestone end.
+- **Web:** 2-3 tasks in parallel, each in its own worktree. Playwright screenshots are the evidence. A dev deploy needs no asking.
+- **Backend:** contract check and migration dry run belong in the gate. Codex always reviews data or auth work. One job per schema at a time.
+- **Other:** mostly Small. Self-tests run in CI.
 
 ## Evidence and handoff
-- **Games (mandatory):** `modules/blender.md` applies to every game repository; `scripts/adopt.sh` installs `scripts/blender.sh`.
 - **Frontend apps (mandatory):** check every UI change in a real browser with `playwright-cli` (or `npx playwright cli`), and commit its screenshots with the PR so Codex sees them. If it cannot run, say why.
 
 Before ending any session, publish without asking one of: investigation result, implementation and test report, or blocker report, on the active PR (else the Issue). It states references (Issue, PR, commit), work done and not done, actual commands and results, known limits, and the owner decision needed. A draft PR body adds the Issue link and an evidence index; no auto-closing keywords.
@@ -107,17 +120,26 @@ Before ending any session, publish without asking one of: investigation result, 
 Mark each check: executed, reported, code inspection, image-inspected or video-sampled. Never claim a check that did not run. If publishing fails, give the exact error, keep the report locally, and do not claim the handoff.
 
 ## Review
-After the report, run Codex as in `REVIEW.md`. The verdict decides:
-- **ACCEPTED:** close-out. Exception, for investigation or planning Issues and criteria that need owner approval: mark ready, ask the owner, merge only on their word. In a milestone run ACCEPTED is the approval.
-- **NEED CHANGES:** authorizes the listed in-scope fixes. Fix, verify, push, report, re-review.
+Codex review by precedence, first match wins. Domain rules beat risk.
+1. Docs-only: no Codex.
+2. Save, networking or security domain: Codex plan review and code review, always.
+3. Standard or Large: Codex plan review; code review by risk (below).
+4. Medium or high risk: Codex code review.
+5. Low risk: no Codex.
+
+Reassess risk if the diff touches sensitive files intake did not flag (see "Task size"). When Codex is required, `REVIEW.md` says how to run it. Codex unavailable: retry, then pause (see "Codex limit pause"). Never skip a required review.
+
+The verdict decides:
+- **ACCEPTED:** close-out. For investigation or planning Issues, or Issues whose criteria need owner approval, ACCEPTED means the plan is complete: mark ready, ask the owner, merge only on their word. In a milestone run ACCEPTED is the approval.
+- **NEED CHANGES:** authorizes the listed in-scope corrections. Make them, verify, push, report, re-review.
 - **DECLINED:** stop and report to the owner.
 
-When Sonnet implemented, also run one read-only Opus review of the diff (`Agent`, `model: opus`) after Codex's first verdict. The stricter verdict applies. It does not count toward the cap. A fix that changes scope, deploys or starts another task is never made from a verdict; report it.
+**Cap: 3 rounds per PR, 5 for high risk.** The same finding (same issue at the same location) unresolved after 2 consecutive rounds: escalate to the owner at once. At the cap without ACCEPTED: stop, report the full history, and wait (in a milestone run, mark stuck and move on).
 
-**Hard cap: 15 Codex reviews per PR.** If the 15th is not ACCEPTED, stop, report the history and wait (in a milestone run, move on).
+When Sonnet implemented, Claude also runs one read-only Opus review of the diff after Codex's first verdict. The stricter verdict applies. Opus does not count toward the cap. A correction that changes scope, deploys or starts another task is never made from a verdict; report it.
 
 ## Close-out
-On ACCEPTED, without asking:
+On ACCEPTED (or when no Codex review was required and checks pass), without asking:
 1. Update `.ai/STATE.md` (current and next), commit, push to the PR branch.
 2. Mark the PR ready and merge into the integration branch.
 3. Close the Issue, if any, and report the merge and the next task.
@@ -125,4 +147,4 @@ On ACCEPTED, without asking:
 Then stop, unless a milestone run is active. A merge may deploy a dev or staging site; production releases come only after dev testing and on the owner's word. `scripts/sync-preset.sh` PRs change only `.claude/settings.json`: no STATE update, and the script deletes the branch on merge.
 
 ## Record locations
-Milestones: GitHub Milestones. Tasks: Issues titled `[<PREFIX>-<NNN>] <outcome>` (prefix from `.ai/PROJECT.md` "Task prefix", e.g. `[RTS-001]`). Plans: the plan PR body. Reports, evidence, reviews: PRs. Current pointers: `.ai/STATE.md`. Lasting decisions: linked Issues or the decisions file in `.ai/PROJECT.md` "Documentation index". Project facts and commands: `.ai/PROJECT.md`.
+Milestones: GitHub Milestones. Tasks: Issues titled `[<PREFIX>-<NNN>] <outcome>` (prefix from `.ai/PROJECT.md` "Task prefix", e.g. `[RTS-001]`). Plans: the plan PR body. Reports, evidence, reviews: PRs. Run state: the Milestone's `## Run log`. Handoffs: PR comments. Current pointers: `.ai/STATE.md`. Lasting decisions: linked Issues or the decisions file in `.ai/PROJECT.md` "Documentation index". Project facts and commands: `.ai/PROJECT.md`.

@@ -1,6 +1,6 @@
 # Codex review
 
-Claude runs this after publishing its report. Codex is the reviewer; Claude never writes or edits the verdict.
+Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Set `RISK=high` for high-risk work: the cap is then 5 rounds, not 3. Codex is the reviewer; Claude never writes or edits the verdict.
 
 ## Run
 From the repository root, on the PR's pushed head branch:
@@ -14,11 +14,11 @@ bash .ai/tmp/review.sh --usage        # Codex plan usage and the weekly reset ti
 
 Run it in the background (about a minute, longer with media). Effort defaults to `low`; `.ai/PROJECT.md` "Review overrides" may change it. `.ai/tmp/` must be in `.gitignore`.
 
-Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached, `30` three failed runs, `2` setup error (the message says what to fix).
+Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached (3 rounds, 5 with `RISK=high`), `30` three failed runs, `2` setup error (the message says what to fix).
 
 ## What the script does
 1. Refuses if another live session holds the folder, if `gh` or `codex` is missing, or if the local branch differs from the PR head on origin.
-2. Counts earlier reviews (comments starting `<!-- codex-review -->`); stops at 15.
+2. Counts earlier reviews (comments starting `<!-- codex-review -->`); stops at the cap (3, or 5 with `RISK=high`): exit 20.
 3. Saves PR body and comments, diff, Issue, `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/` to `.ai/tmp/review/`. Codex reads only these local files.
 4. **Evidence:** collects images and videos from release tags linked in the PR and files the PR adds or changes into `.ai/tmp/media/` (videos become frames, one per 5 s, max 24). Images pasted into PR comments cannot be collected: put evidence in the repository or a release.
 5. Runs `codex exec -m gpt-6-luna -s read-only`, 15 minutes max, no input. Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
@@ -30,15 +30,17 @@ A draft PR with no file changes is a plan; the PR body is the plan. Judge it aga
 ## Verdict block
 ```text
 REVIEW STATUS: ACCEPTED | NEED CHANGES | DECLINED
-ROUND: <n> of 15
+ROUND: <n> of <cap>
 SCOPE: <Issue/PR and approved scope reviewed>
 FINDINGS: <specific evidence; what was and was not verified>
 REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 ```
 
 ## Counting and failures
-- Only a run ending in a valid `REVIEW STATUS` block counts toward the cap of 15.
+- Only a run ending in a valid `REVIEW STATUS` block counts toward the cap.
 - A run without one (crash, timeout, unreadable input) does not count and is not posted. The script retries up to 3 times, then exits `30`. Fix the cause if it is on Claude's side and rerun; otherwise report the logs in `.ai/tmp/review/` to the owner.
+- The same finding (same issue at the same location) still unresolved after 2 consecutive rounds: stop and escalate to the owner.
+- Codex unavailable (limit, outage, failed runs): retry, then pause per `WORKFLOW.md` "Codex limit pause". Never skip a required review.
 - Never review in Codex's place, and never edit its verdict.
 
 Act on the result as `WORKFLOW.md` "Review" and "Close-out" say.
