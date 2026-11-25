@@ -79,6 +79,7 @@ On at session start, no manual step.
 | RTK (v1.2.0+) | binary on PATH (Windows: `C:\Users\<user>\.local\bin\rtk.exe`) | `rtk init -g --auto-patch` (PreToolUse hook `rtk hook claude`) |
 | File-size hook | this repository at `D:/Workspace/ai-workflow` (adjust per PC) | PreToolUse in `~/.claude/settings.json`, matcher `Write\|Edit\|MultiEdit`: `python "D:/Workspace/ai-workflow/scripts/file-size-hook.py"` |
 | UI rules hook | same clone | second command in that entry: `python "D:/Workspace/ai-workflow/scripts/ui-rules-hook.py"` |
+| Milestone loop | same clone; needs `gh`, `claude` and, per repository, `.ai/checks.sh` | by hand, from the repository root on its clean integration branch: `python "D:/Workspace/ai-workflow/scripts/milestone-loop.py" "M<n>: <title>"` (test: `--test`, no network) |
 
 ```bash
 rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
