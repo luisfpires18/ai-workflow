@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Map intake's risk and surfaces to the job's agent set.
+
+Usage: route <job-id>
+       route --test
+
+Reads `risk` and `surfaces` from intake.md (through job.json), looks them up in
+config.json's `routing` and `surface_reviewers` tables, and records the result
+in job.json with `job agents`. Prints the agent set. The Codex reviewer
+(config.json `codex.model`) is always added; it runs as factory/bin/review-codex.
+"""
+
+import winutf8  # noqa: F401  (Windows: rerun in UTF-8 mode)
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+FACTORY = Path(__file__).resolve().parents[1]
+
+
+def die(msg):
+    print(f"route: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def route(config, risk, surfaces):
+    """Reviewer -> model. Raises ValueError on a risk or surface the config doesn't know."""
+    base = config["routing"].get(risk)
+    if base is None:
+        raise ValueError(f"risk {risk!r} isn't in config.json routing ({', '.join(config['routing'])})")
+    reviewers = dict(base)
+    for surface in surfaces:
+        extra = config["surface_reviewers"].get(surface)
+        if extra is None:
+            raise ValueError(f"surface {surface!r} isn't in config.json surface_reviewers "
+                             f"({', '.join(config['surface_reviewers'])})")
+        reviewers.update(extra)
+    if config.get("codex", {}).get("model"):
+        reviewers["codex"] = config["codex"]["model"]
+    return reviewers
+
+
+def main(argv):
+    if len(argv) != 1:
+        die("usage: route <job-id> | route --test")
+    if argv[0] == "--test":
+        return self_test()
+    config = json.loads((FACTORY / "config.json").read_text())
+    job_id = argv[0]
+    job_bin = str(FACTORY / "bin" / "job")
+    res = subprocess.run([sys.executable, job_bin, "sync", job_id], capture_output=True, text=True)
+    if res.returncode != 0:
+        die(res.stderr.strip())
+    job = json.loads((FACTORY / "jobs" / job_id / "job.json").read_text())
+    intake = job["intake"] or die(f"{job_id} has no intake.md")
+    try:
+        reviewers = route(config, intake["risk"], intake["surfaces"])
+    except ValueError as e:
+        die(str(e))
+    agents = {"reviewers": reviewers}
+    res = subprocess.run([sys.executable, job_bin, "agents", job_id, json.dumps(agents)], capture_output=True, text=True)
+    if res.returncode != 0:
+        die(res.stderr.strip())
+    print(f"{job_id}: reviewers " + ", ".join(f"{k} {v}" for k, v in reviewers.items()))
+
+
+def self_test():
+    config = json.loads((FACTORY / "config.json").read_text())
+    codex = config["codex"]["model"]
+    assert route(config, "low", []) == {"code": "haiku", "codex": codex}
+    assert route(config, "medium", ["ui"]) == {"code": "sonnet", "ux": "sonnet", "ui": "haiku", "codex": codex}
+    assert route(config, "high", ["ui", "security"])["security"] == "opus"
+    game = dict(config, surface_reviewers={"ui": {}, "security": {"security": "opus"}})
+    assert route(game, "low", ["ui"]) == {"code": "haiku", "codex": codex}
+    assert "codex" not in route(dict(config, codex={}), "low", [])
+    for bad in (("extreme", []), ("low", ["audio"])):
+        try:
+            route(config, *bad)
+            raise AssertionError(f"{bad} should be refused")
+        except ValueError:
+            pass
+    for kit in sorted((FACTORY / "kits").glob("*/kit.json")):
+        merged = dict(config, **json.loads(kit.read_text()))
+        for risk in merged["routing"]:
+            for surface in merged["surface_reviewers"]:
+                assert "codex" in route(merged, risk, [surface]), kit
+    print("route: self-test passed")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Check a job's Issue against the task template and pick the intake model.
+
+Usage:
+  issue-lint <job-id>     write lint.md; on FAIL also intake.md (NEEDS-INFO) and move the job to needs-info
+  issue-lint --test       self-test
+
+The template is the TASK block in ai-workflow ROADMAP.md: title "[<PREFIX>-<NNN>] ...",
+"**Type:**", "**Size:**", "**Dependency:**", a GitHub Milestone, and the sections
+Goal, Scope (with "**In scope:**" and "**Out of scope"), Acceptance criteria and
+Verification. The intake model follows config.json `intake_routing`.
+Prints one line: `LINT: PASS (intake <model>)` or `LINT: FAIL → needs-info (...)`.
+"""
+
+import winutf8  # noqa: F401  (Windows: rerun in UTF-8 mode)
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+FACTORY = Path(__file__).resolve().parents[1]
+TITLE = re.compile(r"^\[[A-Z][A-Z0-9-]*\d{3,}\] \S")  # same rule as scripts/roadmap.py
+TYPES = {"Implementation", "Investigation/plan only"}
+SIZES = {"Standard", "Large"}
+SECTIONS = ["Goal", "Scope", "Acceptance criteria", "Verification"]
+
+
+def field(body, name):
+    m = re.search(rf"^\*\*{re.escape(name)}:\*\*[ \t]*(.*)$", body, re.M)
+    return m.group(1).strip() if m else None
+
+
+def section(body, heading):
+    m = re.search(rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^## |\Z)", body, re.M | re.S)
+    return m.group(1).strip() if m else None
+
+
+def dependencies(value):
+    return set(re.findall(r"#\d+|\bT\d+\b", value or ""))
+
+
+def lint(title, body, milestone):
+    """Missing or malformed parts of the Issue, as short phrases."""
+    body = (body or "").replace("\r\n", "\n")
+    missing = []
+    if not TITLE.match(title or ""):
+        missing.append("title starting with `[<PREFIX>-<NNN>] `, e.g. `[RTS-001] Add login`")
+    if field(body, "Type") not in TYPES:
+        missing.append("`**Type:**` Implementation or Investigation/plan only")
+    if field(body, "Size") not in SIZES:
+        missing.append("`**Size:**` Standard or Large")
+    if not field(body, "Dependency"):
+        missing.append("`**Dependency:**` issue numbers or None")
+    if not milestone:
+        missing.append("a GitHub Milestone")
+    for name in SECTIONS:
+        if not section(body, name):
+            missing.append(f"`## {name}` section with content")
+    scope = section(body, "Scope") or ""
+    if scope and "**In scope:**" not in scope:
+        missing.append("`**In scope:**` under Scope")
+    if scope and "**Out of scope" not in scope:
+        missing.append("`**Out of scope (do NOT touch):**` under Scope")
+    criteria = section(body, "Acceptance criteria") or ""
+    if criteria and not re.search(r"^- \[[ xX]\] \S", criteria, re.M):
+        missing.append("at least one `- [ ]` acceptance criterion")
+    return missing
+
+
+def in_scope(body):
+    scope = section((body or "").replace("\r\n", "\n"), "Scope") or ""
+    return scope.split("**Out of scope", 1)[0]
+
+
+def intake_model(body, rules):
+    """(model, reasons) per config.json intake_routing."""
+    body = (body or "").replace("\r\n", "\n")
+    reasons = []
+    if field(body, "Size") in rules["careful_sizes"]:
+        reasons.append(f"Size {field(body, 'Size')}")
+    if field(body, "Type") in rules["careful_types"]:
+        reasons.append(f"Type {field(body, 'Type')}")
+    deps = dependencies(field(body, "Dependency"))
+    if len(deps) >= rules["careful_min_dependencies"]:
+        reasons.append(f"{len(deps)} dependencies")
+    # shortcut: prefix match ("auth" also hits "author"); a false hit only costs a Fable intake.
+    words = [k for k in rules["careful_scope_keywords"] if re.search(rf"\b{re.escape(k)}", in_scope(body), re.I)]
+    if words:
+        reasons.append("risk keywords in scope: " + ", ".join(words))
+    return (rules["careful"] if reasons else rules["default"]), reasons
+
+
+def run(*cmd):
+    res = subprocess.run(list(cmd), capture_output=True, text=True)
+    if res.returncode != 0:
+        print(f"issue-lint: `{' '.join(cmd[:3])}` failed: {(res.stderr or res.stdout).strip()}", file=sys.stderr)
+        sys.exit(1)
+    return res.stdout
+
+
+def main(job_id):
+    config = json.loads((FACTORY / "config.json").read_text())
+    d = FACTORY / "jobs" / job_id
+    job = json.loads((d / "job.json").read_text())
+    issue = json.loads(run("gh", "issue", "view", str(job["issue"]), "--json", "title,body,milestone"))
+    missing = lint(issue["title"], issue["body"], issue.get("milestone"))
+    model, reasons = intake_model(issue["body"], config["intake_routing"])
+    verdict = "FAIL" if missing else "PASS"
+    (d / "lint.md").write_text(
+        f"LINT: {verdict}\nINTAKE_MODEL: {model}\n\n## Summary\n"
+        f"- Template check {'failed: ' + str(len(missing)) + ' part(s) missing' if missing else 'passed'}\n"
+        f"- Intake model {model}: {'; '.join(reasons) or 'no risk trigger'}\n\n"
+        "## Missing\n" + ("\n".join(f"- {m}" for m in missing) or "None.") + "\n")
+    if not missing:
+        print(f"LINT: PASS (intake {model})")
+        return
+    (d / "intake.md").write_text(
+        "DECISION: NEEDS-INFO\nRISK: low\nSURFACES: none\nRESCOPED: no\n\n## Summary\n"
+        "- The Issue doesn't follow the task template yet, so the factory can't start it.\n\n"
+        "## Questions\nPlease edit the Issue to add these, then reply here so the factory picks it up again:\n"
+        + "\n".join(f"{i}. {m}" for i, m in enumerate(missing, 1)) + "\n")
+    run(sys.executable, str(FACTORY / "bin" / "job"), "advance", job_id, "needs-info")
+    print(f"LINT: FAIL → needs-info (missing: {'; '.join(missing)})")
+
+
+GOOD = """**Type:** Implementation
+**Size:** Standard
+**Milestone:** M1: Login
+**Dependency:** None
+**Expected PRs:** Exactly one PR for this issue.
+
+## Goal
+Users can sign in.
+## Context
+x
+## Scope
+**In scope:** the login form
+**Out of scope (do NOT touch):** session storage
+## Acceptance criteria
+- [ ] The form posts to /login
+## Verification
+npm test
+"""
+
+
+def self_test():
+    rules = json.loads((FACTORY / "config.json").read_text())["intake_routing"]
+    ms = {"number": 1, "title": "M1: Login"}
+    assert lint("[WEB-001] Add login", GOOD, ms) == []
+    assert lint("[UNITY-RUNEFORGE201] Add login", GOOD.replace("\n", "\r\n"), ms) == []
+    bad = lint("Add login", GOOD.replace("## Verification\nnpm test\n", ""), None)
+    assert len(bad) == 3 and "a GitHub Milestone" in bad, bad
+    assert any("Verification" in m for m in bad) and any("title" in m for m in bad)
+    no_out = GOOD.replace("**Out of scope (do NOT touch):** session storage\n", "")
+    assert lint("[WEB-001] x", no_out, ms) == ["`**Out of scope (do NOT touch):**` under Scope"]
+    assert any("Size" in m for m in lint("[WEB-001] x", GOOD.replace("Standard", "Small"), ms))
+    assert any("criterion" in m for m in lint("[WEB-001] x", GOOD.replace("- [ ] The", "The"), ms))
+    assert intake_model(GOOD, rules) == ("opus", [])
+    assert intake_model(GOOD.replace("Standard", "Large"), rules)[0] == "fable"
+    assert intake_model(GOOD.replace("Implementation", "Investigation/plan only"), rules)[0] == "fable"
+    assert intake_model(GOOD.replace("Dependency:** None", "Dependency:** #3, #4, #5"), rules)[0] == "fable"
+    assert intake_model(GOOD.replace("Dependency:** None", "Dependency:** #3, #4"), rules)[0] == "opus"
+    assert intake_model(GOOD.replace("the login form", "the Save button"), rules)[0] == "fable"
+    assert intake_model(GOOD.replace("the login form", "DB migrations"), rules)[0] == "fable"
+    # keywords count only in scope, not in the out-of-scope list
+    assert intake_model(GOOD.replace("session storage", "auth and payments"), rules)[0] == "opus"
+    print("issue-lint: self-test passed")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--test"]:
+        self_test()
+    elif len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
+        main(sys.argv[1])
+    else:
+        sys.exit(__doc__.strip())

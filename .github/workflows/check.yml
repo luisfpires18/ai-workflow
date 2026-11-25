@@ -14,10 +14,14 @@ jobs:
       - name: UI rules hook self-check
         run: python3 scripts/ui-rules-hook.py --test
         working-directory: .
+      - name: Factory self-checks
+        run: for x in issue-lint route gate job; do python3 factory/bin/$x --test; done
+      - name: Factory JSON
+        run: for f in factory/config.json factory/kits/*/kit.json; do python3 -m json.tool "$f" > /dev/null; done
       - name: Shell syntax
-        run: for f in scripts/*.sh; do bash -n "$f"; done
+        run: for f in scripts/*.sh factory/*.sh factory/kits/*/checks.sh; do bash -n "$f"; done
       - name: ShellCheck
-        run: shellcheck -S error scripts/*.sh
+        run: shellcheck -S error scripts/*.sh factory/*.sh factory/kits/*/checks.sh
       - name: Preset JSON
         run: |
           for f in presets/*/.claude/settings.json; do

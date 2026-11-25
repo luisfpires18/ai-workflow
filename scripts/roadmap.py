@@ -9,6 +9,7 @@ become "#<issue>". Every task title must start with "[<PREFIX>-<NNN>]", e.g. "[R
 Usage, from the project's repository root (gh targets that repo):
     python <ai-workflow>/scripts/roadmap.py roadmap.md            # dry run: prints what it would create
     python <ai-workflow>/scripts/roadmap.py roadmap.md --create   # creates everything with gh
+    ... --create --label factory    # label the task Issues "factory" (the factory's queue) instead of "agent-ready"
 """
 import json
 import re
@@ -94,13 +95,21 @@ def new_issue(title, body, milestone, label):
 
 
 def main():
-    files = [a for a in sys.argv[1:] if a != "--create"]
+    args = sys.argv[1:]
+    label = "agent-ready"
+    if "--label" in args:
+        i = args.index("--label")
+        if i + 1 >= len(args):
+            sys.exit(__doc__)
+        label = args.pop(i + 1)
+        args.pop(i)
+    files = [a for a in args if a != "--create"]
     if len(files) != 1 or files[0].startswith("-"):
         sys.exit(__doc__)
     milestones = parse(open(files[0], encoding="utf-8").read())
-    create = "--create" in sys.argv
+    create = "--create" in args
     if create:
-        ensure_label("agent-ready")
+        ensure_label(label)
     numbers, fake = {}, iter(range(1, 10**6))
     for m in milestones:
         title = f"{m['id']}: {m['title']}"
@@ -110,7 +119,7 @@ def main():
             numbers[t["id"]] = next(fake) if not create else None
             body = task_body(t, title, numbers)
             if create:
-                numbers[t["id"]] = new_issue(t["title"], body, title, "agent-ready")
+                numbers[t["id"]] = new_issue(t["title"], body, title, label)
             print(f"  {t['id']} -> #{numbers[t['id']]} {t['title']}")
         if create:
             gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/milestones/{number}", "-f", f"description={milestone_description(m, numbers)}")

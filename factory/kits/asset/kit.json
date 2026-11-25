@@ -1,0 +1,8 @@
+{
+  "kind": "asset",
+  "concurrency": 1,
+  "surface_reviewers": { "ui": {}, "security": { "security": "opus" } },
+  "licence_records": "licences/assets/records",
+  "asset_extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".psd", ".exr", ".hdr", ".svg",
+                       ".glb", ".gltf", ".fbx", ".obj", ".blend", ".wav", ".ogg", ".mp3", ".flac", ".ttf", ".otf"]
+}

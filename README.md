@@ -8,6 +8,7 @@ One workflow for all luisfpires18 repositories: the owner writes Issues, Claude 
 | `SETUP.md`, `SKILLS.md` | Machine setup and the tool inventory |
 | `ROADMAP.md` | ChatGPT prompt that turns a brainstorm into Milestones and task Issues |
 | `scripts/` | `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size and UI-rules hooks |
+| `factory/` | Software factory kit (`/factory run`: Issues labeled `factory` to merged PRs), installed with `factory/install.sh <owner/repo> <web\|game\|backend\|asset>`. Ported from ZazenCodes, GPL-3.0 |
 | `presets/` | Per-engine `.claude/settings.json` |
 | `templates/` | `CLAUDE.md`, `.ai/` files, Issue and PR templates, `MILESTONE.md`, asset licence registry |
 | `skills/`, `mods/` | Copies of skills with no public source; desktop app mods |

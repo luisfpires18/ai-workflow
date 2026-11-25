@@ -1,0 +1,5 @@
+{
+  "kind": "game",
+  "concurrency": 1,
+  "surface_reviewers": { "ui": {}, "security": { "security": "opus" } }
+}
