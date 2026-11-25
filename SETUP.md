@@ -79,11 +79,13 @@ On at session start, no manual step.
 | RTK (v1.2.0+) | binary on PATH (Windows: `C:\Users\<user>\.local\bin\rtk.exe`) | `rtk init -g --auto-patch` (PreToolUse hook `rtk hook claude`) |
 | File-size hook | this repository at `D:/Workspace/ai-workflow` (adjust per PC) | PreToolUse in `~/.claude/settings.json`, matcher `Write\|Edit\|MultiEdit`: `python "D:/Workspace/ai-workflow/scripts/file-size-hook.py"` |
 | UI rules hook | same clone | second command in that entry: `python "D:/Workspace/ai-workflow/scripts/ui-rules-hook.py"` |
+| Context hook | same clone | PreToolUse, matcher `.*`, and UserPromptSubmit: `python "D:/Workspace/ai-workflow/scripts/context-hook.py"` (warns at 300k tokens, blocks at 350k; `AI_CONTEXT_WARN` and `AI_CONTEXT_STOP` override) |
 
 ```bash
 rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
 python D:/Workspace/ai-workflow/scripts/file-size-hook.py --test   # expect: ok
 python D:/Workspace/ai-workflow/scripts/ui-rules-hook.py --test     # expect: ok
+python D:/Workspace/ai-workflow/scripts/context-hook.py --test      # expect: ok
 ```
 Then confirm the Caveman and Ponytail banners in a new session.
 
