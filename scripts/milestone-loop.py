@@ -2,17 +2,13 @@
 """Work through a GitHub Milestone's tasks, one unattended Claude session at a time.
 
 Usage (from the repository root, on the integration branch, clean tree):
-  python scripts/milestone-loop.py "<milestone title>" [--repo owner/name] [--once] [--dry-run]
+  python scripts/milestone-loop.py "<milestone title>" [--dry-run]
   python scripts/milestone-loop.py --test
 
-Each iteration reads the Milestone description (`## Tasks` as in templates/MILESTONE.md,
-plus `## Run log`), picks the first open task whose dependencies are closed and which the
-Run log doesn't mark stuck, checks Codex usage (`bash .ai/tmp/review.sh --usage`; at 97%
-of the weekly limit it logs `paused` and exits 0), runs one `claude -p` task session with
-AI_ROLE=task, then checks GitHub: PR merged -> close the Issue, `done`; new commits on the
-PR head -> `handoff`, same Issue again; no progress twice in a row -> `stuck` plus an
-Issue comment, next task. Stops when no task can start and appends `## Run summary`.
---once runs one session. --dry-run prints the next task and prompt, and changes nothing.
+Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed, pauses at
+97% of the Codex weekly limit, runs one `claude -p` session (AI_ROLE=task), then logs to
+`## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
+--dry-run prints the next task and prompt and changes nothing.
 Exit 0 when done or paused, 2 when it refuses to run.
 """
 
@@ -53,15 +49,19 @@ def api(run, *args):
     return out
 
 
+def heading(name):
+    return re.compile(rf"^## {re.escape(name)}[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
+
+
 def section(desc, name):
-    m = re.search(rf"^## {re.escape(name)}[ \t]*\n(.*?)(?=^## |\Z)", desc, re.M | re.S)
+    m = heading(name).search(desc)
     return m.group(1) if m else None
 
 
 def set_section(desc, name, body):
     """desc with `## name` holding body; every other section stays as it was."""
     block = f"## {name}\n{body.strip()}\n"
-    pat = re.compile(rf"^## {re.escape(name)}[ \t]*\n.*?(?=^## |\Z)", re.M | re.S)
+    pat = heading(name)
     if pat.search(desc):
         return pat.sub(lambda _: block + "\n", desc, count=1).rstrip() + "\n"
     return desc.rstrip() + "\n\n" + block
@@ -96,7 +96,7 @@ def pick(tasks, state, stuck):
 def add_lines(run, repo, ms, name, lines):
     """Append lines to a section of the Milestone description, re-read just before writing."""
     desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    old = run_log(desc) if name == "Run log" else [ln for ln in (section(desc, name) or "").splitlines() if ln.strip()]
+    old = [ln for ln in (section(desc, name) or "").splitlines() if ln.strip()]
     api(run, "-X", "PATCH", f"repos/{repo}/milestones/{ms}", "-f",
         "description=" + set_section(desc, name, "\n".join(old + lines)))
 
@@ -136,18 +136,15 @@ def session(run, n):
         return None, 0, 0.0
 
 
-def integration_branch():
+def unsafe(run):
+    """Why the loop must not run here, or None."""
     try:
         m = re.search(r"^Integration branch: `([^`]+)`", open(".ai/PROJECT.md", encoding="utf-8").read(), re.M)
     except OSError:
-        return None
-    return m[1] if m else None
-
-
-def unsafe(run, base):
-    """Why the loop must not run here, or None."""
-    if not base:
+        m = None
+    if not m:
         return "no integration branch in .ai/PROJECT.md (run from the repository root)"
+    base = m[1]
     branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"])[1].strip()
     if branch != base:
         return f"current branch is {branch!r}, not the integration branch {base!r}"
@@ -157,13 +154,12 @@ def unsafe(run, base):
     return None
 
 
-def loop(title, repo=None, once=False, dry=False, run=sh):
-    base = integration_branch()
-    why = unsafe(run, base)
+def loop(title, dry=False, run=sh):
+    why = unsafe(run)
     if why:
         print(f"milestone-loop: refusing to run: {why}")
         return 2
-    repo = repo or run(["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"])[1].strip()
+    repo = run(["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"])[1].strip()
     ms = next((m for m in json.loads(api(run, f"repos/{repo}/milestones?state=all&per_page=100"))
                if m["title"] == title), None)
     if not ms:
@@ -220,10 +216,7 @@ def loop(title, repo=None, once=False, dry=False, run=sh):
         add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} {kind} {note} ({tokens} tok)"])
         kinds[kind] += 1
         print(f"milestone-loop: #{n} {kind}: {note}")
-        if once:
-            stop = "--once"
-            break
-        why = unsafe(run, base)
+        why = unsafe(run)
         if why:
             stop = f"stopped: {why}"
             break
@@ -240,16 +233,11 @@ def main(argv):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from milestone_loop_test import self_test  # kept in its own file so each stays under 300 lines
         return self_test()
-    flags = {"--once", "--dry-run"}
-    repo = None
-    if "--repo" in argv and argv.index("--repo") + 1 < len(argv):
-        i = argv.index("--repo")
-        repo, argv = argv[i + 1], argv[:i] + argv[i + 2:]
-    titles = [a for a in argv if a not in flags]
+    titles = [a for a in argv if a != "--dry-run"]
     if len(titles) != 1 or titles[0].startswith("-"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    return loop(titles[0], repo, "--once" in argv, "--dry-run" in argv)
+    return loop(titles[0], "--dry-run" in argv)
 
 
 if __name__ == "__main__":

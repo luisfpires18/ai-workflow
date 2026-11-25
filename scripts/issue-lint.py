@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """Check a GitHub Issue against the TASK template in ROADMAP.md and pick the intake/plan model.
 
-Usage:
-  python scripts/issue-lint.py <issue> [--repo owner/name]
-  python scripts/issue-lint.py --test
+Usage (from the repository root):
+  python .ai/tmp/issue-lint.py <issue>
+  python .ai/tmp/issue-lint.py --test
 
-The template: title "[<PREFIX>-<NNN>] ...", "**Type:**", "**Size:**", "**Dependency:**",
-a GitHub Milestone, and the sections Goal, Scope (with "**In scope:**" and
-"**Out of scope"), Acceptance criteria (at least one "- [ ]") and Verification.
 Prints `LINT: PASS` or `LINT: FAIL` with one `- <missing part>` line each, then
-`MODEL: fable|opus (<reasons>)`. Exit 0 on PASS, 1 on FAIL, 2 on a usage or gh error.
-Model rule: fable when Size is Large, Type is Investigation, there are 3 or more
-dependencies, or the in-scope text names a risk keyword as a whole word; otherwise opus.
+`MODEL: fable|opus (<reasons>)`. fable when Size is Large, Type is Investigation, there are
+3 or more dependencies, or the in-scope text names a risk keyword; otherwise opus.
+Exit 0 on PASS, 1 on FAIL, 2 on a usage or gh error.
 """
 
 import json
@@ -34,10 +31,6 @@ def field(body, name):
 def section(body, heading):
     m = re.search(rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^## |\Z)", body, re.M | re.S)
     return m.group(1).strip() if m else None
-
-
-def dependencies(value):
-    return set(re.findall(r"#\d+|\bT\d+\b", value or ""))
 
 
 def lint(title, body, milestone):
@@ -68,11 +61,6 @@ def lint(title, body, milestone):
     return missing
 
 
-def in_scope(body):
-    scope = section(body, "Scope") or ""
-    return scope.split("**Out of scope", 1)[0]
-
-
 def pick_model(body):
     """(model, reasons)."""
     body = (body or "").replace("\r\n", "\n")
@@ -81,18 +69,19 @@ def pick_model(body):
         reasons.append("Size Large")
     if (field(body, "Type") or "").startswith("Investigation"):
         reasons.append("Type Investigation")
-    deps = dependencies(field(body, "Dependency"))
+    deps = set(re.findall(r"#\d+|\bT\d+\b", field(body, "Dependency") or ""))
     if len(deps) >= 3:
         reasons.append(f"{len(deps)} dependencies")
+    in_scope = (section(body, "Scope") or "").split("**Out of scope", 1)[0]
     # Whole words, plural allowed: "Save" and "migrations" hit, "author" and "saved" do not.
-    words = [k for k in RISK_WORDS if re.search(rf"\b{k}s?\b", in_scope(body), re.I)]
+    words = [k for k in RISK_WORDS if re.search(rf"\b{k}s?\b", in_scope, re.I)]
     if words:
         reasons.append("risk keywords in scope: " + ", ".join(words))
     return ("fable" if reasons else "opus"), reasons
 
 
-def fetch(issue, repo):
-    cmd = ["gh", "issue", "view", str(issue), "--json", "title,body,milestone"] + (["--repo", repo] if repo else [])
+def fetch(issue):
+    cmd = ["gh", "issue", "view", issue, "--json", "title,body,milestone"]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     if res.returncode != 0:
         print(f"issue-lint: gh issue view {issue} failed: {(res.stderr or res.stdout).strip()}", file=sys.stderr)
@@ -112,15 +101,10 @@ def report(data):
 def main(argv):
     if argv == ["--test"]:
         return self_test()
-    repo = None
-    if "--repo" in argv:
-        i = argv.index("--repo")
-        repo = argv[i + 1] if i + 1 < len(argv) else None
-        argv = argv[:i] + argv[i + 2:]
     if len(argv) != 1 or not argv[0].lstrip("#").isdigit():
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    lines, code = report(fetch(argv[0].lstrip("#"), repo))
+    lines, code = report(fetch(argv[0].lstrip("#")))
     print("\n".join(lines))
     return code
 

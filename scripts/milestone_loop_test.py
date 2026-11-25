@@ -171,9 +171,11 @@ def self_test():
         assert go(Fake({1: "open", 2: "closed", 3: "closed"}, [merge], week=96)) == 0
 
         # malformed claude JSON is no progress, not a crash
-        fake = Fake(sessions=[garbage])
-        assert go(fake, once=True) == 0
-        assert fake.log() == ["#1 handoff claude output was not valid JSON (1 of 2 before stuck) (0 tok)"], fake.log()
+        fake = Fake({1: "open", 2: "closed", 3: "closed"}, [garbage, merge])
+        fake.desc += "\n## Run log\nnote by a person\n"
+        assert go(fake) == 0
+        assert fake.log()[0] == "#1 handoff claude output was not valid JSON (1 of 2 before stuck) (0 tok)", fake.log()
+        assert "note by a person" in fake.desc, "text in the Run log must stay"
         assert ml.session(lambda c, env=None: (0, "[1, 2]"), 1)[0] is None
 
         # dry run changes nothing

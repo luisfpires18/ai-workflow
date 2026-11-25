@@ -2,16 +2,13 @@
 """The deterministic gate: does the current branch pass the repository's checks?
 
 Usage (from the repository root, on the feature branch):
-  python scripts/gate.py [--base <branch>]
-  python scripts/gate.py --test
+  python .ai/tmp/gate.py
+  python .ai/tmp/gate.py --test
 
-Runs the integration branch's `.ai/checks.sh` (`git show origin/<base>:.ai/checks.sh`),
-not the branch's copy, inside the current worktree, so a branch can't change the checks
-it is judged by. Fails when the branch modifies, renames or deletes a protected path
-(.ai/checks.sh, .claude/settings.json, .github/workflows/). Adding new files is fine.
-<base> defaults to the integration branch in .ai/PROJECT.md.
-Prints one line, `GATE: PASS` or `GATE: FAIL: <reason>`, and writes the full log to
-.ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
+Runs `.ai/checks.sh` from origin/<integration branch in .ai/PROJECT.md>, not the branch's
+copy, so a branch can't change the checks it is judged by. Fails when the branch modifies,
+renames or deletes a protected path; adding new files is fine. Prints `GATE: PASS` or
+`GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
 """
 
 import re
@@ -85,16 +82,13 @@ def gate(root, base, run=run):
 def main(argv):
     if argv == ["--test"]:
         return self_test()
-    root = Path.cwd()
-    if argv[:1] == ["--base"] and len(argv) == 2:
-        base = argv[1]
-    elif not argv:
-        base = integration_branch(root)
-    else:
+    if argv:
         print(__doc__.strip(), file=sys.stderr)
         return 2
+    root = Path.cwd()
+    base = integration_branch(root)
     if not base:
-        print("GATE: FAIL: no integration branch (pass --base or set it in .ai/PROJECT.md)")
+        print("GATE: FAIL: no integration branch in .ai/PROJECT.md (run from the repository root)")
         return 1
     verdict, log = gate(root, base)
     out = root / ".ai/tmp/gate.log"
