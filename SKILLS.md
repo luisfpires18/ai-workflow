@@ -23,9 +23,9 @@ Safety: **official** (vendor or Anthropic, not audited), **reviewed** (read or s
 | Caveman | v4.1.0, enabled | Keep | [repo](https://github.com/JuliusBrussee/caveman) | Signals: Apache-2.0. Session hook. Terse replies. |
 | RTK | v1.2.0, Bash hook | Keep, mandatory | [repo](https://github.com/rtk-ai/rtk) | Signals: Apache-2.0, telemetry off. Compresses command output; `rtk gain` shows savings. |
 | Context Mode | v2.1.7, enabled | Keep if `rtk gain` and use justify both | [repo](https://github.com/mksglu/context-mode) | Caution: hooks on many events, source-available license. Indexes tool output locally. |
-| Token-saving mods (9: `input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`) | Enabled | Keep, mandatory | `mods/token-saving-mods` | Local, reviewed in repo. Route input, effort, model and research to cheaper paths. |
-| Model selector (`model-selector@claude-model-selector`) | Enabled | Keep, mandatory | `mods/claude-model-selector` | Local. Pick the model per prompt. |
-| Prompt Master (`prompt-master@prompt-master`) | Enabled | Keep, mandatory | `mods/prompt-master` | Local. Button that rewrites a draft into a full prompt. |
+| Token-saving mods (9: `input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`) | Enabled | Keep, mandatory | luisfpires18/ai-mods | Local, reviewed in repo. Route input, effort, model and research to cheaper paths. |
+| Model selector (`model-selector@ai-mods`) | Enabled | Keep, mandatory | luisfpires18/ai-mods | Pick the model per prompt. |
+| Prompt Master (`prompt-master@ai-mods`) | Enabled | Keep, mandatory | luisfpires18/ai-mods | Button that rewrites a draft into a full prompt. |
 | Agent Skills standard | In use (29 skills in the skills-CLI lock) | Nothing to install | [spec](https://agentskills.io) | Open standard. `npx skills` installs it. |
 | Graphify | CLI only | Optional | [repo](https://github.com/Graphify-Labs/graphify) | Signals: Apache-2.0. Codebase knowledge graph. |
 | Headroom | CLI in `~/.local/headroom-venv`, not routing | Use per session: `headroom wrap claude` | [repo](https://github.com/headroomlabs-ai/headroom) | Caution: all API traffic through a local proxy. |
