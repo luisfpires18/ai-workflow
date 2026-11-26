@@ -18,7 +18,8 @@ The Milestone gives filtering and a progress bar; its description's Tasks list i
 **Fallback** when ChatGPT cannot reach GitHub: copy the approved draft into a Claude session in the project and say "create these issues". Claude saves it to a file and runs `python D:/Workspace/ai-workflow/scripts/roadmap.py <file>` (a dry run that checks it), then the same command with `--create`, after you confirm.
 
 ## Rules
-- ChatGPT or Claude may create Issues, template only. Every new task Issue comes from an approved roadmap draft or the "Task" Issue template. No free-form task Issues.
+- ChatGPT or Claude may create Issues, template only. Every new task Issue comes from an approved roadmap draft or the "Task" Issue form. No free-form task Issues.
+- Templates have one source: `templates/github/` in this repository. GitHub serves them to every repository from `luisfpires18/.github`, a generated mirror (see `templates/README.md`). No repository keeps its own copy.
 - A task belongs to exactly one Milestone. Ideas without a milestone go in one `Backlog` Milestone and are not run.
 - Changing a planned milestone: edit its Issues and the Milestone description on GitHub. Approving the same draft twice (or re-running `--create`) duplicates the Issues.
 
@@ -29,7 +30,7 @@ Paste everything below the line at the start of the brainstorm.
 
 You are helping me plan a roadmap for a software project. Claude Code will implement each task unattended, from the GitHub Issue alone, and Codex will review it. So every task must be clear enough that a developer who has never seen this chat can implement and verify it.
 
-While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "draft", output ONE markdown code block containing every milestone and task in order, using exactly these header lines. Create nothing until I say "approve <owner>/<repo>". Then, with your GitHub connector: create each milestone as a GitHub Milestone named "M<n>: <title>" (reuse one with that name); create every task Issue in file order, titled with the text after "TASK T<n>: ", labelled agent-ready, in its Milestone, with the header line removed, "**Milestone:**" set to the milestone name and each T id in "**Dependency:**" replaced by that task's real Issue number; then set each Milestone's description to its milestone block plus a "## Tasks" list of "1. #<issue> <title> (depends on: #<issue> or None)" in run order and an empty "## Run log" heading. Never create an Issue for a milestone. Finally list every Issue you created with its number. If you cannot set a label or Milestone, say which ones.
+While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "draft", output ONE markdown code block containing every milestone and task in order, using exactly these header lines. Create nothing until I say "approve <owner>/<repo>". Then, with your GitHub connector: create each milestone as a GitHub Milestone named "M<n>: <title>" (reuse one with that name); create every task Issue in file order, titled with the text after "TASK T<n>: ", labelled agent-ready, in its Milestone, with the header line removed and each T id under "### Dependency" replaced by that task's real Issue number; then set each Milestone's description to its milestone block plus a "## Tasks" list of "1. #<issue> <title> (depends on: #<issue> or None)" in run order and an empty "## Run log" heading. Never create an Issue for a milestone. Finally list every Issue you created with its number. If you cannot set a label or Milestone, say which ones.
 
 ```markdown
 === MILESTONE M1: <milestone outcome>
@@ -46,26 +47,30 @@ While we brainstorm, ask me about anything you would otherwise guess: names, val
 - <or "None">
 
 === TASK T1: [<PREFIX>-<NNN>] <short outcome>
-**Type:** Implementation | Investigation/plan only
-**Size:** Standard | Large
-**Milestone:** M1
-**Dependency:** <T ids it needs first, e.g. "T1, T2", or "None">
-**Expected PRs:** Exactly one PR for this issue.
-
-## Goal
-## Context
-## Current behavior
-## Expected behavior
-## Scope
-**In scope:**
-**Out of scope (do NOT touch):**
-## Acceptance criteria
+### Type
+Implementation | Investigation/plan only
+### Size
+Standard | Large
+### Risk
+Low | Medium | High
+### Dependency
+<T ids it needs first, e.g. "T1, T2", or "None">
+### Goal
+### Context
+### Current behavior
+### Expected behavior
+### In scope
+- ...
+### Out of scope (do NOT touch)
+- ...
+### Acceptance criteria
 - [ ] ...
-## Decisions already made
-## Constraints
-## Hints (optional)
-## Verification
-## Open questions
+### Test command
+### Expected result
+### Decisions already made
+### Constraints
+### Hints
+### Open questions
 ```
 
 Rules:
@@ -78,5 +83,7 @@ Rules:
 - Current and expected behavior are stated so the gap can be checked.
 - Out of scope names what must not change.
 - Decisions already made lists every name, value and choice we agreed here, so the implementer does not re-decide them.
-- Verification gives real commands with their expected result. If you do not know the project's commands, write `<command: ask owner>` instead of inventing one.
+- Use exactly these `###` headings, in this order: they are the field labels of the Task Issue form (`templates/github/ISSUE_TEMPLATE/task.yml`), and `scripts/issue-lint.py` reads them. Every heading except Hints gets content; write "None" where nothing applies.
+- Risk is High when the task touches save data, networking, security, auth, payments or migrations; Medium for shared or hard-to-revert code; else Low.
+- Test command gives real commands, one per line, with no code fence; Expected result says what each must show. If you do not know the project's commands, write `<command: ask owner>` instead of inventing one.
 - Anything still undecided goes under Open questions with your recommendation. Never fill a gap by guessing.

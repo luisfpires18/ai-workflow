@@ -36,6 +36,7 @@ Risk is high for data loss, auth, saves, networking, payments, migrations, secre
 
 ## Issue scope and authorization
 The active Issue is the source of truth. A Small task's PR body quotes the owner's request as its scope.
+- **One Issue, one PR** into the integration branch named in `.ai/PROJECT.md`. Split only when one diff would be too large to review, and say on the Issue how and why. Never bundle another Issue's work.
 - **Investigation or planning Issue:** authorizes the inspection and the plan it asks for, as a design doc in a draft PR for Codex. Open choices go under "TBD" or "Owner decision". No implementation, commits or pushes unless it says so.
 - **Implementation Issue:** starts only on the owner's word. That covers the whole delivery: branch, commits, draft PR, evidence, Codex review, in-scope fixes, merge on ACCEPTED. Do not re-ask for these steps unless the Issue withholds them.
 - **Small task:** the request is the authorization. Same flow; review with `AI_SESSION=<id> bash .ai/tmp/review.sh <PR> none`.
@@ -115,7 +116,7 @@ Milestones are GitHub Milestones, never Issues; Issues are tasks only. A Milesto
 ## Evidence and handoff
 - **Frontend apps (mandatory):** check every UI change in a real browser with `playwright-cli` (or `npx playwright cli`), and commit its screenshots with the PR so Codex sees them. If it cannot run, say why.
 
-Before ending any session, publish without asking one of: investigation result, implementation and test report, or blocker report, on the active PR (else the Issue). It states references (Issue, PR, commit), work done and not done, actual commands and results, known limits, and the owner decision needed. A draft PR body adds the Issue link and an evidence index; no auto-closing keywords.
+Before ending any session, publish without asking one of: investigation result, implementation and test report, or blocker report, on the active PR (else the Issue). It states references (Issue, PR, commit), work done and not done, actual commands and results, known limits, and the owner decision needed. A draft PR body follows the PR template (`templates/github/pull_request_template.md` in this repository, served to every repository by GitHub): Issue link, acceptance boxes with proof, checks table, evidence index; no auto-closing keywords.
 
 Mark each check: executed, reported, code inspection, image-inspected or video-sampled. Never claim a check that did not run. If publishing fails, give the exact error, keep the report locally, and do not claim the handoff.
 

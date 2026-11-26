@@ -1,4 +1,6 @@
-<!-- Paste into a GitHub Milestone's description (Milestones page). Title the Milestone "M<n>: <milestone outcome>". Milestones are never Issues. -->
+<!-- Source: luisfpires18/ai-workflow templates/MILESTONE.md; repositories keep no copy. Paste into a GitHub Milestone's description (Milestones page).
+Title the Milestone "M<n>: <milestone outcome>". Milestones are never Issues. Fill every section; write None where nothing applies. -->
+<!-- Same blocks as the MILESTONE block in ROADMAP.md. scripts/milestone-loop.py reads "## Tasks" and writes "## Run log": keep both headings. -->
 ## Outcome
 <one or two sentences: what is true when the whole milestone is done>
 
