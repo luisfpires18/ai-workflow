@@ -12,7 +12,6 @@ One workflow for all luisfpires18 repositories: the owner writes Issues, Claude 
 | `presets/` | Per-engine `.claude/settings.json` |
 | `templates/` | `CLAUDE.md`, `.ai/` files, Issue and PR templates, `MILESTONE.md`, asset licence registry |
 | `skills/` | Copies of skills with no public source (desktop app mods: luisfpires18/ai-toolkits) |
-| `toolkit/blender/` | Shared Blender Python that games pin by commit (see its `README.md`) |
 
 ## Adopt in a repository
 ```bash

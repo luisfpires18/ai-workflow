@@ -3,7 +3,7 @@
 Mandatory route for 3D work in every game repository; optional elsewhere. Each game lists the `blender` MCP and `scripts/blender.sh` under "Skills" in `.ai/PROJECT.md`. Both are installed per machine (`SETUP.md`). Use the MCP when its server is running; otherwise use `scripts/blender.sh` only and say so in the report. Never stop to ask the owner to start Blender.
 
 ## The script builds, the MCP looks
-- **`scripts/blender.sh`:** a headless Blender runs one `.py` file and exits. Reproducible, works in CI. Use it to build, batch export, validate, and anything that must be rerun. Shared helpers (meshes, materials, renders, FBX export, validation) are in `toolkit/blender/`; its `README.md` says how to pin and import them.
+- **`scripts/blender.sh`:** a headless Blender runs one `.py` file and exits. Reproducible, works in CI. Use it to build, batch export, validate, and anything that must be rerun. Shared helpers (meshes, materials, renders, FBX export, validation) are the `asset` package in luisfpires18/ai-toolkits; `asset/README.md` there says how to pin a tag (for example `asset-v0.7.0`) and import them.
 - **`blender` MCP** (ahujasid add-on, TCP `localhost:9876`): sends Python to an open Blender and sees the scene and viewport. Live state, not recorded. Use it to inspect, debug and check renders.
 
 Write modelling as numbered bpy scripts in `<asset>/build/NN_<phase>.py` (the `blender-image-to-3d` pattern). Each opens the master `.blend`, deletes what it owns, rebuilds and saves, so reruns are safe. In an MCP session, run the same file with `exec(open(path).read())` instead of pasting new code, then inspect.

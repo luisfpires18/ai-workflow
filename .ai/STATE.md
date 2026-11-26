@@ -8,7 +8,7 @@ The Blender toolkit follows the seven-phase roadmap in issue #11, which is the s
 Details are in each PR.
 - Shared workflow: #1 to #5, #18.
 - Toolkit 0.1.0: #6. 0.2.0: #7, #8, #9, #10. 0.3.0: #12, #13, #14, #15. 0.4.0: #16, #17, #20, #21. 0.5.0: #22, #23, #24, #25. 0.6.0: #26, #27, #28, #29 (282 tests).
-- Phase 7 first assets: luisfpires18/woo-runeforge#444 (`steel_sword`), luisfpires18/woo-rts#301 (`Rock`; Unity import not run here), luisfpires18/rpg_woo#44 (`fallen_tree`). woo-arsenal and woo-3d have no Blender models. Each game pins toolkit `2e6e3cd` (0.6.0).
+- Phase 7 first assets: luisfpires18/woo-runeforge#444 (`steel_sword`), luisfpires18/woo-rts#301 (`Rock`; Unity import not run here), luisfpires18/rpg_woo#44 (`fallen_tree`). woo-arsenal and woo-3d have no Blender models. Each game pinned toolkit `2e6e3cd` (0.6.0); the toolkit now lives in luisfpires18/ai-toolkits and games move to tag `asset-v0.7.0`.
 
 ## Current / next
 - Active: none. Phases 4, 5 and 6 are complete (toolkit 0.6.0).
@@ -16,4 +16,4 @@ Details are in each PR.
 - Not authorized: any game-repository change beyond the first assets above; each next step needs the owner's go-ahead.
 - Open on #11: the owner's visual assessment of the hammer, panel, bracket, lamp and hammer LOD renders, and in-engine screenshots (the engine run was headless). Technical completion is not artistic approval.
 - Decided in Phase 3: `self_intersection_issues` runs in `asset_report` only when the build asks (`self_intersection=True`). The v0.1 hammer reports 178 crossing pairs because its parts overlap by design. Bake ray settings are per asset: a flat-shaded low poly with shallow detail cut into its copy wants `cage=False` and a start just off the surface, checked by baking onto an untouched copy, which must come out flat.
-- Known gaps for an adoption task to settle: engine imports were verified once, headless, on this machine's Unity 6000.5.7f1, Unreal 5.8.4 and Godot 4.7.1 (`toolkit/blender/README.md`, "What has been verified in a real engine"), not in a game's own import pipeline; Unreal imports static meshes facing +Y and adds a root bone to rigs; Runeforge's URP import has no metallic, roughness or AO slot and its blade bake uses the `DIFFUSE` pass; maps are 8-bit; no engine runs in CI.
+- Known gaps for an adoption task to settle: engine imports were verified once, headless, on this machine's Unity 6000.5.7f1, Unreal 5.8.4 and Godot 4.7.1 (ai-toolkits `asset/README.md`, "What has been verified in a real engine"), not in a game's own import pipeline; Unreal imports static meshes facing +Y and adds a root bone to rigs; Runeforge's URP import has no metallic, roughness or AO slot and its blade bake uses the `DIFFUSE` pass; maps are 8-bit; no engine runs in CI.

@@ -1,0 +1,175 @@
+{
+ "schema": 1,
+ "asset_id": "toolkit_test_panel",
+ "mesh": {
+  "file": "test_panel.fbx",
+  "triangles": 216,
+  "vertices": 112,
+  "dimensions": [
+   0.3,
+   0.2,
+   0.016
+  ],
+  "fingerprint": "f2ce61330200ab54ff1bd2be8d16cd43eaff959665be00e52085960c0e909619",
+  "kind": "prop"
+ },
+ "materials": [
+  {
+   "name": "Steel",
+   "slots": [
+    0
+   ],
+   "maps": {
+    "base_color": "test_panel_base_color.png",
+    "normal": "test_panel_normal.png",
+    "roughness": "test_panel_roughness.png",
+    "metallic": "test_panel_metallic.png",
+    "metallic_smoothness": "test_panel_metallic_smoothness.png"
+   }
+  },
+  {
+   "name": "Leather",
+   "slots": [
+    1
+   ],
+   "maps": {
+    "base_color": "test_panel_base_color.png",
+    "normal": "test_panel_normal.png",
+    "roughness": "test_panel_roughness.png",
+    "metallic": "test_panel_metallic.png",
+    "metallic_smoothness": "test_panel_metallic_smoothness.png"
+   }
+  }
+ ],
+ "textures": [
+  {
+   "file": "test_panel_base_color.png",
+   "map": "base_color",
+   "size": [
+    1024,
+    1024
+   ],
+   "bit_depth": 8,
+   "color_space": "sRGB",
+   "sha256": "af168af321098677120b92f733bc86774c6785954851b563098debb62b6487a1",
+   "unity": {
+    "textureType": "Default",
+    "sRGBTexture": true
+   }
+  },
+  {
+   "file": "test_panel_metallic.png",
+   "map": "metallic",
+   "size": [
+    1024,
+    1024
+   ],
+   "bit_depth": 8,
+   "color_space": "linear",
+   "sha256": "330ab1faaef4c8c7052e34f625f7df80d524357a55e09f370b52c801d439e7af",
+   "unity": {
+    "textureType": "Default",
+    "sRGBTexture": false
+   }
+  },
+  {
+   "file": "test_panel_metallic_smoothness.png",
+   "map": "metallic_smoothness",
+   "size": [
+    1024,
+    1024
+   ],
+   "bit_depth": 8,
+   "color_space": "linear",
+   "sha256": "6ddb6da2be9fa506f2ed7d4c7594bc98afa25c9708d1b577025ddeb60b5d7e24",
+   "unity": {
+    "textureType": "Default",
+    "sRGBTexture": false,
+    "alphaSource": "FromInput"
+   }
+  },
+  {
+   "file": "test_panel_normal.png",
+   "map": "normal",
+   "size": [
+    1024,
+    1024
+   ],
+   "bit_depth": 8,
+   "color_space": "linear",
+   "sha256": "addc5a27bc9ca722e851bb4f2f1677fd43b52ab69bc38d0ed69b8b07ae7750b7",
+   "unity": {
+    "textureType": "NormalMap",
+    "sRGBTexture": false
+   }
+  },
+  {
+   "file": "test_panel_roughness.png",
+   "map": "roughness",
+   "size": [
+    1024,
+    1024
+   ],
+   "bit_depth": 8,
+   "color_space": "linear",
+   "sha256": "1ad12d63ea861fa8f2972c92daf0fe13198a28eee1d1372d1cf4b9066d7a90f5",
+   "unity": {
+    "textureType": "Default",
+    "sRGBTexture": false
+   }
+  }
+ ],
+ "renders": {
+  "procedural": [
+   "test_panel_front.png",
+   "test_panel_three_quarter.png"
+  ],
+  "baked": [
+   "test_panel_baked_front.png",
+   "test_panel_baked_three_quarter.png"
+  ],
+  "difference": {
+   "mean": 0.00126,
+   "max": 0.57255
+  }
+ },
+ "provenance": {
+  "generator": "toolkit/blender/examples/panel.py",
+  "toolkit": "0.3.0",
+  "toolkit_commit": "1019f72e59d35f864da90e21e5a1ba4143849c81-dirty",
+  "blender": "5.2.3 LTS",
+  "asset_id": "toolkit_test_panel",
+  "source_type": "project-authored",
+  "direct_ai": "assisted",
+  "note": "procedural; script written with Claude Code; no generative model data",
+  "texel_density": {
+   "target": 1024.0,
+   "achieved": 1024.0021173777175,
+   "fits": true,
+   "needed_size": 1024
+  }
+ },
+ "checks": {
+  "mesh": [],
+  "transforms": [],
+  "materials": [],
+  "uvs": [],
+  "bounds": [],
+  "triangles": [],
+  "interior_faces": [],
+  "uv_layout": [],
+  "density": [],
+  "textures": [],
+  "normals": [],
+  "fbx": [],
+  "manifest": [],
+  "urp": []
+ },
+ "passed": true,
+ "notes": {
+  "unconsumed_by_urp": [
+   "test_panel_metallic.png (metallic) has no URP Lit slot",
+   "test_panel_roughness.png (roughness) has no URP Lit slot"
+  ]
+ }
+}
