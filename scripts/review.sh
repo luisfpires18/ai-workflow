@@ -9,7 +9,8 @@ PR=${1:?usage: review.sh <PR> <ISSUE> [effort]  |  review.sh --usage}
 ISSUE=${2:-none} # no Issue: the PR body states the scope
 EFFORT=${3:-low}
 MODEL=gpt-6-luna
-CAP=15
+CAP=3 # rounds per PR; RISK=high gets 5
+[ "${RISK:-}" = high ] && CAP=5
 ATTEMPTS=3
 RUN_LIMIT=900 # seconds per Codex run; a hung run becomes a failed run instead of blocking
 MARK='<!-- codex-review -->'

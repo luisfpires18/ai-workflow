@@ -22,7 +22,7 @@ Plugins not listed are disabled for this repository in `.claude/settings.json` (
 
 ## Commands
 - Build: `<command>`
-- Pre-push gate: `<typecheck, lint, format, incremental build or compile, spec load commands>`
+- Pre-push gate: `.ai/checks.sh` (run by `scripts/gate.py`)
 - Tests for a task: `<filtered test command>`
 - Full check: `<command>`, run <when>
 

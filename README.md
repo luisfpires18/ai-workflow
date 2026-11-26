@@ -1,14 +1,14 @@
 # ai-workflow
 
-One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only, and Claude merges on ACCEPTED (hard cap: 15 reviews per PR). Change a rule here once; every repository reads the current version at its next session.
+One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only, and Claude merges on ACCEPTED (review cap: 3 rounds, 5 for high risk). Change a rule here once; every repository reads the current version at its next session.
 
 | Path | Holds |
 |---|---|
-| `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/` | The shared rules (modules are opt-in per `.ai/PROJECT.md`; `blender` is mandatory for games) |
+| `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/` | The shared rules (modules are opt-in per `.ai/PROJECT.md`; `blender` and `assets` are mandatory for games) |
 | `SETUP.md`, `SKILLS.md` | Machine setup and the tool inventory |
 | `ROADMAP.md` | ChatGPT prompt that turns a brainstorm into Milestones and task Issues |
-| `scripts/` | `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size and UI-rules hooks |
 | `scripts/` (milestone loop) | `milestone-loop.py` (runs a Milestone's tasks, one `claude -p` session at a time, with a Run log in the Milestone description), `issue-lint.py` (task template check and intake model), `gate.py` (runs the integration branch's `.ai/checks.sh`, blocks protected-path edits) |
+| `scripts/` | `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size, UI-rules and context-cap hooks |
 | `presets/` | Per-engine `.claude/settings.json` |
 | `templates/` | `CLAUDE.md`, `.ai/` files, Issue and PR templates, `MILESTONE.md`, asset licence registry |
 | `skills/`, `mods/` | Copies of skills with no public source; desktop app mods |
