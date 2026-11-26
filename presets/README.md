@@ -1,11 +1,11 @@
 # Presets
 
-Each preset is a `.claude/settings.json` that lists every installed plugin explicitly, on or off, except the user-level mods from luisfpires18/ai-mods (installed per machine, see `SETUP.md`). `scripts/adopt.sh` copies it in, or merges it into an existing file (entries that are on are always forced on).
+Each preset is a `.claude/settings.json` that lists every installed plugin explicitly, on or off, except the user-level mods from luisfpires18/ai-toolkits (installed per machine, see `SETUP.md`). `scripts/adopt.sh` copies it in, or merges it into an existing file (entries that are on are always forced on).
 
 ## Bundles
 | Bundle | Plugins | Standalone skills and MCP servers |
 |---|---|---|
-| **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit` (optional); RTK hook; built-in anthropic-skills; mods from luisfpires18/ai-mods (token-saving mods, model selector, Prompt Master; see `SETUP.md`, "Mods") |
+| **Core** (every repo) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer` | `code-audit`, `tech-debt-audit` (optional); RTK hook; built-in anthropic-skills; mods from luisfpires18/ai-toolkits (token-saving mods, model selector, Prompt Master; see `SETUP.md`, "Mods") |
 | **Game** (every game) | `genres`, `disciplines`, `workflows`, `router` (all `@awesome-gamedev-agent-skills`) | GameDevelopmentAudit, `game-review` |
 | **Assets and audio** (every game) | — | `blender-image-to-3d`, `blender` MCP and `scripts/blender.sh` (both mandatory, `modules/blender.md`), Meshy MCP, ElevenLabs `sound-effects`, `music`, `text-to-speech` |
 | **Unity** | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory` (official), `unity-perf@anthropic-plugin-directory` | `unity-mcp` |
