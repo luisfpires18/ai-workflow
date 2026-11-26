@@ -6,7 +6,8 @@ Usage (from the repository root, on the feature branch):
   python .ai/tmp/gate.py --test
 
 Runs `.ai/checks.sh` from origin/<integration branch in .ai/PROJECT.md>, not the branch's
-copy, so a branch can't change the checks it is judged by. Fails when the branch modifies,
+copy, so a branch can't change the checks it is judged by. The copy runs from a temp file in
+.ai/, so a script that finds the root from its own path stays in the repository. Fails when the branch modifies,
 renames or deletes a protected path; adding new files is fine. Prints `GATE: PASS` or
 `GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
 """
@@ -66,7 +67,8 @@ def gate(root, base, run=run):
     if code != 0:
         log.append(checks.rstrip())
         return f"GATE: FAIL: no .ai/checks.sh on origin/{base}", log
-    with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False, encoding="utf-8", newline="\n") as f:
+    with tempfile.NamedTemporaryFile("w", prefix="gate-", suffix=".sh", dir=Path(root) / ".ai",
+                                     delete=False, encoding="utf-8", newline="\n") as f:
         f.write(checks)
     try:
         code, _ = step(["bash", f.name])
@@ -99,6 +101,10 @@ def main(argv):
 
 
 def self_test():
+    tmp = tempfile.TemporaryDirectory()
+    root = Path(tmp.name).resolve()
+    (root / ".ai").mkdir()
+
     def fake(diff="", checks_code=0, has_checks=True):
         calls = []
 
@@ -111,29 +117,33 @@ def self_test():
             if cmd[:2] == ["git", "show"]:
                 return (0, "echo base-checks\n") if has_checks else (128, "fatal: path '.ai/checks.sh' does not exist")
             if cmd[0] == "bash":
-                # the script run is the base copy, written to a temp file, not the worktree's
-                assert Path(cmd[1]).read_text() == "echo base-checks\n" and ".ai" not in cmd[1]
+                # the base copy, not the worktree's, run from .ai/ so `dirname "$0"/..` is the root
+                script = Path(cmd[1])
+                assert script.read_text() == "echo base-checks\n" and script.name != "checks.sh"
+                assert script.resolve().parent == root / ".ai", script
                 return checks_code, "checks output"
             raise AssertionError(cmd)
         return run_, calls
 
     run_, calls = fake("A\tsrc/new.py\nM\tsrc/app.py\nA\t.github/workflows/new.yml\n")
-    verdict, log = gate(".", "dev", run_)
+    verdict, log = gate(root, "dev", run_)
     assert verdict == "GATE: PASS", verdict
     assert ["git", "show", "origin/dev:.ai/checks.sh"] in calls and "checks output" in "\n".join(log)
     for diff, hit in [("M\t.ai/checks.sh\n", "M .ai/checks.sh"),
                       ("D\t.claude/settings.json\n", "D .claude/settings.json"),
                       ("M\t.github/workflows/check.yml\n", "M .github/workflows/check.yml"),
                       ("R100\t.ai/checks.sh\tother.sh\n", "R .ai/checks.sh")]:
-        verdict, _ = gate(".", "dev", fake(diff)[0])
+        verdict, _ = gate(root, "dev", fake(diff)[0])
         assert verdict == f"GATE: FAIL: protected paths changed: {hit}", verdict
-    assert gate(".", "dev", fake("M\t.ai/checks.shx\n")[0])[0] == "GATE: PASS"
-    assert gate(".", "dev", fake(checks_code=3)[0])[0] == "GATE: FAIL: .ai/checks.sh (from origin/dev) exit 3"
-    assert gate(".", "dev", fake(has_checks=False)[0])[0] == "GATE: FAIL: no .ai/checks.sh on origin/dev"
+    assert gate(root, "dev", fake("M\t.ai/checks.shx\n")[0])[0] == "GATE: PASS"
+    assert gate(root, "dev", fake(checks_code=3)[0])[0] == "GATE: FAIL: .ai/checks.sh (from origin/dev) exit 3"
+    assert gate(root, "dev", fake(has_checks=False)[0])[0] == "GATE: FAIL: no .ai/checks.sh on origin/dev"
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / ".ai").mkdir()
         (Path(d) / ".ai/PROJECT.md").write_text("# P\nIntegration branch: `dev`\n")
         assert integration_branch(d) == "dev"
+    assert not list((root / ".ai").glob("gate-*.sh"))
+    tmp.cleanup()
     print("gate: self-test passed")
     return 0
 
