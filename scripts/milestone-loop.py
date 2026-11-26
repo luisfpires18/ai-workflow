@@ -9,6 +9,8 @@ Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed
 97% of the Codex weekly limit, runs one `claude -p` session (AI_ROLE=task), then logs to
 `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
 --dry-run prints the next task and prompt and changes nothing.
+When every task is closed, one close-out session verifies the milestone and may add fix tasks,
+which the loop then runs (at most 3 close-outs per run).
 Exit 0 when done or paused, 2 when it refuses to run.
 """
 
@@ -30,6 +32,11 @@ PROD_ENV = re.compile(r"PROD|LIVE", re.I)
 PROMPT = ("Continue #{n} from its latest handoff comment, or start it if it has none. "
           "Follow the shared workflow (WORKFLOW.md, REVIEW.md, OWNER.md). End with the PR merged "
           "after Codex ACCEPTED, or with a handoff comment on #{n} saying what is done and what is next.")
+CLOSEOUT = ("Every task of Milestone {t!r} is closed. Run the milestone close-out in WORKFLOW.md \"Milestone run\": "
+            "full check and the Milestone checks in .ai/PROJECT.md. For each defect, create a fix Issue from the "
+            "template in this Milestone and add it to its ## Tasks; do not fix it in this session. "
+            "If nothing fails, append the ## Run summary.")
+CLOSEOUTS = 3  # close-out rounds per run, so a defect that keeps coming back cannot loop forever
 
 
 def sh(cmd, env=None):
@@ -121,11 +128,11 @@ def find_pr(run, repo, n):
     return next((p for p in prs if re.search(rf"#{n}\b", f"{p.get('title')} {p.get('body')}")), None)
 
 
-def session(run, n):
+def session(run, prompt):
     """(claude JSON or None if malformed, tokens, cost in USD)."""
     env = {k: v for k, v in os.environ.items() if not PROD_ENV.search(k)}
     env["AI_ROLE"] = "task"
-    _, out = run(["claude", "-p", PROMPT.format(n=n), "--permission-mode", "bypassPermissions",
+    _, out = run(["claude", "-p", prompt, "--permission-mode", "bypassPermissions",
                   "--output-format", "json"], env=env)
     try:
         data = json.loads(out)
@@ -167,7 +174,7 @@ def loop(title, dry=False, run=sh):
         return 2
     ms = ms["number"]
     heads, misses, kinds = {}, Counter(), Counter()
-    tokens_total, cost_total = 0, 0.0
+    tokens_total, cost_total, closeouts, seen = 0, 0.0, 0, 0
     while True:
         desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
         states = {}
@@ -179,8 +186,19 @@ def loop(title, dry=False, run=sh):
 
         task = pick(parse_tasks(desc), state, stuck_issues(desc))
         if not task:
-            stop = "no startable task left"
-            break
+            stop, tasks = "no startable task left", parse_tasks(desc)
+            if closeouts and len(tasks) == seen:
+                stop = "milestone verified: close-out added no fix task"
+                break
+            if dry or closeouts >= CLOSEOUTS or any(state(n) == "open" for n, _, _ in tasks):
+                break  # open tasks left means blocked or stuck: the owner decides
+            seen = len(tasks)
+            closeouts += 1
+            _, tokens, cost = session(run, CLOSEOUT.format(t=title))
+            tokens_total, cost_total = tokens_total + tokens, cost_total + cost
+            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts} ({tokens} tok)"])
+            print(f"milestone-loop: close-out {closeouts}")
+            continue
         n = task[0]
         pct, reset = codex_usage(run)
         if pct is not None and pct >= PAUSE_AT:
@@ -195,7 +213,7 @@ def loop(title, dry=False, run=sh):
         if n not in heads:
             heads[n] = (find_pr(run, repo, n) or {}).get("headRefOid")
         print(f"milestone-loop: session for #{n} {task[1]}")
-        data, tokens, cost = session(run, n)
+        data, tokens, cost = session(run, PROMPT.format(n=n))
         tokens_total, cost_total = tokens_total + tokens, cost_total + cost
         pr = find_pr(run, repo, n)
         head = (pr or {}).get("headRefOid")
