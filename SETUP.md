@@ -120,7 +120,7 @@ Only if the tool is on that PC:
 
 ### Blender
 Usage rules: `modules/blender.md`.
-1. Script route: set `BLENDER_BIN` if Blender is not on PATH (`setx BLENDER_BIN "D:\Apps\Blender 5.2\blender.exe"`). Test: `scripts/blender.sh toolkit/blender/tests/run.py` (Blender 5.2.3 LTS).
+1. Script route: set `BLENDER_BIN` if Blender is not on PATH (`setx BLENDER_BIN "D:\Apps\Blender 5.2\blender.exe"`). Test: `bash scripts/blender.sh <script.py>` on any bpy script (Blender 5.2.3 LTS). The asset toolkit's own tests run in luisfpires18/ai-toolkits (`asset/tests/run.py`).
 2. Server: `claude mcp add --scope user blender -- uvx mcp-for-blender` (needs `uv`: `winget install --id=astral-sh.uv -e`).
 3. Add-on: `uvx mcp-for-blender install-addon`, then enable "MCP for Blender" in Preferences > Add-ons. It starts with Blender (check: 3D viewport, `N`, "MCP for Blender" tab).
 4. Do not also enable the official Blender Lab MCP add-on: same port 9876.
