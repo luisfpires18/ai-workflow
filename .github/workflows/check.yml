@@ -16,6 +16,11 @@ jobs:
       - name: Context hook self-check
         run: python3 scripts/context-hook.py --test
         working-directory: .
+      - name: Milestone loop, issue lint and gate self-checks
+        run: |
+          python3 scripts/milestone-loop.py --test
+          python3 scripts/issue-lint.py --test
+          python3 scripts/gate.py --test
       - name: Shell syntax
         run: for f in scripts/*.sh; do bash -n "$f"; done
       - name: ShellCheck
