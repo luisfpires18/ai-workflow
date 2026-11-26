@@ -21,6 +21,10 @@ jobs:
           python3 scripts/milestone-loop.py --test
           python3 scripts/issue-lint.py --test
           python3 scripts/gate.py --test
+      - name: Issue form and workflows are valid YAML
+        run: python3 -c "import sys,yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" templates/github/ISSUE_TEMPLATE/*.yml .github/workflows/*.yml
+      - name: adopt.sh copies no shared template (templates/README.md)
+        run: "! grep -nE '^ *place .*(ISSUE_TEMPLATE|PULL_REQUEST|pull_request_template|ASSET_RECORD_TEMPLATE)' scripts/adopt.sh"
       - name: Shell syntax
         run: for f in scripts/*.sh; do bash -n "$f"; done
       - name: ShellCheck

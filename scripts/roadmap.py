@@ -3,7 +3,7 @@
 
 For each milestone block it creates (or reuses) a GitHub Milestone, creates one Issue per
 task in it, then writes the milestone block and the task run order into the Milestone's
-description. Milestones are never Issues. Task ids like T3 in "**Dependency:**" lines
+description. Milestones are never Issues. Task ids like T3 under "### Dependency"
 become "#<issue>". Every task title must start with "[<PREFIX>-<NNN>]", e.g. "[RTS-001]".
 
 Usage, from the project's repository root (gh targets that repo):
@@ -16,6 +16,8 @@ import subprocess
 import sys
 
 HEADER = re.compile(r"^=== (MILESTONE|TASK) (M\d+|T\d+): (.+)$", re.M)
+# "### Dependency", blank line, value (the Task form shape), or a legacy "**Dependency:** <value>" line.
+DEP = re.compile(r"^(### Dependency[ \t]*\n(?:[ \t]*\n)*|\*\*Dependency:\*\*[ \t]*)(.*)$", re.M)
 
 
 def parse(text):
@@ -32,8 +34,8 @@ def parse(text):
         else:
             if not re.match(r"\[[A-Z][A-Z0-9-]*\d{3,}\] ", title):  # [RTS-001], [UNITY-RUNEFORGE201]
                 sys.exit(f"{ident} title must start with '[<PREFIX>-<NNN>] ', e.g. '[RTS-001] ': {title}")
-            dep = re.search(r"^\*\*Dependency:\*\*\s*(.*)$", body, re.M)
-            deps = re.findall(r"\bT\d+\b", dep.group(1)) if dep else []
+            dep = DEP.search(body)
+            deps = re.findall(r"\bT\d+\b", dep.group(2)) if dep else []
             current["tasks"].append({"id": ident, "title": title, "body": body, "deps": deps})
     ids = [t["id"] for m in milestones for t in m["tasks"]]
     if len(ids) != len(set(ids)):
@@ -67,7 +69,7 @@ def milestone_description(m, numbers):
 def task_body(t, milestone, numbers):
     body = re.sub(r"^\*\*Milestone:\*\*.*$", f"**Milestone:** {milestone}", t["body"], flags=re.M)
     deps = ", ".join(f"#{numbers[d]}" for d in t["deps"]) or "None"
-    return re.sub(r"^\*\*Dependency:\*\*.*$", f"**Dependency:** {deps}", body, flags=re.M)
+    return DEP.sub(lambda m: m.group(1) + deps, body)
 
 
 def gh(*args, stdin=None):

@@ -20,10 +20,12 @@ Users can sign in.
 A form.
 
 === TASK T2: [WEB-002] Wire login API
-**Milestone:** M1
-**Dependency:** T1
+### Dependency
 
-## Goal
+T1
+
+### Goal
+
 An API.
 """
 
@@ -33,7 +35,9 @@ assert ms[0]["tasks"][1]["deps"] == ["T1"]
 
 numbers = {"T1": 11, "T2": 12}
 body = roadmap.task_body(ms[0]["tasks"][1], "M1: Login works", numbers)
-assert "**Milestone:** M1: Login works" in body and "**Dependency:** #11" in body, body
+assert "### Dependency\n\n#11\n" in body, body
+legacy = roadmap.task_body(ms[0]["tasks"][0], "M1: Login works", numbers)
+assert "**Milestone:** M1: Login works" in legacy and "**Dependency:** None" in legacy, legacy
 
 desc = roadmap.milestone_description(ms[0], numbers)
 assert "placeholder" not in desc, desc

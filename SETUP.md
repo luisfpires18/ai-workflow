@@ -132,3 +132,13 @@ claude plugin marketplace add luisfpires18/ai-toolkits
 for m in input-router effort-optimizer model-router cache-clock handoff research-router efficient-browser-use mods savings-proof model-selector prompt-master; do claude plugin install $m@ai-toolkits; done
 ```
 To update, edit and push ai-toolkits, then `claude plugin marketplace update ai-toolkits` on each PC. Check: `claude plugin list` shows every mod enabled, and the Prompt Master button appears in a new session.
+
+## Shared templates token (once per account, not per PC)
+The `publish-templates` workflow copies `templates/github/` into the public repository `luisfpires18/.github`. It needs one secret. The owner creates it; Claude never does.
+1. GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > **Generate new token**.
+2. Name `ai-workflow templates`. Expiration: 1 year (set a reminder). Resource owner: `luisfpires18`.
+3. Repository access: **Only select repositories** > `luisfpires18/.github`.
+4. Repository permissions: **Contents: Read and write**. Leave everything else at No access (Metadata: Read-only is added automatically).
+5. Generate, copy the token, then in `luisfpires18/ai-workflow` > Settings > Secrets and variables > Actions > **New repository secret**: name `TEMPLATES_TOKEN`, value the token. Or run `gh secret set TEMPLATES_TOKEN --repo luisfpires18/ai-workflow` and paste it.
+6. Check: Actions > `publish-templates` > **Run workflow** on `main`. It ends green with "Mirror already up to date" or a new commit in `luisfpires18/.github`.
+When the token expires the workflow fails at checkout; repeat steps 1 to 5.
