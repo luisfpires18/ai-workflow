@@ -89,7 +89,7 @@ body:
     id: test-command
     attributes:
       label: Test command
-      description: 'Real commands, one per line, run from the repository root. Write `<command: ask owner>` if unknown; never invent one.'
+      description: 'Real commands, one per line, run from the repository root. Write `<command: find in repo>` if unknown; the agent takes them from the repository. Never invent one.'
       render: shell
     validations: {required: true}
   - type: textarea
