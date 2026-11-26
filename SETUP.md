@@ -126,9 +126,9 @@ Usage rules: `modules/blender.md`.
 4. Do not also enable the official Blender Lab MCP add-on: same port 9876.
 
 ## Mods (desktop app)
-Mandatory. All mods are in the private repository luisfpires18/ai-mods, one marketplace:
+Mandatory. All mods are in the luisfpires18/ai-toolkits (`mods/`), one marketplace:
 ```bash
-claude plugin marketplace add luisfpires18/ai-mods
-for m in input-router effort-optimizer model-router cache-clock handoff research-router efficient-browser-use mods savings-proof model-selector prompt-master; do claude plugin install $m@ai-mods; done
+claude plugin marketplace add luisfpires18/ai-toolkits
+for m in input-router effort-optimizer model-router cache-clock handoff research-router efficient-browser-use mods savings-proof model-selector prompt-master; do claude plugin install $m@ai-toolkits; done
 ```
-To update, edit and push ai-mods, then `claude plugin marketplace update ai-mods` on each PC. Check: `claude plugin list` shows every mod enabled, and the Prompt Master button appears in a new session.
+To update, edit and push ai-toolkits, then `claude plugin marketplace update ai-toolkits` on each PC. Check: `claude plugin list` shows every mod enabled, and the Prompt Master button appears in a new session.
