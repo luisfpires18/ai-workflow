@@ -80,7 +80,7 @@ On at session start, no manual step.
 | File-size hook | this repository at `D:/Workspace/ai-workflow` (adjust per PC) | PreToolUse in `~/.claude/settings.json`, matcher `Write\|Edit\|MultiEdit`: `python "D:/Workspace/ai-workflow/scripts/file-size-hook.py"` |
 | UI rules hook | same clone | second command in that entry: `python "D:/Workspace/ai-workflow/scripts/ui-rules-hook.py"` |
 | Milestone loop | same clone; needs `gh`, `claude` and, per repository, `.ai/checks.sh` | by hand, from the repository root on its clean integration branch: `python "D:/Workspace/ai-workflow/scripts/milestone-loop.py" "M<n>: <title>"` (test: `--test`, no network) |
-| Context hook | same clone | PreToolUse, matcher `.*`, and UserPromptSubmit: `python "D:/Workspace/ai-workflow/scripts/context-hook.py"` (warns at 30% of the model window, blocks at 35%; `AI_CONTEXT_WARN_PCT`, `AI_CONTEXT_STOP_PCT`, `AI_CONTEXT_WINDOW` tune it, `AI_CONTEXT_WARN` and `AI_CONTEXT_STOP` set absolute tokens; `AI_ROLE=master` is never blocked, only told to `/compact`) |
+| Context hook | same clone | PreToolUse, matcher `.*`, and UserPromptSubmit: `python "D:/Workspace/ai-workflow/scripts/context-hook.py"` (never blocks; `AI_ROLE=task` hands off at 30% of the model window, any other chat moves to a fresh session at 35%; `AI_CONTEXT_WARN_PCT`, `AI_CONTEXT_STOP_PCT`, `AI_CONTEXT_WINDOW` tune it, `AI_CONTEXT_WARN` and `AI_CONTEXT_STOP` set absolute tokens) |
 
 ```bash
 rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
