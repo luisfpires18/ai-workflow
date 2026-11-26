@@ -30,6 +30,7 @@ jobs:
       - name: Blender is mandatory for games
         run: |
           test -f modules/blender.md
+          test -f modules/assets.md
           grep -q 'modules/blender.md' WORKFLOW.md
           grep -q 'scripts/blender.sh" scripts/blender.sh' scripts/adopt.sh
       - name: No backticks in the review prompt (they run as commands in the unquoted heredoc)

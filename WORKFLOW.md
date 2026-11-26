@@ -107,7 +107,7 @@ Milestones are GitHub Milestones, never Issues; Issues are tasks only. A Milesto
 **Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time, schedule a one-time wake-up then (for example `CronCreate`), and resume. Usage refreshes only after the next Codex run, so trust the clock after the reset.
 
 ## Kinds
-- **Games:** one job at a time (one editor, one folder). Runs are silent (`OWNER.md`). Validate assets with the ai-toolkits CLI. Blender is mandatory: `modules/blender.md`. Renders are the evidence. Feel and fun checks go to the owner at milestone end.
+- **Games:** one job at a time (one editor, one folder). Runs are silent (`OWNER.md`). Validate assets with the ai-toolkits CLI. Blender is mandatory: `modules/blender.md`. Asset flow and registry: `modules/assets.md`. Renders are the evidence. Feel and fun checks go to the owner at milestone end.
 - **Web:** 2-3 tasks in parallel, each in its own worktree. Playwright screenshots are the evidence. A dev deploy needs no asking.
 - **Backend:** contract check and migration dry run belong in the gate. Codex always reviews data or auth work. One job per schema at a time.
 - **Other:** mostly Small. Self-tests run in CI.

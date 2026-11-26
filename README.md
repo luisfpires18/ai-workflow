@@ -4,7 +4,7 @@ One workflow for all luisfpires18 repositories: the owner writes Issues, Claude 
 
 | Path | Holds |
 |---|---|
-| `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/` | The shared rules (modules are opt-in per `.ai/PROJECT.md`; `blender` is mandatory for games) |
+| `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/` | The shared rules (modules are opt-in per `.ai/PROJECT.md`; `blender` and `assets` are mandatory for games) |
 | `SETUP.md`, `SKILLS.md` | Machine setup and the tool inventory |
 | `ROADMAP.md` | ChatGPT prompt that turns a brainstorm into Milestones and task Issues |
 | `scripts/` | `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size and UI-rules hooks |
