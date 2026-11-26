@@ -55,7 +55,7 @@ Standard tasks and Large children plan first. Run `python .ai/tmp/issue-lint.py 
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
 - Feature branch into the integration branch in `.ai/PROJECT.md`. Never change the branch strategy.
 - **Dev pushes:** `apps` web projects push to dev without asking (the owner tests in dev). Games have no dev branch.
-- **Pre-push gate:** before every push and every review, run `python .ai/tmp/gate.py`: it runs the integration branch's `.ai/checks.sh` (typecheck, lint, format, incremental build, spec load) and fails a branch that edits protected checks. Never the full build. Never push or review on a failed gate.
+- **Pre-push gate:** before every push and every review, run `python .ai/tmp/gate.py`: it runs the integration branch's `.ai/checks.sh` (typecheck, lint, format, incremental build, spec load; the branch name comes from `.ai/PROJECT.md` on the remote default branch, never the task branch) and fails a branch that edits protected checks. Never the full build. Never push or review on a failed gate.
 - **Tests:** only the filtered tests for the area touched (`.ai/PROJECT.md` "Tests for a task"). No full suite or build per task; check the PR's GitHub Actions instead. The full suite runs in "Milestone run".
 - A push of only docs, workflow files or editor/agent settings skips the gate and tests; the report says so in one line.
 - Report each verification level separately (compile, tests, runtime, visual, packaged build). One never proves another.
