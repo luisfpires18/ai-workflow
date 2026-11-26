@@ -126,12 +126,9 @@ Usage rules: `modules/blender.md`.
 4. Do not also enable the official Blender Lab MCP add-on: same port 9876.
 
 ## Mods (desktop app)
-Mandatory. `<repo>` is this repository's full path.
-
-| Mod | Install |
-|---|---|
-| Model selector | `claude plugin marketplace add <repo>/mods/claude-model-selector`, then `claude plugin install model-selector@claude-model-selector` |
-| Token-saving mods (`input-router`, `effort-optimizer`, `model-router`, `cache-clock`, `handoff`, `research-router`, `efficient-browser-use`, `mods`, `savings-proof`) | `claude plugin marketplace add <repo>/mods/token-saving-mods`, then `claude plugin install <name>@token-saving-mods` for each |
-| Prompt Master | `claude plugin marketplace add <repo>/mods/prompt-master`, then `claude plugin install prompt-master@prompt-master` |
-
-To update a mod, copy the newer folder over `mods/<name>` without its `.claude/` folders (`.gitignore` excludes them) and commit. Check: `claude plugin list` shows every mod enabled, and the Prompt Master button appears in a new session.
+Mandatory. All mods are in the private repository luisfpires18/ai-mods, one marketplace:
+```bash
+claude plugin marketplace add luisfpires18/ai-mods
+for m in input-router effort-optimizer model-router cache-clock handoff research-router efficient-browser-use mods savings-proof model-selector prompt-master; do claude plugin install $m@ai-mods; done
+```
+To update, edit and push ai-mods, then `claude plugin marketplace update ai-mods` on each PC. Check: `claude plugin list` shows every mod enabled, and the Prompt Master button appears in a new session.
