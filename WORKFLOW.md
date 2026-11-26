@@ -54,6 +54,7 @@ Standard tasks and Large children plan first. Run `python .ai/tmp/issue-lint.py 
 ## Implement
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
 - Feature branch into the integration branch in `.ai/PROJECT.md`. Never change the branch strategy.
+- Cut it from a freshly fetched base: `git fetch origin <integration branch> && git switch -c <task branch> origin/<integration branch>`. Never from a local or stale copy.
 - **Dev pushes:** `apps` web projects push to dev without asking (the owner tests in dev). Games have no dev branch.
 - **Pre-push gate:** before every push and every review, run `python .ai/tmp/gate.py`: it runs the integration branch's `.ai/checks.sh` (typecheck, lint, format, incremental build, spec load; the branch name comes from `.ai/PROJECT.md` on the remote default branch, never the task branch) and fails a branch that edits protected checks. Never the full build. Never push or review on a failed gate.
 - **Tests:** only the filtered tests for the area touched (`.ai/PROJECT.md` "Tests for a task"). No full suite or build per task; check the PR's GitHub Actions instead. The full suite runs in "Milestone run".
