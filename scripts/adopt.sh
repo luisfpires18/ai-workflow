@@ -57,7 +57,9 @@ PY
     place "$preset_settings" .claude/settings.json
   fi
 fi
-grep -qxF '.ai/tmp/' .gitignore 2>/dev/null || { echo '.ai/tmp/' >> .gitignore; added+=(".gitignore: .ai/tmp/"); }
+for entry in .ai/tmp/ '.ai/gate-*.sh'; do
+  grep -qxF "$entry" .gitignore 2>/dev/null || { echo "$entry" >> .gitignore; added+=(".gitignore: $entry"); }
+done
 
 git add -A
 git commit -qm "Adopt the shared ai-workflow ($PRESET preset)"

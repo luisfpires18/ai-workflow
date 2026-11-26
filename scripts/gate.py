@@ -5,10 +5,11 @@ Usage (from the repository root, on the feature branch):
   python .ai/tmp/gate.py
   python .ai/tmp/gate.py --test
 
-Runs `.ai/checks.sh` from origin/<integration branch in .ai/PROJECT.md>, not the branch's
-copy, so a branch can't change the checks it is judged by. The copy runs from a temp file in
-.ai/, so a script that finds the root from its own path stays in the repository. Fails when the branch modifies,
-renames or deletes a protected path; adding new files is fine. Prints `GATE: PASS` or
+Runs `.ai/checks.sh` from origin/<integration branch>, not the branch's copy. The integration
+branch name comes from `.ai/PROJECT.md` on the remote's default branch, never the branch's copy,
+so a branch can't change the checks it is judged by or point the gate at other ones.
+The copy runs from a temp file in .ai/, so a script that finds the root from its own path stays in the repository.
+Fails when the branch modifies, renames or deletes a protected path; adding new files is fine. Prints `GATE: PASS` or
 `GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
 """
 
@@ -26,13 +27,15 @@ def run(cmd, cwd):
     return res.returncode, res.stdout + res.stderr
 
 
-def integration_branch(root):
-    try:
-        text = (Path(root) / ".ai/PROJECT.md").read_text(encoding="utf-8")
-    except OSError:
+def integration_branch(root, run=run):
+    """The branch named in `.ai/PROJECT.md` on origin's default branch, or None."""
+    code, out = run(["git", "ls-remote", "--symref", "origin", "HEAD"], root)
+    default = re.search(r"^ref: refs/heads/(\S+)\s+HEAD$", out, re.M)
+    if code != 0 or not default or run(["git", "fetch", "-q", "origin", default.group(1)], root)[0] != 0:
         return None
+    code, text = run(["git", "show", "FETCH_HEAD:.ai/PROJECT.md"], root)
     m = re.search(r"^Integration branch: `([^`]+)`", text, re.M)
-    return m.group(1) if m else None
+    return m.group(1) if code == 0 and m else None
 
 
 def protected_changes(name_status):
@@ -90,7 +93,7 @@ def main(argv):
     root = Path.cwd()
     base = integration_branch(root)
     if not base:
-        print("GATE: FAIL: no integration branch in .ai/PROJECT.md (run from the repository root)")
+        print("GATE: FAIL: no integration branch in .ai/PROJECT.md on origin's default branch")
         return 1
     verdict, log = gate(root, base)
     out = root / ".ai/tmp/gate.log"
@@ -98,6 +101,45 @@ def main(argv):
     out.write_text("\n".join(log + [verdict]) + "\n", encoding="utf-8")
     print(verdict)
     return 0 if verdict == "GATE: PASS" else 1
+
+
+def redirect_test():
+    """Real git: a task branch that names a weak pushed branch as its base is still judged by the default branch's."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:  # git objects are read-only on Windows
+        origin, work = Path(d) / "origin.git", Path(d) / "work"
+
+        def git(*args):
+            code, out = run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], work)
+            assert code == 0, out
+
+        def push(branch, base, checks=None):
+            (work / ".ai/PROJECT.md").write_text(f"Integration branch: `{base}`\n")
+            if checks:
+                (work / ".ai/checks.sh").write_text(checks, newline="\n")
+            git("checkout", "-qB", branch)
+            git("add", ".ai/PROJECT.md", ".ai/checks.sh")
+            git("commit", "-q", "--allow-empty", "-m", branch)
+            git("push", "-q", "origin", branch)
+
+        (work / ".ai").mkdir(parents=True)
+        assert run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], d)[0] == 0
+        git("init", "-q", "-b", "main")
+        git("remote", "add", "origin", str(origin))
+        push("main", "main", "exit 7\n")
+        push("weak", "weak", "exit 0\n")
+        git("checkout", "-q", "main")
+        push("task", "weak")  # edits PROJECT.md only, so no protected path changes
+
+        def verdict():
+            return run([sys.executable, str(Path(__file__).resolve())], work)
+
+        code, out = verdict()
+        assert code == 1 and "(from origin/main) exit 7" in out, out
+        push("dev", "dev", "exit 8\n")
+        push("main", "dev", "exit 7\n")
+        git("checkout", "-q", "task")
+        code, out = verdict()
+        assert code == 1 and "(from origin/dev) exit 8" in out, out
 
 
 def self_test():
@@ -138,11 +180,8 @@ def self_test():
     assert gate(root, "dev", fake("M\t.ai/checks.shx\n")[0])[0] == "GATE: PASS"
     assert gate(root, "dev", fake(checks_code=3)[0])[0] == "GATE: FAIL: .ai/checks.sh (from origin/dev) exit 3"
     assert gate(root, "dev", fake(has_checks=False)[0])[0] == "GATE: FAIL: no .ai/checks.sh on origin/dev"
-    with tempfile.TemporaryDirectory() as d:
-        (Path(d) / ".ai").mkdir()
-        (Path(d) / ".ai/PROJECT.md").write_text("# P\nIntegration branch: `dev`\n")
-        assert integration_branch(d) == "dev"
     assert not list((root / ".ai").glob("gate-*.sh"))
+    redirect_test()
     tmp.cleanup()
     print("gate: self-test passed")
     return 0
