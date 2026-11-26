@@ -1,53 +1,36 @@
 # ai-workflow
 
-One workflow for all of luisfpires18's repositories: the owner plans and writes Issues, Claude Code implements, Codex reviews (read-only), and Claude merges on Codex's ACCEPTED, with a hard cap of 15 reviews per PR.
+One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only, and Claude merges on ACCEPTED (review cap: 3 rounds, 5 for high risk). Change a rule here once; every repository reads the current version at its next session.
 
 | Path | Holds |
 |---|---|
-| `WORKFLOW.md` | Roles, authorization, implement, handoff, review, close-out |
-| `REVIEW.md` | How the Codex review runs, the verdict block, counting and failures |
-| `OWNER.md` | The owner's preferences for every project |
-| `SETUP.md` | Everything installed on the main PC, where it lives, and the commands to reproduce it on another PC |
-| `skills/` | Copies of installed skills that have no public source, for `SETUP.md` |
-| `SKILLS.md` | Inventory of Claude plugins, skills and MCP servers, with status and safety notes |
-| `scripts/session.sh` | Lets one Claude session hold a repository folder at a time |
-| `scripts/file-size-hook.py` | Claude Code hook that blocks an edit taking a code file past 500 lines |
-| `scripts/ui-rules-hook.py` | Claude Code hook that blocks UI edits until the session has read the repository's UI rules doc |
-| `scripts/review.sh` | Runs one Codex review of a PR and posts it |
-| `scripts/sync-preset.sh` | Merges the current preset into a repository's `.claude/settings.json` as a reviewed PR (run after any plugin install) |
-| `scripts/adopt.sh` | Adds these files to a repository on a branch and opens a draft PR |
-| `presets/` | Per-engine `.claude/settings.json` that turns off other engines' plugins |
-| `modules/` | Rules a repository opts into from its `.ai/PROJECT.md`; `blender` is mandatory for games |
-| `toolkit/blender/` | Shared Blender Python (geometry, materials, renders, FBX export, validation) that game repositories pin by commit; see its `README.md` |
-| `templates/` | `CLAUDE.md`, `.ai/` files and GitHub task Issue and PR templates, and `MILESTONE.md` (a Milestone description) |
-| `ROADMAP.md` | Prompt to paste into ChatGPT so a roadmap brainstorm ends in Issues in the template format |
+| `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/` | The shared rules (modules are opt-in per `.ai/PROJECT.md`; `blender` and `assets` are mandatory for games) |
+| `SETUP.md`, `SKILLS.md` | Machine setup and the tool inventory |
+| `ROADMAP.md` | ChatGPT prompt that turns a brainstorm into Milestones and task Issues |
+| `scripts/` | `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size and UI-rules hooks |
+| `presets/` | Per-engine `.claude/settings.json` |
+| `templates/` | `CLAUDE.md`, `.ai/` files, Issue and PR templates, `MILESTONE.md`, asset licence registry |
+| `skills/`, `mods/` | Copies of skills with no public source; desktop app mods |
+| `toolkit/blender/` | Shared Blender Python that games pin by commit (see its `README.md`) |
 
 ## Adopt in a repository
 ```bash
 bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
 ```
-It never overwrites existing files, except that it merges the preset into an existing `.claude/settings.json` (every plugin that is on in the preset is forced on; other entries only fill gaps); the draft PR lists what it skipped. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and the repository rules in `CLAUDE.md`, and move project rules out of any old `.ai/WORKFLOW.md` before deleting it.
+It never overwrites files. It merges the preset into an existing `.claude/settings.json` (plugins on in the preset are forced on) and lists what it skipped in the draft PR. Game presets also add the [asset licence registry](templates/licences/assets/README.md). Then fill in `.ai/PROJECT.md`, `.ai/STATE.md` and `CLAUDE.md`, and move rules out of any old `.ai/WORKFLOW.md` before deleting it.
 
-Game presets (Unity, Godot, Unreal and RPG Maker) also include the [asset licence and provenance registry](templates/licences/assets/README.md) under `licences/assets/`. The adoption PR reports any existing registry files it skipped. Existing game repositories can adopt the template through their own reviewed migration.
-
-## Requirements
-- `gh` signed in with access to this repository.
-- Codex CLI installed and signed in with ChatGPT (`codex login`).
-- `ffmpeg` on PATH for video evidence.
-
-## Changing a rule
-Edit it here, once. Every repository reads the current version at the start of each session.
+Requires `gh` (signed in), Codex CLI (`codex login`) and `ffmpeg` on PATH.
 
 ## Prompts
 | Say | What happens |
 |---|---|
-| `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and checks everything on a new PC (`SETUP.md` steps) |
-| `Run milestone M<n>.` | Claude works through every open task Issue in that GitHub Milestone unattended |
-| `Codex usage?` | Runs `review.sh --usage`: plan usage and the weekly reset time |
-| `Status of milestone M<n>.` | Tasks done, in review, blocked, and the next one |
-| `Start #<issue>.` | One task through the full flow: branch, implement, test, report, Codex review, merge |
-| `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` on that PR and acts on the verdict |
-| `Sync presets to all repos.` | Runs `scripts/sync-preset.sh` for every repository: one reviewed PR each |
-| `Adopt ai-workflow in <repo> with the <preset> preset.` | Runs `scripts/adopt.sh`, then finishes the migration by hand (CLAUDE.md, PROJECT.md, old WORKFLOW.md) |
+| `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and checks everything |
+| `Run milestone M<n>.` | Works through every open task Issue in that Milestone unattended |
+| `Status of milestone M<n>.` | Done, in review, blocked, next |
+| `Start #<issue>.` | One task through the full flow |
+| `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` and acts on the verdict |
+| `Codex usage?` | `review.sh --usage`: plan usage and weekly reset |
+| `Sync presets to all repos.` | `scripts/sync-preset.sh` per repository, one reviewed PR each |
+| `Adopt ai-workflow in <repo> with the <preset> preset.` | `scripts/adopt.sh`, then the manual migration |
 | `I installed <plugin/skill/MCP>; record it.` | Updates `SKILLS.md`, `SETUP.md` and the presets |
-| `Change the shared rule: <rule>.` | Edits this repository; every project picks it up in its next session |
+| `Change the shared rule: <rule>.` | Edits this repository |
