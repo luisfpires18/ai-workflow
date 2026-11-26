@@ -60,6 +60,7 @@ class Fake:
         self.prs, self.sessions, self.comments, self.claude_calls, self.patches = {}, list(sessions), [], [], 0
         self.usage = f"CODEX USAGE: 5h 10%, week {week}%\nCODEX WEEK RESETS: 2026-12-01T00:00:00Z (epoch 1)\n"
         self.branch, self.dirty = branch, dirty
+        self.closeouts, self.closeout = 0, lambda f: (0, json.dumps({"usage": {}}))  # default: milestone passes
 
     def __call__(self, cmd, env=None):
         c = list(cmd)
@@ -95,11 +96,14 @@ class Fake:
             assert env["AI_ROLE"] == "task" and c[3:] == ["--permission-mode", "bypassPermissions", "--output-format", "json"]
             assert not any(ml.PROD_ENV.search(k) for k in env), "production env leaked"
             self.claude_calls.append(c)
+            if "close-out" in c[2]:
+                self.closeouts += 1
+                return self.closeout(self)
             return self.sessions.pop(0)(self, int(re.search(r"#(\d+)", c[2])[1]))
         raise AssertionError(f"unexpected command: {c}")
 
     def log(self):
-        return [re.sub(r"^- \S+ ", "", ln) for ln in ml.run_log(self.desc)]
+        return [re.sub(r"^- \S+ ", "", ln) for ln in ml.run_log(self.desc) if " close-out " not in ln]
 
 
 def go(fake, **kw):
@@ -144,6 +148,29 @@ def self_test():
         assert fake.states[1] == "closed" and fake.log() == ["#1 done PR #11 merged (125 tok)"], fake.log()
         assert "done" in ml.section(fake.desc, "Run summary") and "$0.50" in fake.desc
         assert fake.desc.startswith(DESC.rstrip()), "rest of the description must stay"
+
+        assert fake.closeouts == 1 and "close-out 1" in ml.section(fake.desc, "Run log")
+        assert "milestone verified" in ml.section(fake.desc, "Run summary")
+
+        # close-out finds a defect: adds fix task #4, the loop runs it, then a second close-out passes
+        fake = Fake({1: "closed", 2: "closed", 3: "closed", 4: "open"}, [merge])
+        def add_fix(f):
+            f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + "\n1. #4 [WEB-004] Fix (depends on: None)")
+            f.closeout = lambda f: (0, "{}")
+            return 0, "{}"
+        fake.closeout = add_fix
+        fake.prs = {}
+        assert go(fake) == 0 and fake.closeouts == 2 and fake.states[4] == "closed", fake.log()
+
+        # a defect that keeps coming back stops after 3 close-outs
+        fake = Fake({1: "closed", 2: "closed", 3: "closed"}, [merge] * 5)
+        def again(f):
+            k = 4 + f.closeouts
+            f.states[k] = "open"
+            f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + f"\n1. #{k} [WEB-00{k}] Fix (depends on: None)")
+            return 0, "{}"
+        fake.closeout = again
+        assert go(fake) == 0 and fake.closeouts == 3, fake.log()
 
         # progress then done on the same Issue
         fake = Fake({1: "open", 2: "closed", 3: "closed"}, [push, merge])

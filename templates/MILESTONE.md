@@ -12,6 +12,8 @@ Run in this order. A task starts only when its dependency is merged; closed Issu
 1. #<issue> [<PREFIX>-001] <short outcome> (depends on: None)
 1. #<issue> [<PREFIX>-002] <short outcome> (depends on: #<issue>)
 
+<!-- No "final verification" task: the close-out (WORKFLOW.md "Milestone run") verifies and adds fix tasks itself. -->
+
 ## Owner checks at milestone end
 - [ ] <manual check the owner does once every task is merged, or "None">
 

@@ -24,7 +24,8 @@ Plugins not listed are disabled for this repository in `.claude/settings.json` (
 - Build: `<command>`
 - Pre-push gate: `.ai/checks.sh` (run by `scripts/gate.py`)
 - Tests for a task: `<filtered test command>`
-- Full check: `<command>`, run <when>
+- Full check: `<command>`, run at milestone close-out
+- Milestone checks: <close-out checks beyond the full check, e.g. save/load regression, Windows dev export; or "None">
 
 ## Tool preconditions
 <e.g. Unity editor closed before batch tests; or "None">

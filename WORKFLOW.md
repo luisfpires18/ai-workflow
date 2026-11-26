@@ -103,6 +103,7 @@ Milestones are GitHub Milestones, never Issues; Issues are tasks only. A Milesto
 - Owner checks inside a task are deferred to the milestone end. They never block a task; each PR lists them.
 - A stuck task, a Codex cap, DECLINED, a scope change or a real blocker halts only that task. Report it on its Issue and continue with the next independent task.
 - Full test suite and build: once after the last task merges (for about 8+ tasks, also at the midpoint). Post results, failures included.
+- **Close-out (no final task Issue):** when every task in "Tasks" is closed, the master runs the full check and the "Milestone checks" in `.ai/PROJECT.md` (e.g. save/load regression, dev export). Each defect becomes a fix Issue from the template, added to this Milestone's "Tasks"; the Milestone authorizes it, and it runs like any task. Repeat until a close-out adds no fix (the loop stops after 3). Owners add tasks at any time; the close-out always runs last.
 - No startable task left: append "## Run summary" to the Milestone description (done, blocked and why, TBD decisions, one checklist of owner checks), say it in chat, and stop. Closing the Milestone or starting another needs the owner.
 
 **Codex limit pause:** at 97% or more of the weekly limit, start no new task (finish the current one if its review passed). Post a pause note with the reset time, schedule a one-time wake-up then (for example `CronCreate`), and resume. Usage refreshes only after the next Codex run, so trust the clock after the reset.
