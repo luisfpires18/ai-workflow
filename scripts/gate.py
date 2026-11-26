@@ -9,6 +9,7 @@ Runs `.ai/checks.sh` from origin/<integration branch>, not the branch's copy. Th
 branch name comes from `.ai/PROJECT.md` on the remote's default branch, never the branch's copy,
 so a branch can't change the checks it is judged by or point the gate at other ones.
 The copy runs from a temp file in .ai/, so a script that finds the root from its own path stays in the repository.
+Fails when the branch lacks the base's last `.ai/checks.sh` commit (cut from a stale base: rebase onto it).
 Fails when the branch modifies, renames or deletes a protected path; adding new files is fine. Prints `GATE: PASS` or
 `GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
 """
@@ -80,6 +81,9 @@ def gate(root, base, run=run):
     if code != 0:
         log.append(checks.rstrip())
         return f"GATE: FAIL: no .ai/checks.sh on origin/{base}", log
+    code, last = step(["git", "log", "-1", "--format=%H", ref, "--", ".ai/checks.sh"])
+    if code != 0 or step(["git", "merge-base", "--is-ancestor", last.strip(), "HEAD"])[0] != 0:
+        return f"GATE: FAIL: stale base: HEAD lacks origin/{base}'s .ai/checks.sh commit; rebase onto origin/{base}", log
     with tempfile.NamedTemporaryFile("w", prefix="gate-", suffix=".sh", dir=Path(root) / ".ai",
                                      delete=False, encoding="utf-8", newline="\n") as f:
         f.write(checks)
@@ -132,7 +136,7 @@ def redirect_test():
             git("checkout", "-qB", branch)
             git("add", ".ai/PROJECT.md", ".ai/checks.sh")
             git("commit", "-q", "--allow-empty", "-m", branch)
-            git("push", "-q", "origin", branch)
+            git("push", "-qf", "origin", branch)
 
         (work / ".ai").mkdir(parents=True)
         assert run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], d)[0] == 0
@@ -151,6 +155,10 @@ def redirect_test():
         push("dev", "dev", "exit 8\n")
         push("main", "dev", "exit 7\n")
         git("checkout", "-q", "task")
+        code, out = verdict()  # task was cut before dev's checks commit
+        assert code == 1 and "stale base" in out, out
+        git("checkout", "-qB", "task", "refs/remotes/origin/dev")
+        push("task", "weak")
         code, out = verdict()
         assert code == 1 and "(from origin/dev) exit 8" in out, out
         # a pushed tag named like the default branch must not stand in for it
@@ -170,7 +178,7 @@ def self_test():
     root = Path(tmp.name).resolve()
     (root / ".ai").mkdir()
 
-    def fake(diff="", checks_code=0, has_checks=True):
+    def fake(diff="", checks_code=0, has_checks=True, stale=False):
         calls = []
 
         def run_(cmd, cwd):
@@ -179,6 +187,11 @@ def self_test():
                 return 0, ""
             if cmd[:2] == ["git", "diff"]:
                 return 0, diff
+            if cmd[:2] == ["git", "log"]:
+                return 0, "abc123\n"
+            if cmd[:2] == ["git", "merge-base"]:
+                assert cmd[3:] == ["abc123", "HEAD"], cmd
+                return (1 if stale else 0), ""
             if cmd[:2] == ["git", "show"]:
                 return (0, "echo base-checks\n") if has_checks else (128, "fatal: path '.ai/checks.sh' does not exist")
             if cmd[0] == "bash":
@@ -203,6 +216,7 @@ def self_test():
     assert gate(root, "dev", fake("M\t.ai/checks.shx\n")[0])[0] == "GATE: PASS"
     assert gate(root, "dev", fake(checks_code=3)[0])[0] == "GATE: FAIL: .ai/checks.sh (from origin/dev) exit 3"
     assert gate(root, "dev", fake(has_checks=False)[0])[0] == "GATE: FAIL: no .ai/checks.sh on origin/dev"
+    assert gate(root, "dev", fake(stale=True)[0])[0].startswith("GATE: FAIL: stale base:")
     assert not list((root / ".ai").glob("gate-*.sh"))
     redirect_test()
     tmp.cleanup()
