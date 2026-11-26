@@ -82,7 +82,7 @@ Every task step (plan, implement, fix) runs as a subagent: Agent tool, `general-
 - **Models:** `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` when `issue-lint.py` names it or the owner asks.
 - **Brief:** Issue or PR number, tier, risk, Milestone (if any), what done looks like. Return a short report.
 - **Folder:** the dispatching session claims the folder and releases it at close-out; subagents do not. One subagent at a time per folder.
-- **Context limit:** `scripts/context-hook.py` warns at 30% and blocks at 35% of the model window. At the block the subagent commits and pushes WIP, posts a handoff comment on the PR with **Done / Left / Next / Open findings**, and returns. Long tasks are expected; there is no limit on handoffs.
+- **Context limit:** `scripts/context-hook.py` never blocks. At 30% of the model window a task (`AI_ROLE=task`) commits and pushes WIP, posts a handoff comment on the PR with **Done / Left / Next / Open findings**, and returns. Long tasks are expected; there is no limit on handoffs.
 - **Next subagent:** the master starts a new one on the same PR while there is progress since the last handoff (new commits, or more checks passing). No progress over 2 consecutive handoffs means stuck: note it on the Issue and skip to the next independent task.
 - **Self-split:** if the Left list has parts that can each be verified alone, the subagent creates child Issues from the template (`scripts/roadmap.py --create`), links them on the parent, and continues with the first.
 - **Status line** per subagent: `Running #<issue> - <title> (<step>, <model>)`, then `Done #<issue> - <step>: <result>` or `Stopped #<issue> - <step>: <reason>`. Keep the task list current (`update_plan` or `TodoWrite`): one line per task, with its state.
@@ -98,7 +98,7 @@ Milestones are GitHub Milestones, never Issues; Issues are tasks only. A Milesto
 4. Check GitHub: PR merged, or stop note. Confirm the merged PR includes `.ai/STATE.md`. Close the task Issue if merged.
 5. Append one line to the Run log (task, result, PR, handoffs). Go to step 1.
 
-- **Master memory is GitHub.** The Run log is the record; after `/compact` or a restart the master re-reads it. The master is exempt from the context hard stop (`AI_ROLE=master`) and runs `/compact` at 35%. For long or overnight runs `scripts/milestone-loop.py` is a script master with no context. Both read the same Run log, so they can be swapped mid-milestone.
+- **Master memory is GitHub.** The Run log is the record; after `/compact` or a restart the master re-reads it. At 35% the master (`AI_ROLE=master`), like any interactive chat, writes its handoff to the Run log and continues in a fresh session (`/compact` if it cannot start one). For long or overnight runs `scripts/milestone-loop.py` is a script master with no context. Both read the same Run log, so they can be swapped mid-milestone.
 - Owner checks inside a task are deferred to the milestone end. They never block a task; each PR lists them.
 - A stuck task, a Codex cap, DECLINED, a scope change or a real blocker halts only that task. Report it on its Issue and continue with the next independent task.
 - Full test suite and build: once after the last task merges (for about 8+ tasks, also at the midpoint). Post results, failures included.
