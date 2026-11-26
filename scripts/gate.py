@@ -27,13 +27,22 @@ def run(cmd, cwd):
     return res.returncode, res.stdout + res.stderr
 
 
-def integration_branch(root, run=run):
+def fetch(branch):
+    """(command, full ref). Full names on both sides, so a pushed tag with the same short name is never read."""
+    ref = f"refs/remotes/origin/{branch}"
+    return ["git", "fetch", "-q", "--no-tags", "origin", f"+refs/heads/{branch}:{ref}"], ref
+
+
+def integration_branch(root):
     """The branch named in `.ai/PROJECT.md` on origin's default branch, or None."""
     code, out = run(["git", "ls-remote", "--symref", "origin", "HEAD"], root)
     default = re.search(r"^ref: refs/heads/(\S+)\s+HEAD$", out, re.M)
-    if code != 0 or not default or run(["git", "fetch", "-q", "origin", default.group(1)], root)[0] != 0:
+    if code != 0 or not default:
         return None
-    code, text = run(["git", "show", "FETCH_HEAD:.ai/PROJECT.md"], root)
+    command, ref = fetch(default.group(1))
+    if run(command, root)[0] != 0:
+        return None
+    code, text = run(["git", "show", f"{ref}:.ai/PROJECT.md"], root)
     m = re.search(r"^Integration branch: `([^`]+)`", text, re.M)
     return m.group(1) if code == 0 and m else None
 
@@ -60,13 +69,14 @@ def gate(root, base, run=run):
         log.append(f"$ {' '.join(cmd)}  (exit {code})\n{out.rstrip()}")
         return code, out
 
-    if step(["git", "fetch", "-q", "origin", base])[0] != 0:
+    command, ref = fetch(base)
+    if step(command)[0] != 0:
         return f"GATE: FAIL: git fetch origin {base} failed", log
-    code, diff = step(["git", "diff", "--name-status", f"origin/{base}...HEAD"])
+    code, diff = step(["git", "diff", "--name-status", f"{ref}...HEAD"])
     if code != 0:
         return f"GATE: FAIL: git diff against origin/{base} failed", log
     protected = protected_changes(diff)
-    code, checks = run(["git", "show", f"origin/{base}:.ai/checks.sh"], root)
+    code, checks = run(["git", "show", f"{ref}:.ai/checks.sh"], root)
     if code != 0:
         log.append(checks.rstrip())
         return f"GATE: FAIL: no .ai/checks.sh on origin/{base}", log
@@ -93,7 +103,8 @@ def main(argv):
     root = Path.cwd()
     base = integration_branch(root)
     if not base:
-        print("GATE: FAIL: no integration branch in .ai/PROJECT.md on origin's default branch")
+        print("GATE: FAIL: cannot read the integration branch from .ai/PROJECT.md on origin's default branch "
+              "(origin unreachable, or the line is missing)")
         return 1
     verdict, log = gate(root, base)
     out = root / ".ai/tmp/gate.log"
@@ -109,7 +120,9 @@ def redirect_test():
         origin, work = Path(d) / "origin.git", Path(d) / "work"
 
         def git(*args):
-            code, out = run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], work)
+            config = ["user.name=t", "user.email=t@example.invalid", "commit.gpgsign=false", "tag.gpgsign=false",
+                      "core.hooksPath=no-hooks"]
+            code, out = run(["git", *(a for c in config for a in ("-c", c)), *args], work)
             assert code == 0, out
 
         def push(branch, base, checks=None):
@@ -140,6 +153,16 @@ def redirect_test():
         git("checkout", "-q", "task")
         code, out = verdict()
         assert code == 1 and "(from origin/dev) exit 8" in out, out
+        # a pushed tag named like the default branch must not stand in for it
+        git("tag", "main", "origin/weak")
+        git("push", "-q", "origin", "refs/tags/main")
+        code, out = verdict()
+        assert code == 1 and "(from origin/dev) exit 8" in out, out
+        # nor a tag named like the tracking ref, on a commit that weakens the checks
+        push("task", "weak", "exit 0\n")
+        git("tag", "origin/dev")
+        code, out = verdict()
+        assert code == 1 and "protected paths changed: M .ai/checks.sh" in out, out
 
 
 def self_test():
@@ -170,7 +193,7 @@ def self_test():
     run_, calls = fake("A\tsrc/new.py\nM\tsrc/app.py\nA\t.github/workflows/new.yml\n")
     verdict, log = gate(root, "dev", run_)
     assert verdict == "GATE: PASS", verdict
-    assert ["git", "show", "origin/dev:.ai/checks.sh"] in calls and "checks output" in "\n".join(log)
+    assert ["git", "show", "refs/remotes/origin/dev:.ai/checks.sh"] in calls and "checks output" in "\n".join(log)
     for diff, hit in [("M\t.ai/checks.sh\n", "M .ai/checks.sh"),
                       ("D\t.claude/settings.json\n", "D .claude/settings.json"),
                       ("M\t.github/workflows/check.yml\n", "M .github/workflows/check.yml"),
