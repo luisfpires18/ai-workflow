@@ -37,7 +37,7 @@ Risk is high for data loss, auth, saves, networking, payments, migrations, secre
 ## Issue scope and authorization
 The active Issue is the source of truth. A Small task's PR body quotes the owner's request as its scope.
 - **One Issue, one PR** into the integration branch named in `.ai/PROJECT.md`. Split only when one diff would be too large to review, and say on the Issue how and why. Never bundle another Issue's work.
-- **Investigation or planning Issue:** authorizes the inspection and the plan it asks for, as a design doc in a draft PR for Codex. Open choices go under "TBD" or "Owner decision". No implementation, commits or pushes unless it says so.
+- **Investigation or planning Issue:** authorizes the inspection and the plan it asks for, as a design doc in a draft PR for Codex. Settle open choices without the owner: take facts (commands, paths, versions) from the repository, and pick a sensible default for the rest (seeds, names, values). Record each choice and its reason in the plan. "Owner decision" is only for items on the "Owner needed" list. No implementation, commits or pushes unless it says so.
 - **Implementation Issue:** starts only on the owner's word. That covers the whole delivery: branch, commits, draft PR, evidence, Codex review, in-scope fixes, merge on ACCEPTED. Do not re-ask for these steps unless the Issue withholds them.
 - **Small task:** the request is the authorization. Same flow; review with `AI_SESSION=<id> bash .ai/tmp/review.sh <PR> none`.
 - **Unclear scope or a real blocker:** finish the independent authorized work, publish findings and the exact decision needed, ask only that.
@@ -136,7 +136,7 @@ The verdict decides:
 - **NEED CHANGES:** authorizes the listed in-scope corrections. Make them, verify, push, report, re-review.
 - **DECLINED:** stop and report to the owner.
 
-**Cap: 3 rounds per PR, 5 for high risk.** The same finding (same issue at the same location) unresolved after 2 consecutive rounds: escalate to the owner at once. At the cap without ACCEPTED: stop, report the full history, and wait (in a milestone run, mark stuck and move on).
+**Cap: 5 rounds per PR, 10 for high risk.** The same finding (same issue at the same location) unresolved after 2 consecutive rounds: escalate to the owner at once. At the cap without ACCEPTED: stop, report the full history, and wait (in a milestone run, mark stuck and move on).
 
 When Sonnet implemented, Claude also runs one read-only Opus review of the diff after Codex's first verdict. The stricter verdict applies. Opus does not count toward the cap. A correction that changes scope, deploys or starts another task is never made from a verdict; report it.
 

@@ -1,6 +1,6 @@
 # Codex review
 
-Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Set `RISK=high` for high-risk work: the cap is then 5 rounds, not 3. Codex is the reviewer; Claude never writes or edits the verdict.
+Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Set `RISK=high` for high-risk work: the cap is then 10 rounds, not 5. Codex is the reviewer; Claude never writes or edits the verdict.
 
 ## Run
 From the repository root, on the PR's pushed head branch:
@@ -14,7 +14,7 @@ bash .ai/tmp/review.sh --usage        # Codex plan usage and the weekly reset ti
 
 Run it in the background (about a minute, longer with media). Effort defaults to `low`; `.ai/PROJECT.md` "Review overrides" may change it. `.ai/tmp/` must be in `.gitignore`.
 
-Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached (3 rounds, 5 with `RISK=high`), `30` three failed runs, `2` setup error (the message says what to fix).
+Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached (5 rounds, 10 with `RISK=high`), `30` three failed runs, `2` setup error (the message says what to fix).
 
 ## What the script does
 1. Refuses if another live session holds the folder, if `gh` or `codex` is missing, or if the local branch differs from the PR head on origin.
