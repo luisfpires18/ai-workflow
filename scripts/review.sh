@@ -11,6 +11,10 @@ EFFORT=${3:-low}
 MODEL=gpt-6.1-sol # Sol Light: reviews (was gpt-6-luna; owner direction 2026-11-27)
 CAP=5 # rounds per PR; RISK=high gets 10
 [ "${RISK:-}" = high ] && CAP=10
+# TERRA_GRANT=<n>: extra rounds Terra (gpt-6.1-terra) granted for this PR; the owner's direction of 2026-11-27. Logged on the review.
+TERRA_GRANT=${TERRA_GRANT:-0}
+case "$TERRA_GRANT" in ''|*[!0-9]*) echo "TERRA_GRANT must be a number" >&2; exit 2 ;; esac
+CAP=$((CAP + TERRA_GRANT))
 ATTEMPTS=3
 RUN_LIMIT=900 # seconds per Codex run; a hung run becomes a failed run instead of blocking
 MARK='<!-- codex-review -->'
@@ -66,7 +70,7 @@ pr_diff() { # pr_diff [git diff options]
 done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select(startswith(\"$MARK\"))] | length")
 round=$((done_rounds + 1))
 if [ "$round" -gt "$CAP" ]; then
-  echo "CAP REACHED: $done_rounds Codex reviews already on PR #$PR. Stop and report to the owner."
+  echo "CAP REACHED: $done_rounds Codex reviews already on PR #$PR (cap $CAP, Terra grant $TERRA_GRANT). Stop and report to the owner."
   exit 20
 fi
 
