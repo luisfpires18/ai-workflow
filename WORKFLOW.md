@@ -139,6 +139,9 @@ Roadmap and milestones: GitHub Issues as named in `.ai/PROJECT.md`. Approved tas
 ## Model and effort
 Use the cheapest setting that does the task well. Do not ask the owner to switch models for routine work. The Codex review model and effort are fixed in `REVIEW.md`.
 
+### Codex questions go to Terra
+When a step would stop for an owner decision (scope, design, which option to take), ask Codex instead: `codex exec -m gpt-6.1-terra -c model_reasoning_effort="medium" -s read-only`, with the question, the options and the relevant files. Record the answer and its reason in the PR or Issue. Write the owner only when `OWNER.md` says so. Owner direction of 2026-11-27.
+
 ### Routing to cheaper models
 - The main chat never changes model. Route work through subagents (the `Agent` tool with `model`), never through new sessions; a subagent runs inside the current turn and returns one report.
 - `haiku`: searches, log and test-output digests, mechanical edits to one or two files. `sonnet`: routine code changes in one area. Keep design, combat or save logic, review fixes and changes across three or more files in the main chat. Use `opus` or `fable` only when a cheaper agent fails twice or the step is design-heavy.

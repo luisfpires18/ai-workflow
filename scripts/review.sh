@@ -8,7 +8,7 @@ set -euo pipefail
 PR=${1:?usage: review.sh <PR> <ISSUE> [effort]  |  review.sh --usage}
 ISSUE=${2:-none} # no Issue: the PR body states the scope
 EFFORT=${3:-low}
-MODEL=gpt-6-luna
+MODEL=gpt-6.1-sol # Sol Light: reviews; the owner's choice of 2026-11-27 (was gpt-6-luna)
 CAP=15
 ATTEMPTS=3
 RUN_LIMIT=900 # seconds per Codex run; a hung run becomes a failed run instead of blocking

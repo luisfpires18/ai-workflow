@@ -2,7 +2,7 @@
 
 Apply in every repository unless its `.ai/PROJECT.md` says otherwise. Project-specific rules (names, test policy) stay in that project.
 
-- **Do the authorized steps; don't ask again.** If the Issue, a start instruction or a Codex ACCEPTED already covers a step, do it. Ask only for decisions the workflow reserves to the owner.
+- **Do the authorized steps; don't ask again.** If the Issue, a start instruction or a Codex ACCEPTED already covers a step, do it. Decisions the workflow would send to the owner go to Codex (`gpt-6.1-terra`, effort `medium`) first, as set in `WORKFLOW.md`. Ask the owner only for production releases, deleting data, branches, releases or evidence, and when Terra cannot settle the question.
 - **Codex ACCEPTED means merge** into the integration branch, even when that deploys a dev site: the owner tests on dev and approves each production release.
 - **Keep checks proportionate.** During a task, run only the tests for the area you touched. Full suites and builds run at the end of a milestone unless the project says otherwise.
 - **No performance measurement until asked.** No profiling, frame-time tables or memory budgets in early milestones.

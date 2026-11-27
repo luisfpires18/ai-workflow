@@ -41,7 +41,7 @@ codex login                      # Sign in with ChatGPT
 ```
 Codex defaults (`~/.codex/config.toml`):
 ```toml
-model = "gpt-6-luna"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 ```
 Reviews set their own model and effort in `scripts/review.sh`.
