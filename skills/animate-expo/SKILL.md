@@ -224,7 +224,7 @@ Then the frame budget is 8ms, not 16. This is also why a UI-thread animation mat
 
 ## Recipes
 
-For ready-to-build implementations — press feedback, drag-to-dismiss sheet, swipe-to-delete, collapsing header, list entrances, keyboard-synced UI, tab indicator, screen transitions — see [RECIPES.md](RECIPES.md). Load it whenever the request matches one; start from the recipe rather than from a blank file.
+For ready-to-build implementations — press feedback, drag-to-dismiss sheet, swipe-to-delete, collapsing header, list entrances, keyboard-synced UI, tab indicator, screen transitions — see [RECIPES.md](RECIPES.md) and [RECIPES-2.md](RECIPES-2.md). Load it whenever the request matches one; start from the recipe rather than from a blank file.
 
 ## Never Ship
 

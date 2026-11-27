@@ -1,0 +1,124 @@
+# Source of truth: luisfpires18/ai-workflow templates/github/. Published to luisfpires18/.github; never edit a copy.
+# Each field label becomes a "### <label>" heading in the Issue body. scripts/issue-lint.py reads those headings,
+# so renaming a label means changing issue-lint.py and the TASK block in ROADMAP.md in the same PR.
+name: Task
+description: One approved task for Claude to implement and Codex to review. One task, one outcome, one PR.
+title: "[<PREFIX>-<NNN>] <short outcome>"
+labels: [agent-ready]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write so Claude can implement and verify this from the Issue alone. Never leave a gap for it to guess: put anything undecided under **Open questions** with a recommendation.
+        Set the Issue's **Milestone** in the sidebar. A Small change (one or two files, obvious) needs no Issue: see "Task size" in `WORKFLOW.md`.
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      options: [Implementation, Investigation/plan only]
+    validations: {required: true}
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: Standard = plan first, then implement. Large = split into child Issues first.
+      options: [Standard, Large]
+    validations: {required: true}
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      description: High if it touches save data, networking, security, auth, payments or migrations. Decides Codex review (`WORKFLOW.md` "Review").
+      options: [Low, Medium, High]
+    validations: {required: true}
+  - type: input
+    id: dependency
+    attributes:
+      label: Dependency
+      description: Issues that must be merged first.
+      placeholder: "#12, #13 or None"
+    validations: {required: true}
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One or two sentences. What is true when this is done.
+    validations: {required: true}
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this exists, files and docs to follow, what a merge deploys, related Issues. Or None.
+    validations: {required: true}
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behavior
+      description: What happens today, stated so the gap is checkable. Or None for new work.
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What happens instead, stated so the gap is checkable.
+    validations: {required: true}
+  - type: textarea
+    id: in-scope
+    attributes:
+      label: In scope
+      description: Files, folders or behaviors this task may change. One per line.
+      value: "- "
+    validations: {required: true}
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope (do NOT touch)
+      description: What must not change. One per line.
+      value: "- "
+    validations: {required: true}
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: 'One box per observable result. Never "it works". Keep the tests box or replace it with "No tests: docs only".'
+      value: |
+        - [ ]
+        - [ ] Tests added or updated for the touched behavior, asserting observable output.
+    validations: {required: true}
+  - type: textarea
+    id: test-command
+    attributes:
+      label: Test command
+      description: 'Real commands, one per line, run from the repository root. Write `<command: find in repo>` if unknown; the agent takes them from the repository. Never invent one. For the repository checks, write `python .ai/tmp/gate.py`, not `bash .ai/checks.sh`.'
+      render: shell
+    validations: {required: true}
+  - type: textarea
+    id: test-result
+    attributes:
+      label: Expected result
+      description: What each command must show, and evidence to attach (screenshots, video scenarios), or None.
+    validations: {required: true}
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions already made
+      description: Names, values, libraries and references fixed during planning, so Claude does not re-decide them. Or None.
+    validations: {required: true}
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Existing behavior to preserve, limits, things to avoid. Or None.
+      value: "- No unsolicited refactor.\n"
+    validations: {required: true}
+  - type: textarea
+    id: hints
+    attributes:
+      label: Hints
+      description: Optional. Where to look first, helpers to reuse, similar past PRs.
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions
+      description: Anything undecided, each with a recommendation. Or None.
+    validations: {required: true}

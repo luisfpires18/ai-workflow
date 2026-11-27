@@ -8,8 +8,9 @@ set -euo pipefail
 PR=${1:?usage: review.sh <PR> <ISSUE> [effort]  |  review.sh --usage}
 ISSUE=${2:-none} # no Issue: the PR body states the scope
 EFFORT=${3:-low}
-MODEL=gpt-6.1-sol # Sol Light: reviews; the owner's choice of 2026-11-27 (was gpt-6-luna)
-CAP=15
+MODEL=gpt-6.1-sol # Sol Light: reviews (was gpt-6-luna; owner direction 2026-11-27)
+CAP=5 # rounds per PR; RISK=high gets 10
+[ "${RISK:-}" = high ] && CAP=10
 ATTEMPTS=3
 RUN_LIMIT=900 # seconds per Codex run; a hung run becomes a failed run instead of blocking
 MARK='<!-- codex-review -->'
@@ -40,7 +41,9 @@ PY
 [ "$PR" = --usage ] && { codex_usage; exit 0; }
 
 # The folder belongs to one session at a time (scripts/session.sh). Refuse to run for another session.
-if [ -f .ai/tmp/session.lock ] && [ -n "${AI_SESSION:-}" ] && [ "$(cut -d' ' -f1 .ai/tmp/session.lock)" != "$AI_SESSION" ]; then
+# A lock untouched for 7200 s is abandoned, matching STALE in session.sh.
+if [ -f .ai/tmp/session.lock ] && [ -n "${AI_SESSION:-}" ] && [ "$(cut -d' ' -f1 .ai/tmp/session.lock)" != "$AI_SESSION" ] \
+   && [ $(( $(date +%s) - $(cut -d' ' -f2 .ai/tmp/session.lock) )) -lt 7200 ]; then
   die "this folder is held by session $(cut -d' ' -f1 .ai/tmp/session.lock); see scripts/session.sh"
 fi
 command -v gh >/dev/null || die "gh not found"
@@ -73,7 +76,12 @@ rm -rf "$dir" "$media"
 mkdir -p "$dir" "$media"
 gh pr view "$PR" --json title,body,comments,reviews,headRefName,headRefOid > "$dir/pr.json"
 pr_diff > "$dir/pr.diff"
+# No code diff yet: a plan PR. Codex then reviews the plan in the PR body, not code it cannot find.
+plan_only=0
+[ -s "$dir/pr.diff" ] || plan_only=1
+issue_ref="Issue #$ISSUE"
 if [ "$ISSUE" = none ]; then
+  issue_ref="the scope note (no Issue: the PR body states the scope)"
   echo '{"note":"No Issue: owner-directed PR. The PR body states the scope."}' > "$dir/issue.json"
 else
   gh issue view "$ISSUE" --json title,body,comments > "$dir/issue.json"
@@ -121,23 +129,37 @@ done
 has_media=$(grep -c '^- ' "$media/index.md" || true)
 
 milestone_line=""
-[ -n "${MILESTONE_RUN:-}" ] && milestone_line="This PR is part of milestone run #$MILESTONE_RUN. Acceptance criteria that need the owner (owner review, acceptance or playtest) are deferred to the milestone end: do not block on them. Check that the PR lists them as deferred owner checks; require that list if it is missing. Review everything else as usual."
+[ -n "${MILESTONE_RUN:-}" ] && milestone_line="This PR is part of the milestone run "$MILESTONE_RUN". Acceptance criteria that need the owner (owner review, acceptance or playtest) are deferred to the milestone end: do not block on them. Check that the PR lists them as deferred owner checks; require that list if it is missing. Review everything else as usual."
 media_line="There is no evidence media for this PR."
 [ "$has_media" -gt 0 ] && media_line="Evidence media is listed in $media/index.md with absolute paths; video frames are in the listed _frames folders. View every image with your view_image tool, passing its absolute path. Do not use computer use, a browser or any other app to open images: view_image reads local files directly. Check each image against the PR's claims. Videos are sampled frames only."
 
+if [ "$plan_only" = 1 ]; then
+  review_items="- Plan: the PR body is the implementation plan for the Issue; there is no code diff yet. Check that it covers the Issue's scope and acceptance criteria, names concrete steps, files and checks, and respects the approval boundaries. Also apply REVIEW.md \"Plan-only PRs\". Do not require code or test results.
+- Scope: nothing outside the Issue in the plan, nothing required missing.
+- Earlier review comments on this PR: are their required changes done?"
+else
+  review_items="- Correctness of the changed code, including edge cases and failure paths.
+- Scope: nothing outside the Issue, nothing required missing.
+- Tests: the checks .ai/PROJECT.md requires for a task, and whether the reported results support the claims.
+- Earlier review comments on this PR: are their required changes done?
+- File size (WORKFLOW.md \"Keep files small\"): a code or markup file this PR creates or grows past 500 lines is a required change; one near 300 lines that grew in this PR should be split. Markdown, generated, vendored and lock files (including skills/ and mods/) are exempt."
+  # Frontend checks only when the diff touches web source files outside vendored folders, so other PRs review as before.
+  if grep -iE '^diff --git a/.* b/.*\.(tsx|jsx|ts|js|mjs|vue|svelte|razor|cshtml|css|scss)$' "$dir/pr.diff" | grep -qvE ' b/(mods|skills)/'; then
+    review_items="$review_items
+- Frontend components (each changed file that renders UI: .tsx, .jsx, .vue, .svelte, .razor and similar): the WORKFLOW.md rule \"Reuse before you build\" (search the shared component locations in .ai/PROJECT.md \"Shared code\" for an existing component that should have been reused or extended with a prop or variant; flag near-duplicates and forks), the same shared layout and components as other screens of the same kind, props and state (no derived state copied into state, stable list keys, effects with correct dependencies and cleanup), loading, empty and error states, and accessibility (labels, roles, keyboard focus).
+- Frontend code outside components (hooks, utilities, stores, API clients, formatters, constants, types): duplicates of an existing helper or hook, hook rules (hooks called only at the top level of components or other hooks), async correctness (unhandled rejections, race conditions, requests not cancelled on unmount), side effects at import time, and types that match the API they describe. Ignore .ts/.js files that do not run in the browser; review those under correctness only."
+  fi
+fi
 prompt=$(cat <<EOF
 You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
 Read the shared workflow in .ai/tmp/review/: WORKFLOW.md, REVIEW.md, OWNER.md, and the modules in
 .ai/tmp/review/modules/ that .ai/PROJECT.md lists (module NAME is the file modules/NAME.md). Then read .ai/PROJECT.md and the state file it names (.ai/STATE.md unless PROJECT.md says otherwise, for example a root STATE.md).
-Read PR #$PR from .ai/tmp/review/pr.json (body, all comments) and .ai/tmp/review/pr.diff, and Issue #$ISSUE from
+Read PR #$PR from .ai/tmp/review/pr.json (body, all comments) and .ai/tmp/review/pr.diff, and $issue_ref from
 .ai/tmp/review/issue.json, including its scope and approval boundaries. The checked-out branch is the PR's head.
 $media_line
 
 Review the PR against the Issue:
-- Correctness of the changed code, including edge cases and failure paths.
-- Scope: nothing outside the Issue, nothing required missing.
-- Tests: the checks .ai/PROJECT.md requires for a task, and whether the reported results support the claims.
-- Earlier review comments on this PR: are their required changes done?
+$review_items
 State for each check whether you inspected code, viewed media, relied on a reported result, or executed something.
 If you could not read a file you needed, say so and do not give a verdict.
 $milestone_line

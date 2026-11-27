@@ -9,7 +9,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Roadmap script self-check
         run: python3 scripts/roadmap_test.py
+      - name: File-size hook self-check
+        run: python3 scripts/file-size-hook.py --test
+      - name: UI rules hook self-check
+        run: python3 scripts/ui-rules-hook.py --test
+      - name: Context hook self-check
+        run: python3 scripts/context-hook.py --test
         working-directory: .
+      - name: Milestone loop, issue lint and gate self-checks
+        run: |
+          python3 scripts/milestone-loop.py --test
+          python3 scripts/issue-lint.py --test
+          python3 scripts/gate.py --test
+      - name: Issue form and workflows are valid YAML
+        run: python3 -c "import sys,yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" templates/github/ISSUE_TEMPLATE/*.yml .github/workflows/*.yml
+      - name: adopt.sh copies no shared template (templates/README.md)
+        run: "! grep -nE '^ *place .*(ISSUE_TEMPLATE|PULL_REQUEST|pull_request_template|ASSET_RECORD_TEMPLATE)' scripts/adopt.sh"
       - name: Shell syntax
         run: for f in scripts/*.sh; do bash -n "$f"; done
       - name: ShellCheck
@@ -26,6 +41,7 @@ jobs:
       - name: Blender is mandatory for games
         run: |
           test -f modules/blender.md
+          test -f modules/assets.md
           grep -q 'modules/blender.md' WORKFLOW.md
           grep -q 'scripts/blender.sh" scripts/blender.sh' scripts/adopt.sh
       - name: No backticks in the review prompt (they run as commands in the unquoted heredoc)

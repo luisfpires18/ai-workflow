@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Turn a roadmap file (see ROADMAP.md) into GitHub Issues.
 
-For each milestone block it creates (or reuses) a GitHub Milestone, a tracker Issue,
-and one Issue per task, then fills the tracker's task list with the real numbers.
-Task ids like T3 in "**Dependency:**" lines become "#<issue>".
+For each milestone block it creates (or reuses) a GitHub Milestone, creates one Issue per
+task in it, then writes the milestone block and the task run order into the Milestone's
+description. Milestones are never Issues. Task ids like T3 under "### Dependency"
+become "#<issue>". Every task title must start with "[<PREFIX>-<NNN>]", e.g. "[RTS-001]".
 
 Usage, from the project's repository root (gh targets that repo):
     python <ai-workflow>/scripts/roadmap.py roadmap.md            # dry run: prints what it would create
@@ -15,6 +16,8 @@ import subprocess
 import sys
 
 HEADER = re.compile(r"^=== (MILESTONE|TASK) (M\d+|T\d+): (.+)$", re.M)
+# "### Dependency", blank line, value (the Task form shape), or a legacy "**Dependency:** <value>" line.
+DEP = re.compile(r"^(### Dependency[ \t]*\n(?:[ \t]*\n)*|\*\*Dependency:\*\*[ \t]*)(.*)$", re.M)
 
 
 def parse(text):
@@ -29,8 +32,10 @@ def parse(text):
         elif current is None:
             sys.exit(f"{ident} comes before any MILESTONE block")
         else:
-            dep = re.search(r"^\*\*Dependency:\*\*\s*(.*)$", body, re.M)
-            deps = re.findall(r"\bT\d+\b", dep.group(1)) if dep else []
+            if not re.match(r"\[[A-Z][A-Z0-9-]*\d{3,}\] ", title):  # [RTS-001], [UNITY-RUNEFORGE201]
+                sys.exit(f"{ident} title must start with '[<PREFIX>-<NNN>] ', e.g. '[RTS-001] ': {title}")
+            dep = DEP.search(body)
+            deps = re.findall(r"\bT\d+\b", dep.group(2)) if dep else []
             current["tasks"].append({"id": ident, "title": title, "body": body, "deps": deps})
     ids = [t["id"] for m in milestones for t in m["tasks"]]
     if len(ids) != len(set(ids)):
@@ -47,24 +52,24 @@ def parse(text):
     return milestones
 
 
-def tracker_tasks(m, numbers):
-    lines = ["## Tasks", "Run in this order. A task starts only when its dependency is merged."]
+def milestone_tasks(m, numbers):
+    lines = ["## Tasks", "Run in this order. A task starts only when its dependency is merged; closed Issues are done."]
     for t in m["tasks"]:
         deps = ", ".join(f"#{numbers[d]}" for d in t["deps"]) or "None"
-        lines.append(f"- [ ] #{numbers[t['id']]} {t['title']} (depends on: {deps})")
+        lines.append(f"1. #{numbers[t['id']]} {t['title']} (depends on: {deps})")
     return "\n".join(lines)
 
 
-def tracker_body(m, numbers):
+def milestone_description(m, numbers):
     # The milestone block may carry its own "## Tasks" placeholder; the generated list replaces it.
     body = re.sub(r"## Tasks\n.*?(?=\n## |\Z)", "", m["body"], flags=re.S).strip()
-    return f"{body}\n\n{tracker_tasks(m, numbers)}\n"
+    return f"{body}\n\n{milestone_tasks(m, numbers)}\n"
 
 
-def task_body(t, tracker, numbers):
-    body = re.sub(r"^\*\*Tracker:\*\*.*$", f"**Tracker:** #{tracker}", t["body"], flags=re.M)
+def task_body(t, milestone, numbers):
+    body = re.sub(r"^\*\*Milestone:\*\*.*$", f"**Milestone:** {milestone}", t["body"], flags=re.M)
     deps = ", ".join(f"#{numbers[d]}" for d in t["deps"]) or "None"
-    return re.sub(r"^\*\*Dependency:\*\*.*$", f"**Dependency:** {deps}", body, flags=re.M)
+    return DEP.sub(lambda m: m.group(1) + deps, body)
 
 
 def gh(*args, stdin=None):
@@ -75,9 +80,10 @@ def gh(*args, stdin=None):
 
 
 def ensure_milestone(title):
+    """Returns the Milestone's number, creating it if needed."""
     existing = json.loads(gh("api", "repos/{owner}/{repo}/milestones?state=all&per_page=100"))
-    if not any(m["title"] == title for m in existing):
-        gh("api", "repos/{owner}/{repo}/milestones", "-f", f"title={title}")
+    found = next((m["number"] for m in existing if m["title"] == title), None)
+    return found or json.loads(gh("api", "repos/{owner}/{repo}/milestones", "-f", f"title={title}"))["number"]
 
 
 def ensure_label(name):
@@ -90,32 +96,28 @@ def new_issue(title, body, milestone, label):
 
 
 def main():
-    if len(sys.argv) < 2:
+    files = [a for a in sys.argv[1:] if a != "--create"]
+    if len(files) != 1 or files[0].startswith("-"):
         sys.exit(__doc__)
-    milestones = parse(open(sys.argv[1], encoding="utf-8").read())
+    milestones = parse(open(files[0], encoding="utf-8").read())
     create = "--create" in sys.argv
     if create:
-        ensure_label("milestone")
         ensure_label("agent-ready")
     numbers, fake = {}, iter(range(1, 10**6))
     for m in milestones:
         title = f"{m['id']}: {m['title']}"
-        if create:
-            ensure_milestone(title)
-            tracker = new_issue(title, "Filling in tasks...", title, "milestone")
-        else:
-            tracker = next(fake)
-        print(f"Milestone '{title}': tracker #{tracker}")
+        number = ensure_milestone(title) if create else None
+        print(f"Milestone '{title}'")
         for t in m["tasks"]:
             numbers[t["id"]] = next(fake) if not create else None
-            body = task_body(t, tracker, numbers)
+            body = task_body(t, title, numbers)
             if create:
                 numbers[t["id"]] = new_issue(t["title"], body, title, "agent-ready")
             print(f"  {t['id']} -> #{numbers[t['id']]} {t['title']}")
         if create:
-            gh("issue", "edit", str(tracker), "--body-file", "-", stdin=tracker_body(m, numbers))
+            gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/milestones/{number}", "-f", f"description={milestone_description(m, numbers)}")
         else:
-            print("  " + tracker_tasks(m, numbers).replace("\n", "\n  "))
+            print("  " + milestone_tasks(m, numbers).replace("\n", "\n  "))
     if not create:
         print("\nDry run only. Re-run with --create to make these on GitHub.")
 

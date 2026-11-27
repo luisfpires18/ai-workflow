@@ -23,13 +23,17 @@ place() { # place <source> <destination>
 place "$here/templates/CLAUDE.md" CLAUDE.md
 place "$here/templates/.ai/PROJECT.md" .ai/PROJECT.md
 place "$here/templates/.ai/STATE.md" .ai/STATE.md
-place "$here/templates/.github/ISSUE_TEMPLATE/task.md" .github/ISSUE_TEMPLATE/task.md
-place "$here/templates/.github/ISSUE_TEMPLATE/milestone.md" .github/ISSUE_TEMPLATE/milestone.md
-place "$here/templates/.github/PULL_REQUEST_TEMPLATE.md" .github/PULL_REQUEST_TEMPLATE.md
+place "$here/templates/.ai/checks.sh" .ai/checks.sh
+# Issue, PR and asset-record templates are never copied: GitHub serves them from luisfpires18/.github (templates/README.md).
+own_templates=()
+for f in .github/ISSUE_TEMPLATE .github/PULL_REQUEST_TEMPLATE.md .github/pull_request_template.md \
+         PULL_REQUEST_TEMPLATE.md docs/PULL_REQUEST_TEMPLATE.md licences/assets/ASSET_RECORD_TEMPLATE.md; do
+  if [ -e "$f" ]; then own_templates+=("$f"); fi
+done
 case "$PRESET" in
   unity|godot|unreal|rpgmaker)
     place "$here/templates/licences/assets/README.md" licences/assets/README.md
-    place "$here/templates/licences/assets/ASSET_RECORD_TEMPLATE.md" licences/assets/ASSET_RECORD_TEMPLATE.md
+    place "$here/templates/assets.md" assets.md
     place "$here/scripts/blender.sh" scripts/blender.sh
     ;;
 esac
@@ -53,7 +57,9 @@ PY
     place "$preset_settings" .claude/settings.json
   fi
 fi
-grep -qxF '.ai/tmp/' .gitignore 2>/dev/null || { echo '.ai/tmp/' >> .gitignore; added+=(".gitignore: .ai/tmp/"); }
+for entry in .ai/tmp/ '.ai/gate-*.sh'; do
+  grep -qxF "$entry" .gitignore 2>/dev/null || { echo "$entry" >> .gitignore; added+=(".gitignore: $entry"); }
+done
 
 git add -A
 git commit -qm "Adopt the shared ai-workflow ($PRESET preset)"
@@ -66,5 +72,9 @@ git push -qu origin chore/adopt-ai-workflow
   echo; echo "## Still to do"
   echo "- Fill in \`.ai/PROJECT.md\` and \`.ai/STATE.md\`, and the repository rules in \`CLAUDE.md\`."
   echo "- Move project rules out of any old \`.ai/WORKFLOW.md\`, then delete it."
+  [ ${#own_templates[@]} -eq 0 ] || {
+    echo "- Delete this repository's own template copies, or the shared ones in luisfpires18/.github never apply:"
+    printf -- '  - `%s`\n' "${own_templates[@]}"
+  }
 } > "$work/body.md"
 gh pr create --draft --base "$base" --title "Adopt the shared ai-workflow" --body-file "$work/body.md"

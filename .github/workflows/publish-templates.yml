@@ -1,0 +1,37 @@
+# Mirrors templates/github/ into luisfpires18/.github, which GitHub uses as the default Issue and PR
+# templates for every repository of the account that has none of its own (private ones too).
+# Needs secret TEMPLATES_TOKEN: a fine-grained token with Contents read and write on luisfpires18/.github only.
+name: publish-templates
+on:
+  push:
+    branches: [main]
+    paths: [templates/github/**, .github/workflows/publish-templates.yml]
+  workflow_dispatch:
+concurrency: publish-templates
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: luisfpires18/.github
+          token: ${{ secrets.TEMPLATES_TOKEN }}
+          path: mirror
+      - name: Replace the mirror's .github folder with templates/github
+        run: |
+          rm -rf mirror/.github
+          mkdir -p mirror/.github
+          cp -R templates/github/. mirror/.github/
+          cat > mirror/README.md <<'EOF'
+          # Generated. Do not edit.
+          Source: `templates/github/` in luisfpires18/ai-workflow. Its `publish-templates` workflow overwrites this repository on every push to main.
+          EOF
+      - name: Commit and push if anything changed
+        working-directory: mirror
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "Mirror already up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Publish templates from ai-workflow ${GITHUB_SHA::7}"
+          git push

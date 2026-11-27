@@ -12,18 +12,20 @@ Users can sign in.
 ## Open questions
 - None
 
-=== TASK T1: Add login form
-**Tracker:** M1
+=== TASK T1: [WEB-001] Add login form
+**Milestone:** M1
 **Dependency:** None
 
 ## Goal
 A form.
 
-=== TASK T2: Wire login API
-**Tracker:** M1
-**Dependency:** T1
+=== TASK T2: [WEB-002] Wire login API
+### Dependency
 
-## Goal
+T1
+
+### Goal
+
 An API.
 """
 
@@ -32,15 +34,20 @@ assert [t["id"] for t in ms[0]["tasks"]] == ["T1", "T2"]
 assert ms[0]["tasks"][1]["deps"] == ["T1"]
 
 numbers = {"T1": 11, "T2": 12}
-body = roadmap.task_body(ms[0]["tasks"][1], 10, numbers)
-assert "**Tracker:** #10" in body and "**Dependency:** #11" in body, body
+body = roadmap.task_body(ms[0]["tasks"][1], "M1: Login works", numbers)
+assert "### Dependency\n\n#11\n" in body, body
+legacy = roadmap.task_body(ms[0]["tasks"][0], "M1: Login works", numbers)
+assert "**Milestone:** M1: Login works" in legacy and "**Dependency:** None" in legacy, legacy
 
-tracker = roadmap.tracker_body(ms[0], numbers)
-assert "placeholder" not in tracker, tracker
-assert "- [ ] #12 Wire login API (depends on: #11)" in tracker, tracker
-assert "## Open questions" in tracker and tracker.index("## Open questions") < tracker.index("## Tasks")
+desc = roadmap.milestone_description(ms[0], numbers)
+assert "placeholder" not in desc, desc
+assert "1. #12 [WEB-002] Wire login API (depends on: #11)" in desc, desc
+assert "## Open questions" in desc and desc.index("## Open questions") < desc.index("## Tasks")
 
-for bad in ["=== TASK T1: x\n", "=== MILESTONE M1: m\n=== TASK T2: b\n**Dependency:** T1\n"]:
+assert roadmap.parse("=== MILESTONE M1: m\n=== TASK T1: [UNITY-RUNEFORGE201] x\n")
+for bad in ["=== TASK T1: [WEB-001] x\n",
+            "=== MILESTONE M1: m\n=== TASK T2: [WEB-002] b\n**Dependency:** T1\n",
+            "=== MILESTONE M1: m\n=== TASK T1: no prefix\n"]:
     try:
         roadmap.parse(bad)
     except SystemExit:

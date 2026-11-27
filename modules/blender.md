@@ -1,33 +1,26 @@
 # Module: Blender
 
-Mandatory route for 3D work in every game repository; optional elsewhere. Each game repository lists the `blender` MCP and `scripts/blender.sh` under "Skills" in `.ai/PROJECT.md`. Use the MCP when its server is running; otherwise use `scripts/blender.sh` only and say so in the report. Never stop to ask the owner to start Blender. Both routes are installed per machine (`SETUP.md`).
+Mandatory route for 3D work in every game repository; optional elsewhere. Each game lists the `blender` MCP and `scripts/blender.sh` under "Skills" in `.ai/PROJECT.md`. Both are installed per machine (`SETUP.md`). Use the MCP when its server is running; otherwise use `scripts/blender.sh` only and say so in the report. Never stop to ask the owner to start Blender.
 
-## MCP or script
-| | Blender MCP (`blender` server) | Python script (`scripts/blender.sh`) |
-|---|---|---|
-| What runs | Claude sends Python to a Blender that is already open, through the MCP add-on (TCP `localhost:9876`) | A new headless Blender runs one `.py` file and exits |
-| Sees the scene | Yes: object summaries, viewport screenshots, thumbnails, API and manual search | Only what the script prints or renders to disk |
-| Reproducible | No: each call changes live state; nothing records it | Yes: the file is the record; rerun gives the same result |
-| Needs | Blender open, add-on server started, online access allowed | Nothing open; works in CI and batch jobs |
-| Use for | Inspecting, debugging, quick looks, checking a render, asking "what is in this file" | Building assets, batch export, validation, anything that must be rerun |
+## The script builds, the MCP looks
+- **`scripts/blender.sh`:** a headless Blender runs one `.py` file and exits. Reproducible, works in CI. Use it to build, batch export, validate, and anything that must be rerun. Shared helpers (meshes, materials, renders, FBX export, validation) are the `asset` package in luisfpires18/ai-toolkits; `asset/README.md` there says how to pin a tag (for example `asset-v0.7.0`) and import them.
+- **`blender` MCP** (ahujasid add-on, TCP `localhost:9876`): sends Python to an open Blender and sees the scene and viewport. Live state, not recorded. Use it to inspect, debug and check renders.
 
-Shared helpers for those scripts (mesh construction, materials, reference renders, FBX export, validation) live in `toolkit/blender/`; its `README.md` says how a repository pins and imports them.
-
-Rule: the script builds, the MCP looks. Write modelling as numbered bpy scripts in `<asset>/build/NN_<phase>.py` (pattern from the `blender-image-to-3d` skill). Each script opens the master `.blend`, deletes what it owns, rebuilds it and saves, so a rerun is safe. In a live MCP session, run the same file with `exec(open(path).read())` instead of pasting new code, then inspect the result with the MCP tools.
+Write modelling as numbered bpy scripts in `<asset>/build/NN_<phase>.py` (the `blender-image-to-3d` pattern). Each opens the master `.blend`, deletes what it owns, rebuilds and saves, so reruns are safe. In an MCP session, run the same file with `exec(open(path).read())` instead of pasting new code, then inspect.
 
 ## Better models
-- **Look before you code.** Blender 5.x changed APIs. Use `search_api_docs` / `get_python_api_docs` (MCP) before writing an unfamiliar call.
-- **Scale and orientation first.** Metres, real-world sizes, transforms applied, origin at the base, -Y forward and +Z up (the glTF exporter converts to +Y up).
-- **Silhouette before detail.** Block out primitives, render from the reference camera at gameplay pixel size, compare, fix proportions. Add detail only after the silhouette passes.
-- **Evidence each step.** After every phase, render (`render_thumbnail_to_path`, `get_screenshot_of_area_as_image`, or `review_render.py`) and compare against the reference. Viewport impressions do not pass a gate. Small steps beat one big generation.
-- **Modifiers over destructive edits.** Mirror, Bevel, Solidify, Subdivision, Weighted Normal; keep them live while building, apply at export.
-- **Clean topology.** Quads on anything that deforms; no non-manifold edges, loose verts or doubles (merge by distance); recalculate normals outside; shade auto smooth by angle.
-- **Budgets.** State a triangle budget per asset class before modelling and check it in validation.
-- **UVs and materials.** Unwrap every mesh, keep texel density consistent, use only Principled BSDF with image textures so glTF exports them. Bake high-poly detail to normal maps instead of exporting it.
-- **Validate and round-trip.** Check tris, manifold, applied scale, names and materials; export GLB; reimport into an empty scene and compare.
-- **Generated meshes.** A Meshy or other AI mesh is a starting point: remesh or decimate, fix scale and origin, redo UVs where needed, then run the same validation.
+- **Check the API.** Blender 5.x changed APIs; look up unfamiliar calls in the Python API reference.
+- **Scale and orientation first:** metres, real sizes, transforms applied, origin at the base, -Y forward, +Z up (the glTF exporter converts to +Y up).
+- **Silhouette before detail:** block out primitives, render from the reference camera at gameplay pixel size, fix proportions, then add detail.
+- **Evidence each step:** after every phase, render (MCP screenshot or `review_render.py`) and compare to the reference. Viewport impressions pass no gate.
+- **Modifiers over destructive edits** (Mirror, Bevel, Solidify, Subdivision, Weighted Normal): live while building, applied at export.
+- **Clean topology:** quads where it deforms; no non-manifold edges, loose verts or doubles; normals outside; auto smooth by angle.
+- **Budgets:** set a triangle budget per asset class first and check it in validation.
+- **UVs and materials:** unwrap every mesh, consistent texel density, Principled BSDF with image textures only; bake high-poly detail to normal maps.
+- **Validate and round-trip:** tris, manifold, applied scale, names, materials; export GLB, reimport into an empty scene, compare.
+- **Generated meshes** (Meshy or other AI) are a start: remesh or decimate, fix scale and origin, redo UVs, then validate the same way.
 
 ## Safety
-- The MCP add-on runs any Python Claude sends, unsandboxed. Save the file before a session; keep personal data off the machine's open files.
-- Blender asks for "Allow Online Access" before the add-on server can start. That is the owner's choice in Preferences > System. Pass `--online-mode` to a headless run only if the owner has allowed online access.
-- Port 9876 is also the default of the community `blender-mcp` (ahujasid). Install only one.
+- The MCP add-on runs any Python Claude sends, unsandboxed. Save the file before a session; keep personal data off open files.
+- "Allow Online Access" (Preferences > System) is the owner's choice. Pass `--online-mode` to a headless run only if the owner allowed it.
+- Install only one MCP on port 9876: the community MCP for Blender (owner's choice, 2026-11-19), not the official Blender Lab one.

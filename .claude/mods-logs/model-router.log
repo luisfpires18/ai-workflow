@@ -1,0 +1,23 @@
+2026-11-26T07:45:39.444Z first prompt.submit (main)
+2026-11-26T07:45:42.264Z first turn.step:main (main)
+2026-11-26T07:45:42.612Z first turn.complete:main (main)
+2026-11-26T07:46:32.099Z first prompt.submit (main)
+2026-11-26T07:46:34.793Z first turn.step:main (main)
+2026-11-26T07:46:35.122Z first turn.complete:main (main)
+2026-11-26T07:46:58.960Z first prompt.submit (main)
+2026-11-26T07:46:59.827Z first turn.step:main (main)
+2026-11-26T07:47:00.163Z first turn.complete:main (main)
+2026-11-26T07:48:37.798Z first prompt.submit (main)
+2026-11-26T07:48:38.980Z first turn.step:main (main)
+2026-11-26T07:48:39.499Z first turn.complete:main (main)
+2026-11-26T07:49:25.971Z first prompt.submit (main)
+2026-11-26T07:49:27.296Z first turn.step:main (main)
+2026-11-26T07:49:33.368Z first turn.complete:main (main)
+2026-11-26T07:54:46.101Z first agent.spawn (general-purpose)
+2026-11-26T07:54:46.370Z spawn general-purpose "Add asset flow module to PR 44": model sonnet, parent claude-opus-5-5
+2026-11-26T07:54:46.635Z ready on the Haiku judge (claude-haiku-5-5, 8000ms limit); routing subagent model
+2026-11-26T07:54:48.362Z judge (general-purpose "Add asset flow module to PR 44"): tier balanced (0.80) · effort 2.0 → high (0.70) · risky 0.05 · 1459ms
+2026-11-26T07:54:49.238Z general-purpose "Add asset flow module to PR 44": kept sonnet: kept sonnet, wanted claude-sonnet-5-5 (confidence 0.80)
+2026-11-26T07:54:49.792Z first turn.step:agent (a8316beecf9794ee9)
+2026-11-26T07:56:06.037Z first turn.complete:agent (a8316beecf9794ee9)
+2026-11-26T07:56:06.944Z ledger: general-purpose subagent kept claude-sonnet-5-5
