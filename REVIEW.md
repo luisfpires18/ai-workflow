@@ -1,6 +1,6 @@
 # Codex review
 
-Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Set `RISK=high` for high-risk work: the cap is then 10 rounds, not 5. Codex is the reviewer; Claude never writes or edits the verdict.
+Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Cap: 12 Codex reviews per PR, rounds 1–3 `gpt-6-luna` low, 4–9 `gpt-6.1-terra` low, 10–12 `gpt-6.2-sol` medium. Codex is the reviewer; Claude never writes or edits the verdict.
 
 ## Run
 From the repository root, on the PR's pushed head branch:
@@ -14,14 +14,14 @@ bash .ai/tmp/review.sh --usage        # Codex plan usage and the weekly reset ti
 
 Run it in the background (about a minute, longer with media). Effort defaults to `low`; `.ai/PROJECT.md` "Review overrides" may change it. `.ai/tmp/` must be in `.gitignore`.
 
-Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached (5 rounds, 10 with `RISK=high`), `30` three failed runs, `2` setup error (the message says what to fix).
+Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached (12 reviews), `30` three failed runs, `2` setup error (the message says what to fix).
 
 ## What the script does
 1. Refuses if another live session holds the folder, if `gh` or `codex` is missing, or if the local branch differs from the PR head on origin.
-2. Counts earlier reviews (comments starting `<!-- codex-review -->`); stops at the cap (5, or 10 with `RISK=high`): exit 20.
+2. Counts earlier reviews (comments starting `<!-- codex-review -->`); stops at the cap (12): exit 20. Round sets model and effort as in the header.
 3. Saves PR body and comments, diff, Issue, `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/` to `.ai/tmp/review/`. Codex reads only these local files.
 4. **Evidence:** collects images and videos from release tags linked in the PR and files the PR adds or changes into `.ai/tmp/media/` (videos become frames, one per 5 s, max 24). Images pasted into PR comments cannot be collected: put evidence in the repository or a release.
-5. Runs `codex exec -m gpt-6.1-sol -s read-only`, 15 minutes max, no input. Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
+5. Runs `codex exec -m <round model> -s read-only` (see the cap above), 15 minutes max, no input. Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
 6. Posts Codex's text unchanged as a PR comment and prints `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>` (see `WORKFLOW.md` "Codex limit pause").
 
 ## Plan-only PRs

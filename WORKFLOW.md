@@ -137,7 +137,7 @@ The verdict decides:
 - **NEED CHANGES:** authorizes the listed in-scope corrections. Make them, verify, push, report, re-review.
 - **DECLINED:** stop and report to the owner.
 
-**Cap: 5 rounds per PR, 10 for high risk.** The same finding (same issue at the same location) unresolved after 2 consecutive rounds: escalate to the owner at once. At the cap without ACCEPTED: stop, report the full history, and wait (in a milestone run, mark stuck and move on).
+**Cap: 12 Codex reviews per PR.** Rounds 1–3 Luna low; 4–9 Terra low; 10–12 Sol medium. The same finding (same issue at the same location) unresolved after 2 consecutive rounds: escalate to the owner at once. At the cap without ACCEPTED: stop, report the full history, and wait (in a milestone run, mark stuck and move on).
 
 When Sonnet implemented, Claude also runs one read-only Opus review of the diff after Codex's first verdict. The stricter verdict applies. Opus does not count toward the cap. A correction that changes scope, deploys or starts another task is never made from a verdict; report it.
 
@@ -153,4 +153,4 @@ Then stop, unless a milestone run is active. A merge may deploy a dev or staging
 Milestones: GitHub Milestones. Tasks: Issues titled `[<PREFIX>-<NNN>] <outcome>` (prefix from `.ai/PROJECT.md` "Task prefix", e.g. `[RTS-001]`). Plans: the plan PR body. Reports, evidence, reviews: PRs. Run state: the Milestone's `## Run log`. Handoffs: PR comments. Current pointers: `.ai/STATE.md`. Lasting decisions: linked Issues or the decisions file in `.ai/PROJECT.md` "Documentation index". Project facts and commands: `.ai/PROJECT.md`.
 
 ## Codex questions go to Terra
-When a step would stop for an owner decision (scope, design, which option to take), ask Codex instead: `codex exec -m gpt-6.1-terra -c model_reasoning_effort="medium" -s read-only`, with the question, the options and the relevant files. Record the answer and its reason in the PR or Issue. Write the owner only when `OWNER.md` says so. Owner direction of 2026-11-27.
+When a step would stop for an owner decision (scope, design, which option to take), ask Codex instead: `codex exec -m gpt-6.1-terra -c model_reasoning_effort="low" -s read-only`, with the question, the options and the relevant files. Use effort `medium` only when the question involves too much scope. Record the answer and its reason in the PR or Issue. Write the owner only when `OWNER.md` says so. Owner direction of 2026-11-27.

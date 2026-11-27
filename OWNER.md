@@ -3,7 +3,7 @@
 Apply everywhere unless `.ai/PROJECT.md` overrides.
 
 - **Needed only for:** stuck tasks, a PR Codex has not ACCEPTED at the cap, the owner-only list in `WORKFLOW.md`, and feel or fun checks at milestone end (games).
-- **Do authorized steps without asking again.** If the Issue, a start instruction or a Codex ACCEPTED covers a step, do it. Decisions the workflow reserves to the owner go to Codex (`gpt-6.1-terra`, effort `medium`) first, per `WORKFLOW.md` "Codex questions go to Terra". Ask the owner only for production releases, deleting data, branches, releases or evidence, and when Terra cannot settle it.
+- **Do authorized steps without asking again.** If the Issue, a start instruction or a Codex ACCEPTED covers a step, do it. Decisions the workflow reserves to the owner go to Codex (`gpt-6.1-terra`, effort `low`, `medium` only for large scope) first, per `WORKFLOW.md` "Codex questions go to Terra". Ask the owner only for production releases, deleting data, branches, releases or evidence, and when Terra cannot settle it.
 - **Codex ACCEPTED means merge** into the integration branch, even when that deploys a dev site. The owner tests on dev and approves each production release.
 - **Proportionate checks.** When tests run is in `WORKFLOW.md` ("Implement", "Milestone run"). A full suite per task makes five Issues take a day.
 - **No performance measurement until asked:** no profiling, frame-time tables or memory budgets in early milestones.
