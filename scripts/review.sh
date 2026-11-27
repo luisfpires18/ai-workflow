@@ -15,6 +15,17 @@ MARK='<!-- codex-review -->'
 SHARED=luisfpires18/ai-workflow
 
 die() { echo "review.sh: $*" >&2; exit 2; }
+status_of() { grep -oE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$1" | tail -1 | sed 's/REVIEW STATUS: //'; }
+# A verdict must agree with its REQUIRED CHANGES: NEED CHANGES lists changes, ACCEPTED lists none. Otherwise the run counts as failed.
+verdict_ok() { # verdict_ok <status> <file>
+  local req
+  req=$(sed -n '/^REQUIRED CHANGES:/,$p' "$2" | sed '1s/^REQUIRED CHANGES: *//' | tr -d '[:space:]' | tr 'A-Z' 'a-z')
+  case "$1" in
+    "NEED CHANGES") [ -n "$req" ] && [ "$req" != none ] && [ "$req" != none. ] ;;
+    ACCEPTED) [ -z "$req" ] || [ "$req" = none ] || [ "$req" = none. ] ;;
+    *) true ;;
+  esac
+}
 
 # Prints Codex's plan usage from the newest session log, e.g. "CODEX USAGE: 5h 11%, week 81%".
 codex_usage() {
@@ -182,8 +193,8 @@ out="$dir/codex-review.md"
 for attempt in $(seq 1 "$ATTEMPTS"); do
   rm -f "$out"
   if timeout "$RUN_LIMIT" codex exec -m "$MODEL" -c model_reasoning_effort="$EFFORT" -s read-only -o "$out" "$prompt" < /dev/null > "$dir/codex-run-$attempt.log" 2>&1 \
-     && grep -qE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$out"; then
-    status=$(grep -oE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$out" | tail -1 | sed 's/REVIEW STATUS: //')
+     && grep -qE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$out" && verdict_ok "$(status_of "$out")" "$out"; then
+    status=$(status_of "$out")
     { echo "$MARK"; echo "## Codex review, round $round of $CAP"; echo; echo "\`codex exec -m $MODEL -c model_reasoning_effort=\"$EFFORT\" -s read-only\`, head \`$(git rev-parse --short HEAD)\`."; echo; cat "$out"; } > "$dir/comment.md"
     gh pr comment "$PR" -F "$dir/comment.md" >/dev/null
     echo "REVIEW STATUS: $status (round $round of $CAP)"
