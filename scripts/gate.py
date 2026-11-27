@@ -23,19 +23,25 @@ import tempfile
 from pathlib import Path
 
 PROTECTED = (".ai/checks.sh", ".claude/settings.json", ".github/workflows/")
+# Windows: never resolve executables from the repository's working directory.
+os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 
 def find_bash():
-    """Git Bash. On Windows, PATH's bash.exe is often the WSL launcher in System32, which cannot run checks.sh."""
+    """Git Bash. On Windows, PATH's bash.exe is often the WSL launcher in System32, which cannot run checks.sh.
+    Only fixed install folders are searched, never the working directory, so a repository cannot plant a shell."""
     if os.environ.get("GATE_BASH"):
         return os.environ["GATE_BASH"]
-    if os.name == "nt" and shutil.which("git"):
-        # git.exe sits under the Git install (cmd\, mingw64\bin\ ...); walk up to the folder that holds bin\bash.exe
-        for root in Path(shutil.which("git")).resolve().parents:
-            for cand in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
-                if cand.exists():
+    if os.name == "nt":
+        for var in ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA"):
+            base = os.environ.get(var)
+            if not base:
+                continue
+            folder = Path(base) / ("Programs" if var == "LOCALAPPDATA" else "") / "Git"
+            for cand in (folder / "bin" / "bash.exe", folder / "usr" / "bin" / "bash.exe"):
+                if cand.is_file():
                     return str(cand)
-    return "bash"
+    return "bash"  # last resort: PATH lookup (Git Bash on POSIX-like hosts)
 
 
 def run(cmd, cwd):
