@@ -18,14 +18,14 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached (5 
 
 ## What the script does
 1. Refuses if another live session holds the folder, if `gh` or `codex` is missing, or if the local branch differs from the PR head on origin.
-2. Counts earlier reviews (comments starting `<!-- codex-review -->`); stops at the cap (3, or 5 with `RISK=high`): exit 20.
+2. Counts earlier reviews (comments starting `<!-- codex-review -->`); stops at the cap (5, or 10 with `RISK=high`): exit 20.
 3. Saves PR body and comments, diff, Issue, `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/` to `.ai/tmp/review/`. Codex reads only these local files.
 4. **Evidence:** collects images and videos from release tags linked in the PR and files the PR adds or changes into `.ai/tmp/media/` (videos become frames, one per 5 s, max 24). Images pasted into PR comments cannot be collected: put evidence in the repository or a release.
 5. Runs `codex exec -m gpt-6-luna -s read-only`, 15 minutes max, no input. Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
 6. Posts Codex's text unchanged as a PR comment and prints `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>` (see `WORKFLOW.md` "Codex limit pause").
 
 ## Plan-only PRs
-A draft PR with no file changes is a plan; the PR body is the plan. Judge it against the Issue: covers every acceptance criterion, stays in scope, names the files to touch and the components and helpers to reuse, plans splits for files near or past 300 lines, and gives a verification command a cheaper model can run. Do not ask for code or tests. ACCEPTED approves it for implementation.
+A draft PR with no file changes is a plan; the PR body is the plan. Judge it against the Issue: covers every acceptance criterion, stays in scope, names the files to touch and the components and helpers to reuse, plans splits for files near or past 300 lines, and gives a verification command a cheaper model can run. A `<command: find in repo>` or `<command: ask owner>` placeholder in the Issue is not an owner question: the plan settles it with a repository command and cites the file (`WORKFLOW.md` "Plan"). Do not ask for code or tests. ACCEPTED approves it for implementation.
 
 ## Verdict block
 ```text
