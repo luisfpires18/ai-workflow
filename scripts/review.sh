@@ -8,7 +8,7 @@ set -euo pipefail
 PR=${1:?usage: review.sh <PR> <ISSUE> [effort]  |  review.sh --usage}
 ISSUE=${2:-none} # no Issue: the PR body states the scope
 EFFORT=${3:-} # blank: the round below sets it
-CAP=12 # Codex reviews per PR, every round counted
+CAP=12 # Codex reviews per phase (plan, then code) per PR
 ATTEMPTS=3
 RUN_LIMIT=900 # seconds per Codex run; a hung run becomes a failed run instead of blocking
 MARK='<!-- codex-review -->'
@@ -71,20 +71,6 @@ pr_diff() { # pr_diff [git diff options]
 }
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$head")" ] || die "local '$head' differs from origin; push or pull first"
 
-# Only runs that produced a verdict count toward the cap.
-done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select(startswith(\"$MARK\"))] | length")
-round=$((done_rounds + 1))
-if [ "$round" -gt "$CAP" ]; then
-  echo "CAP REACHED: $done_rounds Codex reviews already on PR #$PR. Stop and report to the owner."
-  exit 20
-fi
-# Owner direction 2026-11-27: rounds 1-3 Luna low; 4-9 Terra low; 10-12 Sol medium.
-if [ "$round" -le 3 ]; then MODEL=gpt-6-luna; RL=low
-elif [ "$round" -le 9 ]; then MODEL=gpt-6.1-terra; RL=low
-else MODEL=gpt-6.2-sol; RL=medium
-fi
-EFFORT=${EFFORT:-$RL}
-
 dir=.ai/tmp/review
 media="$(pwd -W 2>/dev/null || pwd)/.ai/tmp/media" # absolute, in Windows form under Git Bash, so Codex's view_image can open it
 rm -rf "$dir" "$media"
@@ -94,6 +80,23 @@ pr_diff > "$dir/pr.diff"
 # No code diff yet: a plan PR. Codex then reviews the plan in the PR body, not code it cannot find.
 plan_only=0
 [ -s "$dir/pr.diff" ] || plan_only=1
+# The cap is per phase: plan reviews and code reviews each get CAP rounds; the count restarts at the first code push.
+# Only runs that produced a verdict count. Comments from before phase tags existed count toward neither phase.
+phase=code
+[ "$plan_only" = 1 ] && phase=plan
+PHASE_TAG="<!-- phase: $phase -->"
+done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select(startswith(\"$MARK\") and contains(\"$PHASE_TAG\"))] | length")
+round=$((done_rounds + 1))
+if [ "$round" -gt "$CAP" ]; then
+  echo "CAP REACHED: $done_rounds Codex $phase reviews already on PR #$PR. Run the final Claude review (REVIEW.md \"At the cap\")."
+  exit 20
+fi
+# Owner direction 2026-11-27: rounds 1-3 Luna low; 4-9 Terra low; 10-12 Sol medium.
+if [ "$round" -le 3 ]; then MODEL=gpt-6-luna; RL=low
+elif [ "$round" -le 9 ]; then MODEL=gpt-6.1-terra; RL=low
+else MODEL=gpt-6.2-sol; RL=medium
+fi
+EFFORT=${EFFORT:-$RL}
 issue_ref="Issue #$ISSUE"
 if [ "$ISSUE" = none ]; then
   issue_ref="the scope note (no Issue: the PR body states the scope)"
@@ -195,7 +198,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   if timeout "$RUN_LIMIT" codex exec -m "$MODEL" -c model_reasoning_effort="$EFFORT" -s read-only -o "$out" "$prompt" < /dev/null > "$dir/codex-run-$attempt.log" 2>&1 \
      && grep -qE '^REVIEW STATUS: (ACCEPTED|NEED CHANGES|DECLINED)$' "$out" && verdict_ok "$(status_of "$out")" "$out"; then
     status=$(status_of "$out")
-    { echo "$MARK"; echo "## Codex review, round $round of $CAP"; echo; echo "\`codex exec -m $MODEL -c model_reasoning_effort=\"$EFFORT\" -s read-only\`, head \`$(git rev-parse --short HEAD)\`."; echo; cat "$out"; } > "$dir/comment.md"
+    { echo "$MARK"; echo "$PHASE_TAG"; echo "## Codex $phase review, round $round of $CAP"; echo; echo "\`codex exec -m $MODEL -c model_reasoning_effort=\"$EFFORT\" -s read-only\`, head \`$(git rev-parse --short HEAD)\`."; echo; cat "$out"; } > "$dir/comment.md"
     gh pr comment "$PR" -F "$dir/comment.md" >/dev/null
     echo "REVIEW STATUS: $status (round $round of $CAP)"
     codex_usage

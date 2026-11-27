@@ -1,6 +1,6 @@
 # ai-workflow
 
-One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only, and Claude merges on ACCEPTED (review cap: 5 rounds, 10 for high risk). Change a rule here once; every repository reads the current version at its next session.
+One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only, and Claude merges on ACCEPTED (review cap: 12 rounds per phase, plan then code, then one final Claude review). Change a rule here once; every repository reads the current version at its next session.
 
 | Path | Holds |
 |---|---|
