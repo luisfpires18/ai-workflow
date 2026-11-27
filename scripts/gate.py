@@ -41,7 +41,8 @@ def find_bash():
             for cand in (folder / "bin" / "bash.exe", folder / "usr" / "bin" / "bash.exe"):
                 if cand.is_file():
                     return str(cand)
-    return "bash"  # last resort: PATH lookup (Git Bash on POSIX-like hosts)
+        return None  # fail closed: no bare-name lookup on Windows
+    return "bash"
 
 
 def run(cmd, cwd):
@@ -105,11 +106,14 @@ def gate(root, base, run=run):
     code, last = step(["git", "log", "-1", "--format=%H", ref, "--", ".ai/checks.sh"])
     if code != 0 or step(["git", "merge-base", "--is-ancestor", last.strip(), "HEAD"])[0] != 0:
         return f"GATE: FAIL: stale base: HEAD lacks origin/{base}'s .ai/checks.sh commit; rebase onto origin/{base}", log
+    shell = find_bash()
+    if shell is None:
+        return "GATE: FAIL: no Git Bash in Program Files or LocalAppData; set GATE_BASH to its bash.exe", log
     with tempfile.NamedTemporaryFile("w", prefix="gate-", suffix=".sh", dir=Path(root) / ".ai",
                                      delete=False, encoding="utf-8", newline="\n") as f:
         f.write(checks)
     try:
-        code, _ = step([find_bash(), f.name])
+        code, _ = step([shell, f.name])
     finally:
         Path(f.name).unlink(missing_ok=True)
     if protected:
