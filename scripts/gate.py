@@ -14,13 +14,28 @@ Fails when the branch modifies, renames or deletes a protected path; adding new 
 `GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
 """
 
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 PROTECTED = (".ai/checks.sh", ".claude/settings.json", ".github/workflows/")
+
+
+def find_bash():
+    """Git Bash. On Windows, PATH's bash.exe is often the WSL launcher in System32, which cannot run checks.sh."""
+    if os.environ.get("GATE_BASH"):
+        return os.environ["GATE_BASH"]
+    if os.name == "nt" and shutil.which("git"):
+        # git.exe sits under the Git install (cmd\, mingw64\bin\ ...); walk up to the folder that holds bin\bash.exe
+        for root in Path(shutil.which("git")).resolve().parents:
+            for cand in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
+                if cand.exists():
+                    return str(cand)
+    return "bash"
 
 
 def run(cmd, cwd):
@@ -88,7 +103,7 @@ def gate(root, base, run=run):
                                      delete=False, encoding="utf-8", newline="\n") as f:
         f.write(checks)
     try:
-        code, _ = step(["bash", f.name])
+        code, _ = step([find_bash(), f.name])
     finally:
         Path(f.name).unlink(missing_ok=True)
     if protected:
@@ -194,7 +209,7 @@ def self_test():
                 return (1 if stale else 0), ""
             if cmd[:2] == ["git", "show"]:
                 return (0, "echo base-checks\n") if has_checks else (128, "fatal: path '.ai/checks.sh' does not exist")
-            if cmd[0] == "bash":
+            if cmd[0] == find_bash():
                 # the base copy, not the worktree's, run from .ai/ so `dirname "$0"/..` is the root
                 script = Path(cmd[1])
                 assert script.read_text() == "echo base-checks\n" and script.name != "checks.sh"
