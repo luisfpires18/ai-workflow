@@ -154,8 +154,9 @@ def redirect_test():
             code, out = run(["git", *(a for c in config for a in ("-c", c)), *args], work)
             assert code == 0, out
 
-        def push(branch, base, checks=None):
-            (work / ".ai/PROJECT.md").write_text(f"Integration branch: `{base}`\n")
+        def push(branch, base, checks=None):  # base None leaves PROJECT.md untouched
+            if base:
+                (work / ".ai/PROJECT.md").write_text(f"Integration branch: `{base}`\n")
             if checks:
                 (work / ".ai/checks.sh").write_text(checks, newline="\n")
             git("checkout", "-qB", branch)
@@ -167,32 +168,40 @@ def redirect_test():
         assert run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], d)[0] == 0
         git("init", "-q", "-b", "main")
         git("remote", "add", "origin", str(origin))
-        push("main", "main", "exit 7\n")
+        push("main", "main", "exit 7\n")  # base checks exit 7: the verdict proves they ran
         push("weak", "weak", "exit 0\n")
         git("checkout", "-q", "main")
-        push("task", "weak")  # edits PROJECT.md only: protected, so the redirect fails closed
+        push("task", None)
 
         def verdict():
             return run([sys.executable, str(Path(__file__).resolve())], work)
 
         code, out = verdict()
-        assert code == 1 and "protected paths changed: M .ai/PROJECT.md" in out, out
+        assert code == 1 and "GATE: FAIL: .ai/checks.sh (from origin/main) exit 7" in out, out
+        push("task", "weak")  # edits PROJECT.md: protected, so a redirect to a weak base fails closed
+        code, out = verdict()
+        assert code == 1 and "GATE: FAIL: protected paths changed: M .ai/PROJECT.md" in out, out
         push("dev", "dev", "exit 8\n")
         push("main", "dev", "exit 7\n")
         git("checkout", "-q", "task")
         code, out = verdict()  # task was cut before dev's checks commit
         assert code == 1 and "stale base" in out, out
         git("checkout", "-qB", "task", "refs/remotes/origin/dev")
+        push("task", None)
+        code, out = verdict()  # alternate default branch: dev's checks run
+        assert code == 1 and "GATE: FAIL: .ai/checks.sh (from origin/dev) exit 8" in out, out
         push("task", "weak")
         code, out = verdict()
-        assert code == 1 and "protected paths changed: M .ai/PROJECT.md" in out, out
+        assert code == 1 and "GATE: FAIL: protected paths changed: M .ai/PROJECT.md" in out, out
         # a pushed tag named like the default branch must not stand in for it
+        git("checkout", "-qB", "task", "refs/remotes/origin/dev")
+        push("task", None)
         git("tag", "main", "origin/weak")
         git("push", "-q", "origin", "refs/tags/main")
         code, out = verdict()
-        assert code == 1 and "protected paths changed: M .ai/PROJECT.md" in out, out
+        assert code == 1 and "(from origin/dev) exit 8" in out, out
         # nor a tag named like the tracking ref, on a commit that weakens the checks
-        push("task", "weak", "exit 0\n")
+        push("task", None, "exit 0\n")
         git("tag", "origin/dev")
         code, out = verdict()
         assert code == 1 and "M .ai/checks.sh" in out, out
