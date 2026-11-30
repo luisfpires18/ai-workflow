@@ -90,6 +90,7 @@ Safety: **official** (vendor or Anthropic, not audited), **reviewed** (read or s
 | Blender Lab MCP (official) | Removed | Skip | [repo](https://projects.blender.org/lab/blender_mcp) | Same port 9876; its add-on would not load on VICTUS. |
 | blender-image-to-3d | Skill | Keep | [repo](https://github.com/majidmanzarpour/blender-game-skills) | Reviewed: MIT, no network. |
 | Meshy | Connected | Keep | [site](https://www.meshy.ai) | Official. Spends credits. |
+| Tripo Studio MCP (`tripo`) | Added (VICTUS), needs `claude mcp login tripo` | Keep (2026-11-30) | [guide](https://www.tripo3d.ai/help/mcp/getting-started-with-tripo-studio-mcp) | Official, hosted at `msapi.tripo3d.ai/mcp`, OAuth. Spends Studio credits (paid monthly plan). |
 | ElevenLabs (`sound-effects`, `music`, `text-to-speech`, `setup-api-key`) | Installed, no API key | Keep; set key when needed | [repo](https://github.com/elevenlabs/skills) | Official: MIT. Prompts go to ElevenLabs. |
 | SpriteCook, Game Assets Enhancer, audiogen | Not installed | Skip | Directory, [repo](https://github.com/adamlyttleapps/claude-skill-game-assets-enhancer), [repo](https://github.com/zeveck/audiogen) | Not needed, paid, or unlicensed. |
 
