@@ -20,7 +20,7 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached for
 1. Refuses if another live session holds the folder, if `gh` or `codex` is missing, or if the local branch differs from the PR head on origin.
 2. Saves PR body and comments, diff, Issue, `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/` to `.ai/tmp/review/`. Codex reads only these local files.
 3. Counts earlier reviews of the current phase (comments starting `<!-- codex-review -->` that carry `<!-- phase: plan -->` or `<!-- phase: code -->`; an empty diff is the plan phase). Stops at the cap (12): exit 20. Older comments without a phase tag count toward neither phase. Round sets model and effort as in the header.
-4. **Evidence:** collects images and videos from release tags linked in the PR and files the PR adds or changes into `.ai/tmp/media/` (videos become frames, one per 5 s, max 24). Images pasted into PR comments cannot be collected: put evidence in the repository or a release.
+4. **Evidence:** collects images and videos from release tags linked in the PR and files the PR adds or changes into `.ai/tmp/media/` (videos become frames, one per 5 s, max 24). Images pasted into PR comments cannot be collected: evidence goes in a draft release (`modules/media.md`).
 5. Runs `codex exec -m <round model> -s read-only` (see the cap above), 15 minutes max, no input. Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
 6. Posts Codex's text unchanged as a PR comment and prints `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>` (see `WORKFLOW.md` "Codex limit pause").
 

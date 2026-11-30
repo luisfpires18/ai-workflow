@@ -143,7 +143,7 @@ done
   cp "$f" "$media/pr/$f"
 done
 [ -d "$media/pr" ] && index_folder "$media/pr" "committed in the PR"
-# Images pasted into PR comments (github.com/user-attachments) cannot be downloaded here; put evidence in the repository or a release.
+# Images pasted into PR comments (github.com/user-attachments) cannot be downloaded here; evidence goes in a draft release (modules/media.md).
 has_media=$(grep -c '^- ' "$media/index.md" || true)
 
 milestone_line=""

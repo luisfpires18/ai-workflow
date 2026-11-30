@@ -1,6 +1,6 @@
 # Module: media evidence
 
-For repositories whose tasks need screenshots or video. The repository's `.ai/PROJECT.md` names its capture tool, storage location and any media limits (`MEDIA.md`, `STORAGE.md`).
+For repositories whose tasks need screenshots or video. The repository's `.ai/PROJECT.md` names its capture tool and any media limits (`MEDIA.md`, `STORAGE.md`).
 
 ## Capture
 - Before capture, inspect the actual target window and region. Covering, stale or ambiguous windows block capture.
@@ -9,8 +9,10 @@ For repositories whose tasks need screenshots or video. The repository's `.ai/PR
 - Inspect the standalone screenshot, the opening of the video and a timestamped timeline before publishing. A successful upload or sampled frames do not prove the whole clip is correct.
 
 ## Storage
-- Evidence goes only where the Issue or `.ai/PROJECT.md` says: the PR, the repository, or a private draft GitHub release (storage, not a deployment).
-- If the Issue requires a private draft release, starting the task authorizes uploading the evidence, downloading it independently and checking its SHA-256. Do not create optional releases outside the Issue's scope.
+- Screenshots and video go in a draft GitHub release of the task's repository: storage, not a deployment. Use one release per PR, tagged `evidence-<issue number>-<slug>` (e.g. `evidence-624-camp-contrast`). Create it with `gh release create <tag> --draft`, then add files with `gh release upload`.
+- Link `https://github.com/<owner>/<repo>/releases/tag/<tag>` in the PR's Evidence table. `scripts/review.sh` downloads the media from that link for Codex.
+- Do not commit media to Git. Do not paste media into PR or Issue comments: `review.sh` cannot download `github.com/user-attachments`. Small text records (manifests, logs, hashes) may go in the PR.
+- Starting the task authorizes creating its draft release, uploading the evidence, downloading it independently and checking its SHA-256. Never overwrite an uploaded asset (use a new release instead) and never publish an evidence release.
 
 ## Review of media
 - Before promising visual review, retrieve and actually render one relevant repository image. GitHub metadata or base64 text is not proof that images can be viewed. For base64 file responses, strip whitespace before decoding.

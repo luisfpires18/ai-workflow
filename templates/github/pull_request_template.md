@@ -22,10 +22,10 @@ Tested commit: <sha>
 | `<exact command>` | <pass or fail, key output> | executed |
 
 ## Evidence
-<!-- UI changes: playwright-cli screenshots committed with this PR. -->
+<!-- Screenshots and video: a draft release of this repository, linked here (ai-workflow modules/media.md). Never committed or pasted into comments. -->
 | Scenario | File, link or release tag | Environment |
 |---|---|---|
-| <scenario> | <path> | <browser, device, build> |
+| <scenario> | https://github.com/<owner>/<repo>/releases/tag/evidence-<issue>-<slug> | <browser, device, build> |
 
 ## Deferred to milestone end
 - <checks .ai/PROJECT.md defers; or None>
