@@ -8,8 +8,8 @@ The Blender toolkit follows the seven-phase roadmap in issue #11, which is the s
 Details are in each PR.
 - Shared workflow: #1 to #5, #18.
 - #56: `gate.py` runs the base `checks.sh` from `.ai/`, so scripts that locate the root from their own path work.
-- #63 (Issue #62): plan round 1 adds an advisory Gemini review through Antigravity CLI (`scripts/review-gemini.sh`, disposable worktree); Codex stays the only verdict. Planning runs on Fable, else Opus; the Opus review after Sonnet is gone; close-out removes the task's worktrees. Open: `scripts/review_test.py` is not in CI (protected `check.yml`, owner follow-up); the Gemini benchmark assessment is due after 20 entries.
-- #57: `gate.py` reads the integration branch name from the remote default branch and uses full ref names, so a task branch or a pushed tag cannot redirect the base. Open: `.ai/PROJECT.md` is not protected; adopted repositories lack the `.ai/gate-*.sh` ignore entry; `woo-unwielded` and `woo-3d` write the line in a form the gate cannot read.
+- #63 (Issue #62): plan round 1 adds an advisory Gemini review through Antigravity CLI (`scripts/review-gemini.sh`, disposable worktree); Codex stays the only verdict. Planning runs on Fable, else Opus; the Opus review after Sonnet is gone; close-out removes the task's worktrees. Open: the Gemini benchmark assessment is due after 20 entries.
+- #57: `gate.py` reads the integration branch name from the remote default branch and uses full ref names, so a task branch or a pushed tag cannot redirect the base. Open: `woo-unwielded` and `woo-3d` write the line in a form the gate cannot read.
 - Toolkit 0.1.0: #6. 0.2.0: #7, #8, #9, #10. 0.3.0: #12, #13, #14, #15. 0.4.0: #16, #17, #20, #21. 0.5.0: #22, #23, #24, #25. 0.6.0: #26, #27, #28, #29 (282 tests).
 - Phase 7 first assets: luisfpires18/woo-runeforge#444 (`steel_sword`), luisfpires18/woo-rts#301 (`Rock`; Unity import not run here), luisfpires18/rpg_woo#44 (`fallen_tree`). woo-arsenal and woo-3d have no Blender models. Each game pinned toolkit `2e6e3cd` (0.6.0); the toolkit now lives in luisfpires18/ai-toolkits and games move to tag `asset-v0.7.0`.
 
