@@ -2,6 +2,9 @@
 
 Mandatory route for 3D work in every game repository; optional elsewhere. Each game lists the `blender` MCP and `scripts/blender.sh` under "Skills" in `.ai/PROJECT.md`. Both are installed per machine (`SETUP.md`). Use the MCP when its server is running; otherwise use `scripts/blender.sh` only and say so in the report. Never stop to ask the owner to start Blender.
 
+## MCP unavailable
+If the `blender` MCP does not answer, restart Blender from the command line instead of asking the owner: find the PID (`tasklist | findstr /i blender`), kill it (`taskkill /PID <pid> /F`), start Blender again with the same executable, then retry the MCP. The restart brings the MCP server back up. If it still fails, use `scripts/blender.sh` only and say so in the report.
+
 ## The script builds, the MCP looks
 - **`scripts/blender.sh`:** a headless Blender runs one `.py` file and exits. Reproducible, works in CI. Use it to build, batch export, validate, and anything that must be rerun. Shared helpers (meshes, materials, renders, FBX export, validation) are the `asset` package in luisfpires18/ai-toolkits; `asset/README.md` there says how to pin a tag (for example `asset-v0.7.0`) and import them.
 - **`blender` MCP** (ahujasid add-on, TCP `localhost:9876`): sends Python to an open Blender and sees the scene and viewport. Live state, not recorded. Use it to inspect, debug and check renders.
