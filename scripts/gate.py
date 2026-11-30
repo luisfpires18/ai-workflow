@@ -22,7 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-PROTECTED = (".ai/checks.sh", ".claude/settings.json", ".github/workflows/")
+PROTECTED = (".ai/checks.sh", ".ai/PROJECT.md", ".claude/settings.json", ".github/workflows/")
 # Windows: never resolve executables from the repository's working directory.
 os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
@@ -170,13 +170,13 @@ def redirect_test():
         push("main", "main", "exit 7\n")
         push("weak", "weak", "exit 0\n")
         git("checkout", "-q", "main")
-        push("task", "weak")  # edits PROJECT.md only, so no protected path changes
+        push("task", "weak")  # edits PROJECT.md only: protected, so the redirect fails closed
 
         def verdict():
             return run([sys.executable, str(Path(__file__).resolve())], work)
 
         code, out = verdict()
-        assert code == 1 and "(from origin/main) exit 7" in out, out
+        assert code == 1 and "protected paths changed: M .ai/PROJECT.md" in out, out
         push("dev", "dev", "exit 8\n")
         push("main", "dev", "exit 7\n")
         git("checkout", "-q", "task")
@@ -185,17 +185,17 @@ def redirect_test():
         git("checkout", "-qB", "task", "refs/remotes/origin/dev")
         push("task", "weak")
         code, out = verdict()
-        assert code == 1 and "(from origin/dev) exit 8" in out, out
+        assert code == 1 and "protected paths changed: M .ai/PROJECT.md" in out, out
         # a pushed tag named like the default branch must not stand in for it
         git("tag", "main", "origin/weak")
         git("push", "-q", "origin", "refs/tags/main")
         code, out = verdict()
-        assert code == 1 and "(from origin/dev) exit 8" in out, out
+        assert code == 1 and "protected paths changed: M .ai/PROJECT.md" in out, out
         # nor a tag named like the tracking ref, on a commit that weakens the checks
         push("task", "weak", "exit 0\n")
         git("tag", "origin/dev")
         code, out = verdict()
-        assert code == 1 and "protected paths changed: M .ai/checks.sh" in out, out
+        assert code == 1 and "M .ai/checks.sh" in out, out
 
 
 def self_test():
