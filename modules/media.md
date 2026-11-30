@@ -15,6 +15,7 @@ For repositories whose tasks need screenshots or video. The repository's `.ai/PR
 - Starting the task authorizes creating its draft release, uploading the evidence, downloading it independently and checking its SHA-256. Never overwrite an uploaded asset (use a new release instead) and never publish an evidence release.
 
 ## Review of media
+- Gemini may give an optional second opinion on screenshots, recordings, animation, renders, visual consistency or audio. It is never required for acceptance, and the owner keeps authority over feel, fun and final visual acceptance. Unverified (checked 2026-11-30 against the Antigravity CLI docs, https://antigravity.google/docs/cli/headless.md and /reference.md): they document no image, video or audio file input for headless `agy`, so do not rely on Gemini for media.
 - Before promising visual review, retrieve and actually render one relevant repository image. GitHub metadata or base64 text is not proof that images can be viewed. For base64 file responses, strip whitespace before decoding.
 - Check original-video retrieval separately: download, verify manifest hashes, decode and inspect frames. Report sampled frames as sampled, never as continuous review.
 - If no route works after checking the session's tools, report the exact missing capability once. Do not make manual screenshot attachment the default.

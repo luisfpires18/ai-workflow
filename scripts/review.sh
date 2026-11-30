@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs one Codex review of a PR, as REVIEW.md describes, and posts it on the PR.
+# Runs one Codex review of a PR (and, on plan reviews, one advisory Gemini review), as REVIEW.md describes, and posts them on the PR.
+# Exit codes come from Codex alone.
 # Usage: review.sh <PR> [ISSUE|none] [effort]     (run from the repository root, on the PR's head branch)
 # Use "none" only for owner-directed PRs without an Issue; the PR body is then the scope.
 # Exit: 0 ACCEPTED, 10 NEED CHANGES, 11 DECLINED, 20 cap reached, 30 failed runs, 2 usage/setup error.
@@ -91,6 +92,13 @@ if [ "$round" -gt "$CAP" ]; then
   echo "CAP REACHED: $done_rounds Codex $phase reviews already on PR #$PR. Run the final Claude review (REVIEW.md \"At the cap\")."
   exit 20
 fi
+# Gemini (advisory, scripts/review-gemini.sh) reviews plans in round 1, or again with GEMINI_RERUN=1; never code.
+gemini_run=0
+if [ "${GEMINI_REVIEW:-1}" = 0 ]; then gemini_note="not run (GEMINI_REVIEW=0)"
+elif [ "$phase" != plan ]; then gemini_note="not run (code phase)"
+elif [ "$round" -gt 1 ] && [ "${GEMINI_RERUN:-0}" != 1 ]; then gemini_note="not run (plan round $round; GEMINI_RERUN=1 reruns it)"
+else gemini_run=1
+fi
 # Owner direction 2026-11-27: rounds 1-3 Luna low; 4-9 Terra low; 10-12 Sol medium.
 if [ "$round" -le 3 ]; then MODEL=gpt-6-luna; RL=low
 elif [ "$round" -le 9 ]; then MODEL=gpt-6.1-terra; RL=low
@@ -154,7 +162,8 @@ media_line="There is no evidence media for this PR."
 if [ "$plan_only" = 1 ]; then
   review_items="- Plan: the PR body is the implementation plan for the Issue; there is no code diff yet. Check that it covers the Issue's scope and acceptance criteria, names concrete steps, files and checks, and respects the approval boundaries. Also apply REVIEW.md \"Plan-only PRs\". Do not require code or test results.
 - Scope: nothing outside the Issue in the plan, nothing required missing.
-- Earlier review comments on this PR: are their required changes done?"
+- Earlier review comments on this PR: are their required changes done?
+- Review consolidation comments (starting <!-- review-consolidation -->): each Gemini finding marked accepted must be reflected in the current plan, and each rejection must give a technical reason. Gemini is advisory; you alone decide acceptance."
 else
   review_items="- Correctness of the changed code, including edge cases and failure paths.
 - Scope: nothing outside the Issue, nothing required missing.
@@ -192,6 +201,32 @@ REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 EOF
 )
 
+# Gemini starts in parallel. Adopting repos run this file as .ai/tmp/review.sh and fetch the helper from $SHARED each time.
+gemini_pid=
+if [ "$gemini_run" = 1 ]; then
+  helper="$(dirname "$0")/review-gemini.sh"
+  if [ "$(basename "$(dirname "$0")")" != scripts ]; then
+    helper=.ai/tmp/review-gemini.sh
+    gh api "repos/$SHARED/contents/scripts/review-gemini.sh" -H "Accept: application/vnd.github.raw" > "$helper" 2>/dev/null || rm -f "$helper"
+  fi
+  if [ -f "$helper" ]; then
+    . "$helper"
+    trap gemini_cleanup EXIT
+    gemini_review & gemini_pid=$!
+  else gemini_note="SKIPPED (helper unavailable)"
+  fi
+fi
+# gemini_finish <post>: waits for Gemini, posts its comment only when Codex's round counts, prints the GEMINI: line.
+gemini_finish() {
+  if [ -n "$gemini_pid" ]; then
+    wait "$gemini_pid" || true
+    gemini_note=$(cat "$dir/gemini.status" 2>/dev/null || echo "SKIPPED (no result)")
+    if [ "$1" = 1 ] && [ -f "$dir/gemini-comment.md" ]; then
+      gh pr comment "$PR" -F "$dir/gemini-comment.md" >/dev/null || gemini_note="SKIPPED (posting failed; comment in $dir/gemini-comment.md)"
+    fi
+  fi
+  echo "GEMINI: $gemini_note"
+}
 out="$dir/codex-review.md"
 for attempt in $(seq 1 "$ATTEMPTS"); do
   rm -f "$out"
@@ -200,6 +235,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
     status=$(status_of "$out")
     { echo "$MARK"; echo "$PHASE_TAG"; echo "## Codex $phase review, round $round of $CAP"; echo; echo "\`codex exec -m $MODEL -c model_reasoning_effort=\"$EFFORT\" -s read-only\`, head \`$(git rev-parse --short HEAD)\`."; echo; cat "$out"; } > "$dir/comment.md"
     gh pr comment "$PR" -F "$dir/comment.md" >/dev/null
+    gemini_finish 1
     echo "REVIEW STATUS: $status (round $round of $CAP)"
     codex_usage
     case "$status" in
@@ -210,5 +246,6 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   fi
   echo "review.sh: attempt $attempt produced no verdict; log in $dir/codex-run-$attempt.log" >&2
 done
+gemini_finish 0
 echo "FAILED: $ATTEMPTS Codex runs without a verdict. Report the logs in $dir to the owner; this does not count as a review."
 exit 30

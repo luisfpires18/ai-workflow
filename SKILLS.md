@@ -36,6 +36,8 @@ Safety: **official** (vendor or Anthropic, not audited), **reviewed** (read or s
 | claude-mem | Not installed | Skip | [repo](https://github.com/thedotmack/claude-mem) | Caution: 6 hooks, analytics on, auto-installs Bun. `.ai/STATE.md` covers state. |
 | Everything Claude Code | Not installed | Copy single items only | [repo](https://github.com/affaan-m/ECC) | Caution: 1,068 skills, 310 agents, hooks. |
 | awesome-claude-code | Not installed | Bookmark | [repo](https://github.com/hesreallyhim/awesome-claude-code) | A list. |
+| Antigravity CLI (`agy`) | Installed 1.5.20 (VICTUS) | Keep for Gemini plan reviews | [docs](https://antigravity.google/docs/cli/reference.md) | Official Google. Subscription sign-in; `useG1Credits` stays false. Lyria and Flow Music on AI Pro: not confirmed by Google's plan page (checked 2026-11-30), so no row. |
+| Gemini CLI (`gemini`) | Not installed | Skip | [docs](https://antigravity.google/docs/cli/reference.md) | Stopped serving personal accounts 2026-06-18. |
 
 ## Docs and writing
 | Name | State | Decision | Link | Notes |

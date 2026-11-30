@@ -24,7 +24,7 @@ In this project we brainstorm the workflow itself: roles, task flow, subagents, 
 
 **Subagents**
 - Every task step (plan, implement, fix) runs as a fresh `general-purpose` subagent. The main session only dispatches and checks GitHub.
-- Models: Opus for planning, design-heavy work or after a failed attempt; Sonnet to implement an approved plan (default); Haiku for mechanical or read-only work; Fable when `issue-lint.py` names it.
+- Models: the master session (Opus) only orchestrates. Planning, plan revisions and review consolidation: Fable, else Opus when Fable is unavailable or out of usage. Sonnet implements an approved plan and fixes (default); Opus for complex or design-heavy work or after a failed attempt. Haiku for mechanical or read-only work. Final review at the Codex cap: Fable, else Opus.
 - Context hook: at 30% of the window a task subagent commits WIP and posts a handoff comment (Done / Left / Next / Open findings). The master starts a new subagent while there is progress. No progress over 2 handoffs means stuck: note it and move on.
 - A subagent can split leftover work into child Issues itself.
 - One subagent at a time per folder (a folder lock in `session.sh`). Web projects may run 2 or 3 tasks in parallel in separate worktrees.
@@ -43,7 +43,7 @@ In this project we brainstorm the workflow itself: roles, task flow, subagents, 
 4. Medium or high risk: Codex code review.
 5. Low risk: no Codex.
 - Cap: 12 Codex reviews per phase (plan, then code). Rounds 1-3 Luna low, 4-9 Terra low, 10-12 Sol medium. The same finding unresolved for 2 rounds goes to me. At the cap without ACCEPTED: one final Claude review (Fable, else Opus).
-- When Sonnet implemented, Opus also does one read-only review; the stricter verdict wins.
+- Plans: Gemini (agy) reviews round 1 next to Codex, advisory only.
 - Decisions that would stop for me go first to Codex Terra (15-minute timeout, one retry, then a default).
 
 **Owner preferences**
@@ -57,7 +57,7 @@ In this project we brainstorm the workflow itself: roles, task flow, subagents, 
 **Repository map**
 - `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`: the shared rules. `modules/`: opt-in rules (`blender`, `assets`, `media`, `lorevolve-canon`); blender and assets are mandatory for games.
 - `ROADMAP.md`: ChatGPT prompt for project roadmaps. `SETUP.md`, `SKILLS.md`: machine setup and tool inventory.
-- `scripts/`: `milestone-loop.py`, `issue-lint.py`, `gate.py` (runs `.ai/checks.sh`, blocks protected paths), `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and hooks for file size, UI rules and context cap.
+- `scripts/`: `milestone-loop.py`, `issue-lint.py`, `gate.py` (runs `.ai/checks.sh`, blocks protected paths), `review.sh` (Codex review; Gemini on plan round 1), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and hooks for file size, UI rules and context cap.
 - `presets/`: per-engine `.claude/settings.json` (unity, godot, unreal, rpgmaker, web). `templates/`: Issue form, PR template, `MILESTONE.md`.
 - Each adopting repository keeps `.ai/PROJECT.md`, `.ai/STATE.md` and `CLAUDE.md`.
 

@@ -4,6 +4,7 @@
 - **Owner:** writes Issues, approves plans, holds the decisions in "Issue scope and authorization".
 - **Claude Code:** investigates, implements, tests, reports, runs the Codex review, merges on ACCEPTED.
 - **Codex CLI:** read-only reviewer. Reviews the PR against its Issue (or PR body), returns one verdict, never edits.
+- **Gemini (Antigravity CLI):** advisory plan reviewer (`REVIEW.md` "Gemini plan review"); never accepts or blocks.
 
 ChatGPT or Claude may create Issues, from the template only (`ROADMAP.md`, `scripts/roadmap.py`). No free-form Issues.
 
@@ -49,7 +50,7 @@ Start authorization carries across sessions. A verdict neither grants nor revoke
 **Owner needed (everything else runs without them):** a stuck task, a PR Codex has not ACCEPTED at the cap, anything on the list above, and feel or fun checks at milestone end (games).
 
 ## Plan
-Standard tasks and Large children plan first. Run `python .ai/tmp/issue-lint.py <issue>` first: `LINT: FAIL` means ask for the missing parts; it also names the plan model (`fable` for Large, investigation or risky work, else `opus`). The plan is the body of a draft PR with one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Every plan, implementation or investigation, settles open choices without the owner: take facts (commands, paths, versions) from the repository, and pick a sensible default for the rest (seeds, names, values). Record each choice and its reason in the plan. A `<command: find in repo>` or older `<command: ask owner>` placeholder in an Issue is such a fact: the plan names the command and cites the file it came from. "Owner decision" is only for items on the "Owner needed" list. Codex reviews it (`REVIEW.md`, "Plan-only PRs"). ACCEPTED approves it; in a milestone run that is the owner's approval. Push the implementation to the same PR and review again. Plan rounds have their own cap; the count restarts at the first code push.
+Standard tasks and Large children plan first. Run `python .ai/tmp/issue-lint.py <issue>` first: `LINT: FAIL` means ask for the missing parts; plans run on `fable`, or `opus` when Fable is unavailable or out of usage. The plan is the body of a draft PR with one empty commit (`git commit --allow-empty`): files to touch, components and helpers to reuse, verification command, deferred owner checks. Every plan, implementation or investigation, settles open choices without the owner: take facts (commands, paths, versions) from the repository, and pick a sensible default for the rest (seeds, names, values). Record each choice and its reason in the plan. A `<command: find in repo>` or older `<command: ask owner>` placeholder in an Issue is such a fact: the plan names the command and cites the file it came from. "Owner decision" is only for items on the "Owner needed" list. Codex reviews it (`REVIEW.md`, "Plan-only PRs"). Gemini reviews round 1 in parallel; a fresh planning subagent posts the consolidation comment, and implementation waits for Codex ACCEPTED on the current revision (`REVIEW.md` "Gemini plan review"). ACCEPTED approves it; in a milestone run that is the owner's approval. Push the implementation to the same PR and review again. Plan rounds have their own cap; the count restarts at the first code push.
 
 ## Implement
 - Check `git status` first. Never stash, reset, delete or commit unrelated work.
@@ -80,8 +81,8 @@ For every code or markup file you create or edit:
 Exempt: Markdown docs, generated, vendored and lock files (`skills/`, `mods/`, `package-lock.json`, migrations, build output). Creating or growing a file past 500 lines is NEED CHANGES; `scripts/file-size-hook.py` (installed per PC by `SETUP.md`) blocks the edit.
 
 ## Task subagents and handoff
-Every task step (plan, implement, fix) runs as a subagent: Agent tool, `general-purpose`, fresh context, no approval card. The current session only dispatches and checks GitHub. Never fork the conversation.
-- **Models:** `opus` for planning, design-heavy or novel work, or after a failed attempt; `sonnet` for implementing an approved plan (default); `haiku` for mechanical or read-only work; `fable` when `issue-lint.py` names it or the owner asks.
+Every task step (plan, implement, fix, review consolidation) runs as a subagent: Agent tool, `general-purpose`, fresh context, no approval card. The current session only dispatches and checks GitHub. Never fork the conversation.
+- **Models:** the master session (`opus`) only orchestrates. Planning, plan revisions and review consolidation: `fable`, else `opus` when Fable is unavailable or out of usage (say so in the status line). Implementing an approved plan and fixes: `sonnet` (default); `opus` for complex or design-heavy work or after a failed attempt. Mechanical or read-only work: `haiku`. Final review at the Codex cap: `fable`, else `opus`.
 - **Brief:** Issue or PR number, tier, risk, Milestone (if any), what done looks like. Return a short report.
 - **Folder:** the dispatching session claims the folder and releases it at close-out; subagents do not. One subagent at a time per folder.
 - **Context limit:** `scripts/context-hook.py` never blocks. At 30% of the model window a task (`AI_ROLE=task`) commits and pushes WIP, posts a handoff comment on the PR with **Done / Left / Next / Open findings**, and returns. Long tasks are expected; there is no limit on handoffs.
@@ -89,7 +90,7 @@ Every task step (plan, implement, fix) runs as a subagent: Agent tool, `general-
 - **Self-split:** if the Left list has parts that can each be verified alone, the subagent creates child Issues from the template (`scripts/roadmap.py --create`), links them on the parent, and continues with the first.
 - **Status line** per subagent: `Running #<issue> - <title> (<step>, <model>)`, then `Done #<issue> - <step>: <result>` or `Stopped #<issue> - <step>: <reason>`. Keep the task list current (`update_plan` or `TodoWrite`): one line per task, with its state.
 - Keep design, combat or save logic and changes across three or more files out of `haiku`. Do not delegate steps under about three tool calls.
-- **Parallel work** needs independent tasks, each in its own worktree or separate chat with one self-contained prompt (repository, Issue or PR, tier, scope, files, verification, done).
+- **Parallel work** needs independent tasks, each in its own worktree (removed at close-out) or separate chat with one self-contained prompt (repository, Issue or PR, tier, scope, files, verification, done).
 - Use the cheapest model that does the job. The main chat never changes model and never asks the owner to switch.
 
 ## Milestone run
@@ -139,13 +140,14 @@ The verdict decides:
 
 **Cap: 12 Codex reviews per phase.** Rounds 1–3 Luna low; 4–9 Terra low; 10–12 Sol medium. The plan and the code are separate phases, so the count restarts at the first code push. The same finding (same issue at the same location) unresolved after 2 consecutive rounds: escalate to the owner at once. At the cap without ACCEPTED: run one final Claude review (Fable at low effort, else Opus, thinking hard; `REVIEW.md` "At the cap"). Its ACCEPTED continues the task. Anything else: stop, report the full history, and wait (in a milestone run, mark stuck and move on).
 
-When Sonnet implemented, Claude also runs one read-only Opus review of the diff after Codex's first verdict. The stricter verdict applies. Opus does not count toward the cap. A correction that changes scope, deploys or starts another task is never made from a verdict; report it.
+A correction that changes scope, deploys or starts another task is never made from a verdict; report it.
 
 ## Close-out
 On ACCEPTED (or when no Codex review was required and checks pass), without asking:
 1. Update `.ai/STATE.md` (current and next), commit, push to the PR branch.
 2. Mark the PR ready and merge into the integration branch.
 3. Close the Issue, if any, and report the merge and the next task.
+4. Clean up worktrees: run `git worktree list`. For each worktree this task created (`.ai/tmp/gemini-worktree` if it is still listed, and any task worktree this session added with `git worktree add`): if `git -C <path> status --porcelain` prints nothing, run `git worktree remove <path>`; if it prints changes, leave it and report its path and the changes. Never touch the main checkout or a worktree another session or the owner created. Then run `git worktree prune` and report anything it printed. A task that stops without merging does this after its handoff push.
 
 Then stop, unless a milestone run is active. A merge may deploy a dev or staging site; production releases come only after dev testing and on the owner's word. `scripts/sync-preset.sh` PRs change only `.claude/settings.json`: no STATE update, and the script deletes the branch on merge.
 
