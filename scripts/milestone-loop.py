@@ -134,7 +134,7 @@ def session(run, prompt):
     """(claude JSON or None if malformed, tokens, cost in USD)."""
     env = {k: v for k, v in os.environ.items() if not PROD_ENV.search(k)}
     env["AI_ROLE"] = "task"
-    _, out = run(["claude", "-p", prompt, "--permission-mode", "bypassPermissions",
+    _, out = run(["claude", "-p", prompt, "--model", "opus", "--permission-mode", "bypassPermissions",
                   "--output-format", "json"], env=env)
     try:
         data = json.loads(out)
