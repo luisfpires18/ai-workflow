@@ -112,7 +112,7 @@ claude mcp add --scope user meshy-mcp-server -- npx -y @meshy-ai/meshy-mcp-serve
 claude mcp add --scope user azure -- npx -y @azure/mcp@latest server start
 claude mcp add --transport http --scope user --client-id studio-claude-code --callback-port 3000 tripo https://msapi.tripo3d.ai/mcp
 ```
-Tripo (official Tripo Studio MCP, hosted, OAuth, no API key): after adding it, the owner runs `claude mcp login tripo` once per PC and signs in to their Tripo Studio account in the browser that opens. It spends Studio credits. Guide: https://www.tripo3d.ai/help/mcp/getting-started-with-tripo-studio-mcp
+Tripo (official Tripo Studio MCP, hosted, OAuth, no API key): after adding it, the owner runs `claude mcp login tripo` once per PC and signs in to their Tripo Studio account in the browser that opens. It spends Studio credits. Its official skill (credit rules, generation, export): `claude plugin marketplace add Tripo-Developer/Tripo-Studio-MCP` then `claude plugin install tripo-studio-mcp@tripo-studio`. Guide: https://www.tripo3d.ai/help/mcp/getting-started-with-tripo-studio-mcp
 Only if the tool is on that PC:
 - `unity-mcp`: `claude mcp add --scope user unity-mcp -- <home>/.unity/relay/relay_win.exe --mcp` (relay from Unity's AI package).
 - `godot-playtest`: install https://github.com/64ix/godot-playtest under `~/.claude/mcp-servers/godot-playtest`, then `claude mcp add --scope user godot-playtest -- node <home>/.claude/mcp-servers/godot-playtest/node_modules/godot-playtest-mcp/dist/index.js`.
