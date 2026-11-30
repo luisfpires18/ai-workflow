@@ -72,6 +72,7 @@ keep = {k: d[k] for k in ("title", "body", "headRefName", "headRefOid") if k in 
 keep["comments"] = [c for c in d.get("comments", []) if not any(b in c.get("body", "") for b in bad) and not c.get("body", "").startswith("## Final Claude review")]
 json.dump(keep, open(sys.argv[2], "w", encoding="utf-8"))
 PY
+  # find/ls run here in this script, before agy starts; agy itself only gets the resulting path list.
   list=$(cd "$GWT" && { find .ai/tmp/review -type f; ls .ai/PROJECT.md .ai/STATE.md STATE.md 2>/dev/null; } | sort)
   if [ "$has_media" -gt 0 ]; then
     media_arg=$media

@@ -52,7 +52,7 @@ esac
 AGY = r'''#!/usr/bin/env bash
 L=$STUB_LOG
 n=$(( $(cat "$L/agy_n" 2>/dev/null || echo 0) + 1 )); echo $n > "$L/agy_n"
-pwd > "$L/agy_cwd"
+realpath . > "$L/agy_cwd"
 cp .ai/tmp/review/pr.json "$L/agy_pr.json" 2>/dev/null
 p=; while [ $# -gt 0 ]; do [ "$1" = -p ] && p=$2; shift; done
 printf '%s' "$p" > "$L/agy_prompt_$n"
@@ -276,6 +276,8 @@ def test_cases():
     prompt = r.read("agy_prompt_1")
     assert "Do not run shell commands" in prompt and ".ai/tmp/review/pr.json" in prompt and ".ai/tmp/review/pr.diff" in prompt
     assert "Earlier review comments" not in prompt and "view_image" not in prompt
+    # the file list is built by review-gemini.sh before agy starts; the prompt only lists paths and forbids commands
+    assert ".ai/PROJECT.md" in prompt and prompt.count("Do not run shell commands") == 1 and "run the following" not in prompt.lower()
     # 13. exit codes come from Codex alone
     for mode, code in (("accept", 0), ("change", 10), ("decline", 11)):
         assert run_case(codex=mode).rc == code
