@@ -13,6 +13,12 @@ LorEvolve holds the game entities and their art. An entity can have a field "2D 
    - Post a handoff on the task: "waiting LorEvolve approval: <entity>". The loop moves on to other tasks and resumes once the owner approves in LorEvolve.
    - If the LorEvolve MCP is unavailable, hand off the same way. Never invent the entity.
 
+## Paid calls and budget
+Before any paid generation call (Meshy, Tripo, ElevenLabs or another provider):
+- Check the remaining balance with the provider's own free tool (Meshy `meshy_check_balance`, ElevenLabs `check_subscription`) and state the cost of the call.
+- Never buy credits, start a trial or change a plan.
+- If the balance is short, stop that step and tell the owner.
+
 ## Models
 `python asset/cli.py source <name> --prompt "<from the entity>"` tries Meshy, then Tripo, then free CC0 assets, and writes the `assets.md` row.
 - It asks before spending credits. Rerun with `--yes` only after the owner says yes.

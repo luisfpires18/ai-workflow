@@ -7,6 +7,7 @@ The Blender toolkit follows the seven-phase roadmap in issue #11, which is the s
 ## Done
 Details are in each PR.
 - Shared workflow: #1 to #5, #18.
+- #67 (split from #66): `modules/assets.md` "Paid calls and budget": check the provider balance before a paid call, never buy credits. FFmpeg was already in `SETUP.md`. #66 (toolkit commands in the modules) waits on the ai-toolkits M1 releases.
 - #56: `gate.py` runs the base `checks.sh` from `.ai/`, so scripts that locate the root from their own path work.
 - #63 (Issue #62): plan round 1 adds an advisory Gemini review through Antigravity CLI (`scripts/review-gemini.sh`, disposable worktree); Codex stays the only verdict. Planning runs on Fable, else Opus; the Opus review after Sonnet is gone; close-out removes the task's worktrees. Open: the Gemini benchmark assessment is due after 20 entries.
 - #57: `gate.py` reads the integration branch name from the remote default branch and uses full ref names, so a task branch or a pushed tag cannot redirect the base. Open: `woo-unwielded` and `woo-3d` write the line in a form the gate cannot read.
