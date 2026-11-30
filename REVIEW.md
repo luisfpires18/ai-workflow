@@ -1,6 +1,6 @@
-# Codex review
+# Reviews
 
-Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Cap: 12 Codex reviews per phase, rounds 1–3 `gpt-6-luna` low, 4–9 `gpt-6.1-terra` low, 10–12 `gpt-6.2-sol` medium. The plan review and the code review are separate phases: the count, and the model ladder, restart when the first code commit is pushed. Codex is the reviewer; Claude never writes or edits the verdict.
+Claude runs this after publishing its report, when `WORKFLOW.md` "Review" requires Codex (docs-only and low-risk work skips it). Cap: 12 Codex reviews per phase, rounds 1–3 `gpt-6-luna` low, 4–9 `gpt-6.1-terra` low, 10–12 `gpt-6.2-sol` medium. The plan review and the code review are separate phases: the count, and the model ladder, restart when the first code commit is pushed. Codex is the reviewer; Claude never writes or edits the verdict. Gemini gives an advisory plan review (below); Codex stays the only acceptance authority.
 
 ## Run
 From the repository root, on the PR's pushed head branch:
@@ -18,14 +18,29 @@ Exit codes: `0` ACCEPTED, `10` NEED CHANGES, `11` DECLINED, `20` cap reached for
 
 ## What the script does
 1. Refuses if another live session holds the folder, if `gh` or `codex` is missing, or if the local branch differs from the PR head on origin.
-2. Saves PR body and comments, diff, Issue, `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/` to `.ai/tmp/review/`. Codex reads only these local files.
+2. Saves PR body and comments, diff, Issue, `WORKFLOW.md`, `REVIEW.md`, `OWNER.md` and `modules/` to `.ai/tmp/review/`. Codex reads only these local files; Gemini gets a filtered copy (see "Gemini plan review").
 3. Counts earlier reviews of the current phase (comments starting `<!-- codex-review -->` that carry `<!-- phase: plan -->` or `<!-- phase: code -->`; an empty diff is the plan phase). Stops at the cap (12): exit 20. Older comments without a phase tag count toward neither phase. Round sets model and effort as in the header.
 4. **Evidence:** collects images and videos from release tags linked in the PR and files the PR adds or changes into `.ai/tmp/media/` (videos become frames, one per 5 s, max 24). Images pasted into PR comments cannot be collected: evidence goes in a draft release (`modules/media.md`).
-5. Runs `codex exec -m <round model> -s read-only` (see the cap above), 15 minutes max, no input. Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
-6. Posts Codex's text unchanged as a PR comment and prints `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>` (see `WORKFLOW.md` "Codex limit pause").
+5. Runs `codex exec -m <round model> -s read-only` (15 minutes max, no input; see the cap above). On plan reviews (round 1, or `GEMINI_RERUN=1`) it starts one Gemini run in parallel (below). Every review checks file size; diffs touching web source outside `mods/` and `skills/` also get the frontend component and code checks.
+6. Posts Codex's text unchanged as a PR comment, then the Gemini comment if there is one. The exit code is Codex's alone. Prints `GEMINI: <status>`, `CODEX USAGE: 5h <n>%, week <n>%` and `CODEX WEEK RESETS: <time>` (see `WORKFLOW.md` "Codex limit pause").
 
 ## Plan-only PRs
 A draft PR with no file changes is a plan; the PR body is the plan. Judge it against the Issue: covers every acceptance criterion, stays in scope, names the files to touch and the components and helpers to reuse, plans splits for files near or past 300 lines, and gives a verification command a cheaper model can run. A `<command: find in repo>` or `<command: ask owner>` placeholder in the Issue is not an owner question: the plan settles it with a repository command and cites the file (`WORKFLOW.md` "Plan"). Do not ask for code or tests. ACCEPTED approves it for implementation.
+
+## Gemini plan review (advisory)
+- **When:** plan phase, round 1, or a rerun with `GEMINI_RERUN=1` when the plan's approach changes (a different design or file set). Fixes for single findings do not trigger a rerun. Never on code reviews. `GEMINI_REVIEW=0` turns it off.
+- **How:** `agy` (Antigravity CLI, Google AI Pro subscription; never API billing) in a disposable detached worktree under `.ai/tmp/`, removed after every run. This isolates and detects changes; it does not enforce read-only. Input excludes every earlier reviewer comment and consolidation comment. Timeout `GEMINI_TIMEOUT` (900 s). The helper is `scripts/review-gemini.sh`, which `review.sh` sources (adopting repos: fetched next to `review.sh`).
+- **Never blocks:** a missing agy, no sign-in, a timeout, quota, `useG1Credits` true, a command permission denial, a modified worktree or no verdict all mean Codex alone, with no owner message. Never turn on `useG1Credits`, edit agy's `settings.json` permissions or run agy with `--dangerously-skip-permissions` to make it run. Gemini is told to read files only (file-reading tool, listed paths), which needs no permission.
+- **Consolidation:** when a Gemini comment exists, a fresh planning subagent posts one comment in this format:
+  ```text
+  <!-- review-consolidation -->
+  ## Plan review consolidation, round <n>
+  | # | Gemini finding | Same as Codex | Decision | Fix or technical reason |
+  GEMINI-BENCHMARK-ENTRY <N>: model <m>; <s> s; usage <u>; findings Codex <a>, Gemini <b>; duplicates <d>; unique verified <v>; rejected <r>; extra Codex rounds from Gemini <x>; prevented defects <evidence or none>
+  ```
+  Accepted means fixed in the next plan revision. Rejected needs a technical reason; no approval is required. The subagent checks each finding against the repository before deciding.
+- **Material change:** an accepted Gemini finding that changes files, behaviour, design, tests or acceptance coverage of a plan Codex already ACCEPTED sends the revised plan back to Codex (`review.sh`, next round). Wording-only fixes do not. Implementation starts only after Codex ACCEPTED on the current revision and, when Gemini ran, after the consolidation comment is posted.
+- **Benchmark:** the entry line above is the data point. `<N>` comes from `gh search issues --owner luisfpires18 --include-prs "GEMINI-BENCHMARK-ENTRY in:comments" --json url --limit 100` (PR count plus one). The AIW-062 PR is ignored because its text quotes the token. When `<N>` is 20 or more and luisfpires18/ai-workflow#62 has no comment headed "Gemini plan review benchmark: assessment", the same subagent writes that comment. It holds totals, the unique-verified and duplicate rates, rejected findings, extra rounds, prevented defects, and the quota and time cost, plus a keep, limit or drop recommendation. The owner decides. Gemini is never promoted to acceptance authority.
 
 ## Verdict block
 ```text

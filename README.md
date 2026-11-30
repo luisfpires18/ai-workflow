@@ -1,6 +1,6 @@
 # ai-workflow
 
-One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only, and Claude merges on ACCEPTED (review cap: 12 rounds per phase, plan then code, then one final Claude review). Change a rule here once; every repository reads the current version at its next session.
+One workflow for all luisfpires18 repositories: the owner writes Issues, Claude Code implements, Codex reviews read-only (with an advisory Gemini plan review), and Claude merges on ACCEPTED (review cap: 12 rounds per phase, plan then code, then one final Claude review). Change a rule here once; every repository reads the current version at its next session.
 
 | Path | Holds |
 |---|---|
@@ -8,7 +8,7 @@ One workflow for all luisfpires18 repositories: the owner writes Issues, Claude 
 | `SETUP.md`, `SKILLS.md` | Machine setup and the tool inventory |
 | `ROADMAP.md` | ChatGPT prompt that turns a brainstorm into Milestones and task Issues |
 | `scripts/` (milestone loop) | `milestone-loop.py` (runs a Milestone's tasks, one `claude -p` session at a time, with a Run log in the Milestone description), `issue-lint.py` (task template check and intake model), `gate.py` (runs the integration branch's `.ai/checks.sh`, blocks protected-path edits) |
-| `scripts/` | `review.sh` (Codex review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size, UI-rules and context-cap hooks |
+| `scripts/` | `review.sh` (Codex review; Gemini plan review), `session.sh` (folder lock), `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, and the file-size, UI-rules and context-cap hooks |
 | `presets/` | Per-engine `.claude/settings.json` |
 | `templates/` | Shared Issue form, PR template and `MILESTONE.md` (single source, served by GitHub from `luisfpires18/.github`; repositories keep no copy), plus starter files `adopt.sh` copies once. See [templates/README.md](templates/README.md). |
 | `skills/` | Copies of skills with no public source (desktop app mods: luisfpires18/ai-toolkits) |

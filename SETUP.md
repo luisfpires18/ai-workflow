@@ -5,7 +5,7 @@ Everything installed on the main PC (VICTUS), so another PC (UFO) can match it. 
 ## For Claude: "Set up this PC using luisfpires18/ai-workflow"
 Do these in order. Each step checks first and skips what is present. This request authorizes every routine install below.
 
-1. **Basics:** `gh auth status`, `node -v`, `python --version`, `ffmpeg -version`, `codex --version`, `claude --version`. Install what is missing ("Tools"). `gh auth login` and `codex login` open a browser: ask the owner to finish them.
+1. **Basics:** `gh auth status`, `node -v`, `python --version`, `ffmpeg -version`, `codex --version`, `agy --version`, `claude --version`. Install what is missing ("Tools"). `gh auth login`, `codex login` and the first `agy` run open a browser: ask the owner to finish them.
 2. **This repository:** `gh repo clone luisfpires18/ai-workflow` into a temporary folder.
 3. **Plugins:** compare `claude plugin marketplace list` and `claude plugin list` with "Plugins"; add missing marketplaces, one `install` per missing plugin.
 4. **Standalone skills:** skip a row if `~/.claude/skills/<name>` exists. Otherwise `npx skills add`, clone the listed GitHub folder, or copy from this repository's `skills/`.
@@ -26,6 +26,7 @@ Do these in order. Each step checks first and skips what is present. This reques
 | Per-repository settings | `<repo>/.claude/settings.json` (committed) |
 | Claude memory | `~/.claude/projects/<path-of-repo>/memory/` (per PC, not synced) |
 | Codex | `~/.codex/config.toml`, login in `~/.codex/` |
+| Antigravity CLI (Gemini reviews) | `~/.gemini/antigravity-cli/settings.json`, login via first `agy` run |
 | claude.ai connectors | the claude.ai account |
 
 ## Tools
@@ -35,6 +36,12 @@ gh auth login
 npm install -g @openai/codex
 codex login                      # Sign in with ChatGPT
 ```
+Antigravity CLI (`agy`, for Gemini reviews), in PowerShell; the first `agy` run signs in with Google OAuth (the Gemini subscription), then `/exit`:
+```powershell
+irm https://antigravity.google/cli/install.ps1 | iex
+agy
+```
+Open a new shell afterwards (or set `AGY` to the full path). `review.sh` also looks in `%LOCALAPPDATA%/agy/bin/agy` when `agy` is not on `PATH`, so a shell started before the install still works. Check that `useG1Credits` is not `true` in `~/.gemini/antigravity-cli/settings.json`; it spends AI credits after the plan quota. Never set it and never change agy's permission rules; `review.sh` checks the setting before every Gemini run. Gemini CLI (`gemini`) no longer serves personal AI Pro accounts: do not install it.
 `~/.codex/config.toml` (reviews set their own model and effort in `scripts/review.sh`):
 ```toml
 model = "gpt-6.1-sol"

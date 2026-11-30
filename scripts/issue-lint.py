@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check a GitHub Issue against the Task form (templates/github/ISSUE_TEMPLATE/task.yml, same
-fields as the TASK block in ROADMAP.md) and pick the intake/plan model. Issues written in the
+fields as the TASK block in ROADMAP.md) and print the plan model. Issues written in the
 old `**Type:**` / `## Goal` shape still pass under the old rules.
 
 Usage (from the repository root):
@@ -8,8 +8,7 @@ Usage (from the repository root):
   python .ai/tmp/issue-lint.py --test
 
 Prints `LINT: PASS` or `LINT: FAIL` with one `- <missing part>` line each, then
-`MODEL: fable|opus (<reasons>)`. fable when Size is Large, Risk is High, Type is Investigation, there are
-3 or more dependencies, or the in-scope text names a risk keyword; otherwise opus.
+`MODEL: fable (opus if Fable is unavailable)`: plans run on fable for every Issue.
 Exit 0 on PASS, 1 on FAIL, 2 on a usage or gh error.
 """
 
@@ -23,7 +22,6 @@ TITLE = re.compile(r"^\[[A-Z][A-Z0-9-]*\d{3,}\] \S")  # same rule as scripts/roa
 TYPES = {"Implementation", "Investigation/plan only"}
 SIZES = {"Standard", "Large"}
 RISKS = {"Low", "Medium", "High"}
-RISK_WORDS = ["save", "migration", "security", "network", "auth", "payment"]
 
 
 FORM = re.compile(r"^### Type[ \t]*$", re.M)  # Issue made from templates/github/ISSUE_TEMPLATE/task.yml
@@ -48,12 +46,6 @@ def field(body, name):
         return text.splitlines()[0].strip() if text else None
     m = re.search(rf"^\*\*{re.escape(name)}:\*\*[ \t]*(.*)$", body, re.M)
     return m.group(1).strip() if m else None
-
-
-def in_scope(body):
-    if FORM.search(body):
-        return section(body, "In scope") or ""
-    return (section(body, "Scope") or "").split("**Out of scope", 1)[0]
 
 
 def lint(title, body, milestone):
@@ -87,27 +79,6 @@ def lint(title, body, milestone):
     return missing
 
 
-def pick_model(body):
-    """(model, reasons)."""
-    body = (body or "").replace("\r\n", "\n")
-    reasons = []
-    if field(body, "Size") == "Large":
-        reasons.append("Size Large")
-    if field(body, "Risk") == "High":
-        reasons.append("Risk High")
-    if (field(body, "Type") or "").startswith("Investigation"):
-        reasons.append("Type Investigation")
-    deps = set(re.findall(r"#\d+|\bT\d+\b", field(body, "Dependency") or ""))
-    if len(deps) >= 3:
-        reasons.append(f"{len(deps)} dependencies")
-    scope = in_scope(body)
-    # Whole words, plural allowed: "Save" and "migrations" hit, "author" and "saved" do not.
-    words = [k for k in RISK_WORDS if re.search(rf"\b{k}s?\b", scope, re.I)]
-    if words:
-        reasons.append("risk keywords in scope: " + ", ".join(words))
-    return ("fable" if reasons else "opus"), reasons
-
-
 def fetch(issue):
     cmd = ["gh", "issue", "view", issue, "--json", "title,body,milestone"]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
@@ -120,9 +91,8 @@ def fetch(issue):
 def report(data):
     """The printed lines and the exit code for one Issue's JSON."""
     missing = lint(data.get("title"), data.get("body"), data.get("milestone"))
-    model, reasons = pick_model(data.get("body"))
     lines = ["LINT: FAIL" if missing else "LINT: PASS"] + [f"- {m}" for m in missing]
-    lines.append(f"MODEL: {model} ({'; '.join(reasons) or 'no risk trigger'})")
+    lines.append("MODEL: fable (opus if Fable is unavailable)")
     return lines, 1 if missing else 0
 
 
@@ -219,11 +189,6 @@ def form_test(ms):
     assert any("Test command" in m for m in lint("[WEB-001] x", FORM_BODY.replace("### Test command", "### Tests"), ms))
     assert any("criterion" in m for m in lint("[WEB-001] x", FORM_BODY.replace("- [ ] The", "The"), ms))
     assert field(FORM_BODY, "Dependency") == "None" and field(FORM_BODY, "Context") is None
-    assert pick_model(FORM_BODY) == ("opus", [])
-    assert pick_model(FORM_BODY.replace("\nLow\n", "\nHigh\n")) == ("fable", ["Risk High"])
-    assert pick_model(FORM_BODY.replace("the login form", "auth"))[0] == "fable"
-    assert pick_model(FORM_BODY.replace("session storage", "auth"))[0] == "opus"
-    assert pick_model(FORM_BODY.replace("\nNone\n\n### Goal", "\n#3, #4, #5\n\n### Goal"))[1] == ["3 dependencies"]
 
 
 def form_labels_test():
@@ -247,7 +212,7 @@ def self_test():
     assert lint("[WEB-001] Add login", GOOD, ms) == []
     assert lint("[WEB-001] x", GOOD.replace("- [ ] The", "### Form\n- [ ] The"), ms) == []
     assert lint("[UNITY-RUNEFORGE201] Add login", GOOD.replace("\n", "\r\n"), ms) == []
-    assert report({"title": "[WEB-001] x", "body": GOOD, "milestone": ms}) == (["LINT: PASS", "MODEL: opus (no risk trigger)"], 0)
+    assert report({"title": "[WEB-001] x", "body": GOOD, "milestone": ms}) == (["LINT: PASS", "MODEL: fable (opus if Fable is unavailable)"], 0)
     # lint fail
     bad = lint("Add login", GOOD.replace("## Verification\nnpm test\n", ""), None)
     assert len(bad) == 3 and "a GitHub Milestone" in bad, bad
@@ -260,19 +225,6 @@ def self_test():
     assert any("criterion" in m for m in lint("[WEB-001] x", GOOD.replace("- [ ] The", "The"), ms))
     lines, code = report({"title": "x", "body": "", "milestone": None})
     assert code == 1 and lines[0] == "LINT: FAIL" and lines[1].startswith("- title")
-    # model choice
-    assert pick_model(GOOD) == ("opus", [])
-    assert pick_model(GOOD.replace("Standard", "Large"))[0] == "fable"
-    assert pick_model(GOOD.replace("Implementation", "Investigation/plan only"))[0] == "fable"
-    assert pick_model(GOOD.replace("Dependency:** None", "Dependency:** #3, #4, #5"))[0] == "fable"
-    assert pick_model(GOOD.replace("Dependency:** None", "Dependency:** #3, #4"))[0] == "opus"
-    assert pick_model(GOOD.replace("the login form", "the Save button")) == ("fable", ["risk keywords in scope: save"])
-    assert pick_model(GOOD.replace("the login form", "DB migrations"))[0] == "fable"
-    assert pick_model(GOOD.replace("the login form", "network and auth"))[1] == ["risk keywords in scope: network, auth"]
-    # whole words only
-    assert pick_model(GOOD.replace("the login form", "the author field, saved drafts"))[0] == "opus"
-    # keywords count only in scope, not in the out-of-scope list
-    assert pick_model(GOOD.replace("session storage", "auth and payments"))[0] == "opus"
     print("issue-lint: self-test passed")
     return 0
 
