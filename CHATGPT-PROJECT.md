@@ -24,7 +24,7 @@ In this project we brainstorm the workflow itself: roles, task flow, subagents, 
 
 **Subagents**
 - Every task step (plan, implement, fix) runs as a fresh `general-purpose` subagent. The main session only dispatches and checks GitHub.
-- Models: the master session (Opus) only orchestrates. Planning, plan revisions and review consolidation: Fable, else Opus when Fable is unavailable or out of usage. Sonnet implements an approved plan and fixes (default); Opus for complex or design-heavy work or after a failed attempt. Haiku for mechanical or read-only work. Final review at the Codex cap: Fable, else Opus.
+- Models: the master session (Opus) only orchestrates. Planning, plan revisions and review consolidation: Fable, else Opus when Fable is unavailable or out of usage. Sonnet implements an approved plan and fixes (default); Opus for complex or design-heavy work or after a failed attempt. Haiku for mechanical or read-only work. Final review at the Codex cap: Fable, else Opus. Every subagent call names its model; one without it runs on the session's model.
 - Context hook: at 30% of the window a task subagent commits WIP and posts a handoff comment (Done / Left / Next / Open findings). The master starts a new subagent while there is progress. No progress over 2 handoffs means stuck: note it and move on.
 - A subagent can split leftover work into child Issues itself.
 - One subagent at a time per folder (a folder lock in `session.sh`). Web projects may run 2 or 3 tasks in parallel in separate worktrees.
