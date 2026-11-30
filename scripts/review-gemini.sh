@@ -72,12 +72,16 @@ keep = {k: d[k] for k in ("title", "body", "headRefName", "headRefOid") if k in 
 keep["comments"] = [c for c in d.get("comments", []) if not any(b in c.get("body", "") for b in bad) and not c.get("body", "").startswith("## Final Claude review")]
 json.dump(keep, open(sys.argv[2], "w", encoding="utf-8"))
 PY
-  # find/ls run here in this script, before agy starts; agy itself only gets the resulting path list.
-  list=$(cd "$GWT" && { find .ai/tmp/review -type f; ls .ai/PROJECT.md .ai/STATE.md STATE.md 2>/dev/null; } | sort)
+  # The path list is built with bash globs (no external commands): recursive, hidden files included, spaces kept.
+  files_under() { local f; for f in "$1"/**; do [ -f "$f" ] && printf '%s\n' "$f"; done; }
+  list=$(cd "$GWT" && shopt -s globstar dotglob nullglob && {
+    files_under .ai/tmp/review
+    for f in .ai/PROJECT.md .ai/STATE.md STATE.md; do [ -f "$f" ] && printf '%s\n' "$f"; done
+  } | sort)
   if [ "$has_media" -gt 0 ]; then
     media_arg=$media
     list="$list
-$(find "$media" -type f)"
+$(shopt -s globstar dotglob nullglob; files_under "$media")"
   fi
   # The prompt without the earlier-review bullets, which Gemini never sees; "view_image" becomes a plain file read.
   gp=$(printf '%s\n' "${prompt//view_image tool/file-reading tool}" | grep -v -e '^- Earlier review comments' -e '^- Review consolidation comments')

@@ -278,6 +278,11 @@ def test_cases():
     assert "Earlier review comments" not in prompt and "view_image" not in prompt
     # the file list is built by review-gemini.sh before agy starts; the prompt only lists paths and forbids commands
     assert ".ai/PROJECT.md" in prompt and prompt.count("Do not run shell commands") == 1 and "run the following" not in prompt.lower()
+    # the list comes from bash globs only: no find/ls anywhere in the helper
+    helper = (Path(__file__).resolve().parent / "review-gemini.sh").read_text(encoding="utf-8")
+    code = [ln.split("#", 1)[0].split() for ln in helper.splitlines()]
+    assert not any(w in ("find", "ls") for ws in code for w in ws), "review-gemini.sh must not call find or ls"
+    assert "globstar dotglob nullglob" in helper
     # 13. exit codes come from Codex alone
     for mode, code in (("accept", 0), ("change", 10), ("decline", 11)):
         assert run_case(codex=mode).rc == code
