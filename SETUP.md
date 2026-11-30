@@ -118,7 +118,9 @@ Then confirm the Caveman and Ponytail banners in a new session.
 claude mcp add --scope user meshy-mcp-server -- npx -y @meshy-ai/meshy-mcp-server
 claude mcp add --scope user azure -- npx -y @azure/mcp@latest server start
 claude mcp add --transport http --scope user --client-id studio-claude-code --callback-port 3000 tripo https://msapi.tripo3d.ai/mcp
+claude mcp add-json --scope user elevenlabs '{"type":"stdio","command":"uvx","args":["elevenlabs-mcp"],"env":{"ELEVENLABS_API_KEY":"${ELEVENLABS_API_KEY}"}}'
 ```
+ElevenLabs (official `elevenlabs-mcp`, needs `uv`): the config only references `ELEVENLABS_API_KEY`, never stores it. The owner sets the key once per PC in PowerShell, then restarts Claude Code: `[Environment]::SetEnvironmentVariable('ELEVENLABS_API_KEY', '<key>', 'User')`. Check: `claude mcp get elevenlabs` shows Connected.
 Tripo (official Tripo Studio MCP, hosted, OAuth, no API key): after adding it, the owner runs `claude mcp login tripo` once per PC and signs in to their Tripo Studio account in the browser that opens. It spends Studio credits. Its official skill (credit rules, generation, export): `claude plugin marketplace add Tripo-Developer/Tripo-Studio-MCP` then `claude plugin install tripo-studio-mcp@tripo-studio`. Guide: https://www.tripo3d.ai/help/mcp/getting-started-with-tripo-studio-mcp
 Only if the tool is on that PC:
 - `unity-mcp`: `claude mcp add --scope user unity-mcp -- <home>/.unity/relay/relay_win.exe --mcp` (relay from Unity's AI package).
