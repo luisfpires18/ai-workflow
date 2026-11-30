@@ -5,7 +5,7 @@
 # Mirrors the fast steps of .github/workflows/check.yml.
 set -euo pipefail
 py=$(command -v python3 || command -v python)
-for t in roadmap_test.py "file-size-hook.py --test" "ui-rules-hook.py --test" "context-hook.py --test" \
+for t in roadmap_test.py "file-size-hook.py --test" "ui-rules-hook.py --test" "context-hook.py --test" "agent-model-hook.py --test" \
          "milestone-loop.py --test" "issue-lint.py --test" "gate.py --test"; do
   # shellcheck disable=SC2086  # $t holds a script name and its flag
   "$py" scripts/$t
