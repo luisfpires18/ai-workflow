@@ -70,6 +70,7 @@ Low | Medium | High
 ### Decisions already made
 ### Constraints
 ### Hints
+### Asset provider
 ### Open questions
 ```
 
