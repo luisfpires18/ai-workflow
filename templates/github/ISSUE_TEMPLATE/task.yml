@@ -116,6 +116,11 @@ body:
     attributes:
       label: Hints
       description: Optional. Where to look first, helpers to reuse, similar past PRs.
+  - type: input
+    id: asset-provider
+    attributes:
+      label: Asset provider
+      description: Optional. meshy, tripo or polyhaven, for a 3D asset task only. Wins over the Milestone and .ai/PROJECT.md.
   - type: textarea
     id: questions
     attributes:

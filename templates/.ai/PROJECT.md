@@ -7,6 +7,7 @@ Stack: <engine/framework and version>
 Roadmap: GitHub Milestones (tasks are Issues in them)
 Task prefix: `<e.g. RTS>` (task Issue titles: `[RTS-001] <outcome>`, numbered in order)
 State file: `.ai/STATE.md`
+asset_provider: <meshy|tripo|polyhaven; or delete the line if the repository has no 3D assets> (a Milestone or an Issue may override it)
 
 ## Shared workflow modules
 <list from luisfpires18/ai-workflow/modules, e.g. media, lorevolve-canon; or "None">
