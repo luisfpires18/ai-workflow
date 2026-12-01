@@ -21,7 +21,7 @@ Write modelling as numbered bpy scripts in `<asset>/build/NN_<phase>.py` (the `b
 - **Budgets:** set a triangle budget per asset class first and check it in validation.
 - **UVs and materials:** unwrap every mesh, consistent texel density, Principled BSDF with image textures only; bake high-poly detail to normal maps.
 - **Validate and round-trip:** tris, manifold, applied scale, names, materials; export GLB, reimport into an empty scene, compare.
-- **Generated meshes** (Meshy or other AI) are a start: remesh or decimate, fix scale and origin, redo UVs, then validate the same way.
+- **Generated meshes** from any provider (Meshy, Tripo or Poly Haven) get the same processing: `python asset/cli.py produce <job.json>` through `scripts/blender.sh` runs correction, normalize, UVs, LODs and validation. Run `produce` or the single commands (`correct`, `validate`), not per-game scripts. The provider is the owner's choice (`modules/assets.md`).
 
 ## Safety
 - The MCP add-on runs any Python Claude sends, unsandboxed. Save the file before a session; keep personal data off open files.
