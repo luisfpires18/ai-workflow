@@ -20,9 +20,10 @@ import json, os, re, shlex, sys
 KNOWN_1M = ("claude-fable", "claude-opus-5", "claude-sonnet-5")
 DEFAULTS = {"AI_CONTEXT_WARN": (110000, 30), "AI_CONTEXT_STOP": (140000, 35), "AI_CONTEXT_HARD": (180000, 50)}
 HANDOFF_FILES = (".ai/handoff.md", ".ai/state.md")
-UNSAFE_SHELL = re.compile(r"[|`<>]|\$\(")
+UNSAFE_SHELL = re.compile(r"[|`<>]|\$\(|(?<!&)&(?!&)")
 GIT_HANDOFF = {"status", "diff", "add", "commit", "push", "branch", "worktree", "rev-parse"}
 GH_PR_ISSUE = {"comment", "view"}
+MILESTONE_ENDPOINT = re.compile(r"^repos/[^/\s]+/[^/\s]+/milestones/\d+$")
 
 
 def tokens(line):
@@ -98,8 +99,15 @@ def handoff_segment_ok(seg):
     if cmd == "gh":
         if len(args) >= 3 and args[1] in ("pr", "issue") and args[2] in GH_PR_ISSUE:
             return True
-        if len(args) >= 3 and args[1] == "api" and any("/milestones/" in a for a in args[2:]):
-            return True
+        if len(args) >= 4 and args[1] == "api":
+            rest = args[2:]
+            is_patch = any(
+                (rest[i] in ("-X", "--method") and i + 1 < len(rest) and rest[i + 1].upper() == "PATCH")
+                or rest[i].upper() == "--METHOD=PATCH"
+                for i in range(len(rest))
+            )
+            has_ms = any(MILESTONE_ENDPOINT.match(a) for a in rest)
+            return is_patch and has_ms
         return False
     if cmd == "bash" and len(args) >= 3 and args[1].replace("\\", "/").endswith("session.sh") and args[2] == "release":
         return True
@@ -222,10 +230,14 @@ def test():
         "python -c 'open(\"src/a.ts\",\"w\").write(\"x\")'",
         "cat src/a.ts",
         "git status && python scripts/build.py",
+        "git status & python scripts/build.py",
         "git status | cat",
         "echo x > src/a.ts",
         "git commit -m \"$(cat src/a.ts)\"",
         "gh pr merge 12",
+        "gh api -X DELETE repos/o/r/milestones/1",
+        "gh api repos/o/r/milestones/1",
+        "gh api -X PATCH repos/o/r/issues/1 -f body=x",
         "bash .ai/tmp/session.sh claim x",
     ):
         assert run(b2, tool="Bash", inp={"command": bad_cmd})[0] == 2, bad_cmd
