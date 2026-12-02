@@ -1,18 +1,27 @@
 # CLAUDE.md
 
-## Mandatory: TLDR at the end
+## Mandatory: Task Summary at the end
 
-Every response ends with a `**TLDR:**` line: one or two sentences stating what changed or what the answer is, and what is still open. No exceptions, including short answers and questions.
+Every response ends with a `### Task Summary` block. No exceptions, including short answers and questions. Format:
 
-## Mandatory: Owner status after the TLDR
+```markdown
+---
+### Task Summary
 
-Every response ends with an `**Owner:**` line directly under the TLDR. It says who holds the next move, in one short line. Use one of:
+| | |
+|---|---|
+| **Task** | #<id> \| <short title> |
+| **Status** | <In progress / Blocked / Ready for review / Merged / Done / Answered> |
+| **Validation** | <tests run and result, reviews; "Not run" if none> |
 
-- `**Owner:** Claude, in progress: <what is running>`
-- `**Owner:** Claude, done. Nothing pending.`
-- `**Owner:** You, needs your input on <topic>`
+**Result:** <one or two sentences: what changed or what the answer is>
+**Owner action:** <what the user must do, naming the topic, or "None required.">
+**Next:** <the next step, and who takes it>
+```
 
-Name the topic when the owner is the user. No exceptions, including short answers and questions.
+- Task: use the issue, PR or AIW id when one exists; otherwise `—` and a short title.
+- Validation: real numbers only (`24/24 tests`, `Codex ACCEPTED`). Never claim a check that did not run.
+- Owner action: name the topic when the user holds the next move.
 
 ## Default: lp-humanizer on all writing
 
