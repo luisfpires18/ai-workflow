@@ -1,47 +1,44 @@
 # Roadmap
 
-How a roadmap goes from a brainstorm to GitHub Milestones and task Issues that a milestone run can implement unattended.
+Turns a brainstorm into GitHub Milestones and task Issues for unattended milestone runs.
 
 ## Flow
-1. **Brainstorm** in ChatGPT. Start the chat by pasting the prompt below.
-2. **Draft.** When the roadmap is settled, say `draft`. ChatGPT shows every milestone and task in the format below. Ask for changes until it is right.
-3. **Approve.** Say `approve <owner>/<repo>`. ChatGPT creates the Issues on GitHub through its GitHub connector, in this order:
-   1. the GitHub Milestone `M<n>: <title>` for each milestone (reused if it already exists);
-   2. every task Issue, titled `[<PREFIX>-<NNN>] <outcome>`, labelled `agent-ready`, assigned to its Milestone, with task ids (`T3`) replaced by the real Issue numbers of tasks already created;
-   3. the Milestone's description: the milestone block plus a "Tasks" list of the real Issue numbers in run order, and an empty `## Run log` section (the master's memory, see `WORKFLOW.md` "Milestone run"). No milestone Issue.
-   It then posts the list of what it created.
-4. **Check** the Milestone on GitHub. Answer anything under "Open questions" (edit its description) before the milestone starts. If ChatGPT could not set a Milestone or label, ask Claude to fix it.
-5. **Run** it in Claude: `Run milestone M<n>.`
+1. **Brainstorm** in ChatGPT using the prompt below.
+2. **Draft:** say `draft`; iterate until accurate.
+3. **Approve:** say `approve <owner>/<repo>`. ChatGPT creates via its GitHub connector:
+   1. Each GitHub Milestone `M<n>: <title>` (reused if present);
+   2. Each task Issue (`[<PREFIX>-<NNN>] <outcome>`, label `agent-ready`, assigned to Milestone, `T<n>` dependencies replaced with real Issue numbers);
+   3. Each Milestone's description (milestone block + ordered `## Tasks` + empty `## Run log`). Never create a Milestone Issue.
+4. **Check** on GitHub: resolve `Open questions` before starting; ask Claude to fix any missing label or Milestone.
+5. **Run** in Claude: `Run milestone M<n>.`
 
-The Milestone gives filtering and a progress bar; its description's Tasks list is the run order. Issues are only for tasks.
-
-**Fallback** when ChatGPT cannot reach GitHub: copy the approved draft into a Claude session in the project and say "create these issues". Claude saves it to a file and runs `python D:/Workspace/ai-workflow/scripts/roadmap.py <file>` (a dry run that checks it), then the same command with `--create`, after you confirm.
+**Fallback (no GitHub connector):** paste the approved draft into Claude in the repo. Claude saves it and runs `python <ai-workflow>/scripts/roadmap.py <file>` (dry run), then `--create` after confirmation.
 
 ## Rules
-- ChatGPT or Claude may create Issues, template only. Every new task Issue comes from an approved roadmap draft or the "Task" Issue form. No free-form task Issues.
-- Templates have one source: `templates/github/` in this repository. GitHub serves them to every repository from `luisfpires18/.github`, a generated mirror (see `templates/README.md`). No repository keeps its own copy.
-- A task belongs to exactly one Milestone. Ideas without a milestone go in one `Backlog` Milestone and are not run.
-- Changing a planned milestone: edit its Issues and the Milestone description on GitHub. Approving the same draft twice (or re-running `--create`) duplicates the Issues.
+- Template-only Issues (roadmap draft or Task form). No free-form task Issues.
+- Single template source: `templates/github/` mirrored to `luisfpires18/.github` (`templates/README.md`).
+- One Milestone per task; unscheduled ideas go in `Backlog`.
+- Edit planned milestones directly on GitHub; re-running `--create` duplicates Issues.
 
 ## Prompt
-Paste everything below the line at the start of the brainstorm.
+Paste below the line to start a brainstorm.
 
 ---
 
-You are helping me plan a roadmap for a software project. Claude Code will implement each task unattended, from the GitHub Issue alone, and Codex will review it. So every task must be clear enough that a developer who has never seen this chat can implement and verify it.
+Help me plan a software roadmap. Claude Code implements each task unattended from the GitHub Issue alone, and Codex reviews it — every task must be self-contained and verifiable.
 
-While we brainstorm, ask me about anything you would otherwise guess: names, values, libraries, file locations, what must not change. When I say "draft", output ONE markdown code block containing every milestone and task in order, using exactly these header lines. Create nothing until I say "approve <owner>/<repo>". Then, with your GitHub connector: create each milestone as a GitHub Milestone named "M<n>: <title>" (reuse one with that name); create every task Issue in file order, titled with the text after "TASK T<n>: ", labelled agent-ready, in its Milestone, with the header line removed and each T id under "### Dependency" replaced by that task's real Issue number; then set each Milestone's description to its milestone block plus a "## Tasks" list of "1. #<issue> <title> (depends on: #<issue> or None)" in run order and an empty "## Run log" heading. Never create an Issue for a milestone. Finally list every Issue you created with its number. If you cannot set a label or Milestone, say which ones.
+While brainstorming, ask about anything you would otherwise guess (names, values, libraries, paths, constraints). When I say "draft", output ONE markdown code block with every milestone and task in order using the exact headers below. Create nothing until I say "approve <owner>/<repo>". Then create: (1) each GitHub Milestone `M<n>: <title>` (reuse if existing); (2) each task Issue in order, titled after `TASK T<n>: `, labelled `agent-ready`, in its Milestone, header removed, `T<n>` under `### Dependency` replaced with real Issue numbers; (3) each Milestone description with its block, `## Tasks` (`1. #<issue> <title> (depends on: #<issue> or None)`), and empty `## Run log`. Never create an Issue for a milestone. List created Issues and any label/Milestone failures.
 
 ```markdown
 === MILESTONE M1: <milestone outcome>
 ## Outcome
-<one or two sentences: what is true when the whole milestone is done>
+<1-2 sentences: what is true when done>
 
 ## Out of scope for this milestone
-- <what waits for a later milestone>
+- <deferred items>
 
 ## Providers and budget
-<optional overrides of `asset_provider`, `audio_provider`, `image_provider`, and the owner's approved budget for the milestone, e.g. `budget: {"approved": "2026-12-01", "credits": 50000}`; or "None">
+<optional `asset_provider`, `audio_provider`, `image_provider`, and approved budget e.g. `budget: {"approved": "2026-12-01", "credits": 50000}`; or "None">
 
 ## Owner checks at milestone end
 - [ ] <manual check, or "None">
@@ -57,7 +54,7 @@ Standard | Large
 ### Risk
 Low | Medium | High
 ### Dependency
-<T ids it needs first, e.g. "T1, T2", or "None">
+<earlier T ids, e.g. "T1, T2", or "None">
 ### Goal
 ### Context
 ### Current behavior
@@ -81,16 +78,12 @@ Low | Medium | High
 ```
 
 Rules:
-- Every task title starts with `[<PREFIX>-<NNN>]`: the project's prefix (ask me if unknown, e.g. RTS) and a number counting up across the file, e.g. `[RTS-001]`.
-- Each task block follows its milestone block. Task ids (T1, T2...) are unique across the whole file; milestone ids are M1, M2...
-- A dependency must be a task listed earlier in the file. No circular dependencies.
-- One task, one outcome, one PR. If it needs more than about a day of focused work or touches unrelated areas, split it.
-- Size: Standard (plan first, then implement) or Large (split into child Issues first), as `WORKFLOW.md` "Task size" defines them. A Small change (one or two files, obvious) needs no Issue: leave it out of the roadmap.
-- Acceptance criteria are observable and checkable, one box per result. Never "it works".
-- Current and expected behavior are stated so the gap can be checked.
-- Out of scope names what must not change.
-- Decisions already made lists every name, value and choice we agreed here, so the implementer does not re-decide them.
-- Use exactly these `###` headings, in this order: they are the field labels of the Task Issue form (`templates/github/ISSUE_TEMPLATE/task.yml`), and `scripts/issue-lint.py` reads them. Every heading except Hints gets content; write "None" where nothing applies.
-- Risk is High when the task touches save data, networking, security, auth, payments or migrations; Medium for shared or hard-to-revert code; else Low.
-- Test command gives real commands, one per line, with no code fence; Expected result says what each must show. If you do not know the project's commands, write `<command: find in repo>`; the agent takes them from the repository (`.ai/checks.sh`, package scripts, CI config) and cites the file. Never invent one. For the repository's checks, name `python .ai/tmp/gate.py`, not `bash .ai/checks.sh`: the gate runs the integration branch's copy, so a branch cut before a checks change still runs.
-- Anything still undecided goes under Open questions with your recommendation. Never fill a gap by guessing.
+- Title starts with `[<PREFIX>-<NNN>]` (ask project prefix if unknown), counting up across the file.
+- Each task follows its milestone. Unique `T<n>` and `M<n>` IDs. Dependencies must appear earlier (no cycles).
+- One task, one outcome, one PR (split if >1 day or unrelated areas). Omit Small (1-2 file) changes.
+- Size: `Standard` (plan then implement) or `Large` (split into child Issues).
+- Acceptance criteria: observable, checkable checkboxes; never "it works". State Current and Expected behavior clearly.
+- Keep exact `###` headings in order (matched against `task.yml` by `issue-lint.py`). Fill every heading except Hints (`None` if empty).
+- Risk: `High` (saves, networking, security, auth, payments, migrations), `Medium` (shared/hard-to-revert), else `Low`.
+- Test command: real commands, one per line, no code fence; write `<command: find in repo>` if unknown (never invent). Use `python .ai/tmp/gate.py`, not `bash .ai/checks.sh`.
+- Put undecided items under Open questions with a recommendation; never guess.

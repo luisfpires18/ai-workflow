@@ -1,9 +1,7 @@
 # Module: LorEvolve canon cross-check
 
-For Weapons of Order repositories.
+For Weapons of Order repos.
 
-LorEvolve is an optional canon cross-check. Do not treat its MCP as a required tool, test whether it is connected, or pause, block, or ask the owner to enable it. Consult it only when it is already available and a relevant cross-check would help. Otherwise continue from the approved Issue and the repository's documentation; record any material uncertainty and ask only if it affects the authorized work.
+LorEvolve is an optional canon cross-check: never treat its MCP as required, test connectivity, pause, block, or ask to enable it. Consult it only if already available and helpful; otherwise use the Issue and repo docs, note material uncertainty, and ask only if it affects authorized work.
 
-Asset entities follow `modules/assets.md`, where LorEvolve is the source for entity art.
-
-Hard lore rules live in each repository's lore folder (for example `Design/lore/RULES.md`). Never change existing lore without the owner.
+Entity art follows `modules/assets.md`. Hard lore rules live in each repo's lore folder (e.g. `Design/lore/RULES.md`). Never change existing lore without the owner.

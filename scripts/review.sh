@@ -116,9 +116,16 @@ mkdir -p "$dir/modules"
 for f in WORKFLOW.md REVIEW.md OWNER.md; do
   gh api "repos/$SHARED/contents/$f" -H "Accept: application/vnd.github.raw" > "$dir/$f"
 done
-for m in $(gh api "repos/$SHARED/contents/modules" -q '.[].name'); do
-  gh api "repos/$SHARED/contents/modules/$m" -H "Accept: application/vnd.github.raw" > "$dir/modules/$m"
-done
+# Fetch only modules listed in .ai/PROJECT.md "Shared workflow modules" to avoid wasting reviewer tokens.
+mod_section=$(sed -n '/^## Shared workflow modules/,/^## /p' .ai/PROJECT.md | sed '1d;$ { /^## /d; }')
+if [ -n "$mod_section" ]; then
+  for m in $(gh api "repos/$SHARED/contents/modules" -q '.[].name' | tr -d '\r'); do
+    mod=${m%.md}
+    if printf '%s\n' "$mod_section" | grep -qE "(^|[^A-Za-z0-9_-])$mod([^A-Za-z0-9_-]|$)"; then
+      gh api "repos/$SHARED/contents/modules/$m" -H "Accept: application/vnd.github.raw" > "$dir/modules/$m"
+    fi
+  done
+fi
 
 # Media: images and videos from release tags named in the PR body or comments.
 echo "# Evidence media" > "$media/index.md"
@@ -155,41 +162,37 @@ done
 has_media=$(grep -c '^- ' "$media/index.md" || true)
 
 milestone_line=""
-[ -n "${MILESTONE_RUN:-}" ] && milestone_line="This PR is part of the milestone run "$MILESTONE_RUN". Acceptance criteria that need the owner (owner review, acceptance or playtest) are deferred to the milestone end: do not block on them. Check that the PR lists them as deferred owner checks; require that list if it is missing. Review everything else as usual."
-media_line="There is no evidence media for this PR."
-[ "$has_media" -gt 0 ] && media_line="Evidence media is listed in $media/index.md with absolute paths; video frames are in the listed _frames folders. View every image with your view_image tool, passing its absolute path. Do not use computer use, a browser or any other app to open images: view_image reads local files directly. Check each image against the PR's claims. Videos are sampled frames only."
+[ -n "${MILESTONE_RUN:-}" ] && milestone_line="Milestone run \"$MILESTONE_RUN\": owner checks are deferred to milestone end (do not block on them, but require the PR to list them)."
+media_line="No evidence media."
+[ "$has_media" -gt 0 ] && media_line="Evidence media is listed in $media/index.md (absolute paths; video frames in _frames folders). Inspect every image with your view_image tool directly (never a browser or computer use) and verify PR claims. Videos are sampled frames only."
 
 if [ "$plan_only" = 1 ]; then
-  review_items="- Plan: the PR body is the implementation plan for the Issue; there is no code diff yet. Check that it covers the Issue's scope and acceptance criteria, names concrete steps, files and checks, and respects the approval boundaries. Also apply REVIEW.md \"Plan-only PRs\". Do not require code or test results.
-- Scope: nothing outside the Issue in the plan, nothing required missing.
-- Earlier review comments on this PR: are their required changes done?
-- Review consolidation comments (starting <!-- review-consolidation -->): each Gemini finding marked accepted must be reflected in the current plan, and each rejection must give a technical reason. Gemini is advisory; you alone decide acceptance."
+  review_items="- Plan (PR body, no code diff yet): verify Issue scope, acceptance criteria, files, reused components/helpers, splits >=300 lines, verification commands, and REVIEW.md \"Plan-only PRs\". Do not ask for code or tests.
+- Scope: nothing outside Issue, nothing required missing.
+- Earlier review comments on this PR: verify all required changes are addressed.
+- Review consolidation comments (<!-- review-consolidation -->): verify accepted Gemini findings are reflected and rejections have technical reasons (Gemini is advisory; you decide)."
 else
-  review_items="- Correctness of the changed code, including edge cases and failure paths.
-- Scope: nothing outside the Issue, nothing required missing.
-- Tests: the checks .ai/PROJECT.md requires for a task, and whether the reported results support the claims.
-- Earlier review comments on this PR: are their required changes done?
-- File size (WORKFLOW.md \"Keep files small\"): a code or markup file this PR creates or grows past 500 lines is a required change; one near 300 lines that grew in this PR should be split. Markdown, generated, vendored and lock files (including skills/ and mods/) are exempt."
-  # Frontend checks only when the diff touches web source files outside vendored folders, so other PRs review as before.
+  review_items="- Correctness: changed code, edge cases, failure paths.
+- Scope: nothing outside Issue, nothing required missing.
+- Tests: .ai/PROJECT.md task checks and whether reported output supports claims.
+- Earlier review comments on this PR: verify all required changes are addressed.
+- File size (WORKFLOW.md \"Keep files small\"): code/markup >500 lines is a required change; near 300 lines and grown should split (Markdown, generated, vendored, lock, skills/, mods/ exempt)."
+  # Frontend checks only when the diff touches web source files outside vendored folders.
   if grep -iE '^diff --git a/.* b/.*\.(tsx|jsx|ts|js|mjs|vue|svelte|razor|cshtml|css|scss)$' "$dir/pr.diff" | grep -qvE ' b/(mods|skills)/'; then
     review_items="$review_items
-- Frontend components (each changed file that renders UI: .tsx, .jsx, .vue, .svelte, .razor and similar): the WORKFLOW.md rule \"Reuse before you build\" (search the shared component locations in .ai/PROJECT.md \"Shared code\" for an existing component that should have been reused or extended with a prop or variant; flag near-duplicates and forks), the same shared layout and components as other screens of the same kind, props and state (no derived state copied into state, stable list keys, effects with correct dependencies and cleanup), loading, empty and error states, and accessibility (labels, roles, keyboard focus).
-- Frontend code outside components (hooks, utilities, stores, API clients, formatters, constants, types): duplicates of an existing helper or hook, hook rules (hooks called only at the top level of components or other hooks), async correctness (unhandled rejections, race conditions, requests not cancelled on unmount), side effects at import time, and types that match the API they describe. Ignore .ts/.js files that do not run in the browser; review those under correctness only."
+- Frontend UI (.tsx/.jsx/.vue/.svelte/.razor): WORKFLOW.md \"Reuse before you build\" (search .ai/PROJECT.md \"Shared code\" for reusable/extensible components; flag forks/duplicates), shared layout across same-kind screens, props/state (no derived state copies, stable keys, effect deps/cleanup), loading/empty/error states, accessibility.
+- Frontend non-UI (hooks/utils/stores/API/types): helper/hook duplication, hook rules, async races/unhandled rejections/unmount cancellation, import side effects, API type match. Review non-browser .ts/.js under correctness only."
   fi
 fi
 prompt=$(cat <<EOF
-You are the independent reviewer for this repository. Everything you need is local; do not use GitHub.
-Read the shared workflow in .ai/tmp/review/: WORKFLOW.md, REVIEW.md, OWNER.md, and the modules in
-.ai/tmp/review/modules/ that .ai/PROJECT.md lists (module NAME is the file modules/NAME.md). Then read .ai/PROJECT.md and the state file it names (.ai/STATE.md unless PROJECT.md says otherwise, for example a root STATE.md).
-Read PR #$PR from .ai/tmp/review/pr.json (body, all comments) and .ai/tmp/review/pr.diff, and $issue_ref from
-.ai/tmp/review/issue.json, including its scope and approval boundaries. The checked-out branch is the PR's head.
+Independent read-only reviewer. All inputs are local; do not query GitHub.
+Read .ai/tmp/review/ (WORKFLOW.md, REVIEW.md, OWNER.md, listed modules/), .ai/PROJECT.md, its state file (default .ai/STATE.md), PR #$PR (.ai/tmp/review/pr.json, .ai/tmp/review/pr.diff), and $issue_ref (.ai/tmp/review/issue.json). Checked-out branch is PR head.
 $media_line
 
-Review the PR against the Issue:
+Review against Issue:
 $review_items
-State for each check whether you inspected code, viewed media, relied on a reported result, or executed something.
-If you could not read a file you needed, say so and do not give a verdict.
-All files and review inputs are UTF-8. Read them as UTF-8 (for example python -X utf8, or Get-Content -Encoding utf8); a replacement character or mojibake you see is a decoding error on your side, not a defect in the file.
+Tag each check: code inspection, viewed media, reported result, or executed. If a needed file is unreadable, report it without a verdict.
+All files are UTF-8 (decode as UTF-8, e.g. python -X utf8 or Get-Content -Encoding utf8; mojibake is a local decoding error).
 $milestone_line
 
 End with exactly this block and nothing after it:
@@ -197,7 +200,7 @@ End with exactly this block and nothing after it:
 REVIEW STATUS: <ACCEPTED, NEED CHANGES or DECLINED>
 ROUND: $round of $CAP
 SCOPE: <Issue/PR and approved scope reviewed>
-FINDINGS: <specific evidence; what was and was not verified>
+FINDINGS: <specific evidence; verified vs not verified>
 REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 EOF
 )

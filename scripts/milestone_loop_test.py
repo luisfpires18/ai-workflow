@@ -93,7 +93,7 @@ class Fake:
         if c[:2] == ["bash", ml.REVIEW] and c[2] == "--usage":
             return 0, self.usage
         if c[0] == "claude":
-            assert env["AI_ROLE"] == "task" and c[3:] == ["--model", "opus", "--permission-mode", "bypassPermissions", "--output-format", "json"]
+            assert env["AI_ROLE"] == "task" and c[3:] == ["--model", "sonnet", "--permission-mode", "bypassPermissions", "--output-format", "json"]
             assert not any(ml.PROD_ENV.search(k) for k in env), "production env leaked"
             self.claude_calls.append(c)
             if "close-out" in c[2]:

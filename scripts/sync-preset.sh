@@ -48,16 +48,12 @@ git switch -qc "$BRANCH"
 git commit -qam "$SUBJECT"
 git push -qu origin "$BRANCH"
 cat > "$work/body.md" <<EOF
-Owner-directed, no Issue. Syncs \`.claude/settings.json\` with the current luisfpires18/ai-workflow \`$PRESET\` preset, so plugins installed since this repository adopted the preset load only where they belong.
-
-Every plugin that is on in the preset is forced on; other preset entries only fill gaps, so this repository's other choices are unchanged.
+Owner-directed, no Issue. Syncs \`.claude/settings.json\` with the \`$PRESET\` preset in luisfpires18/ai-workflow (preset \`true\` entries forced on; other entries fill gaps only).
 
 Changed lines: $added
 
 ## Tests
 None: settings only (shared rule).
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 pr=$(gh pr create --draft --base "$base" --title "$SUBJECT" --body-file "$work/body.md" | grep -oE '[0-9]+$')
 echo "$REPO: PR #$pr"
