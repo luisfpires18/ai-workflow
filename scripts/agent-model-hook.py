@@ -13,7 +13,7 @@ CHECKED_TYPES = ("", "general-purpose", "Plan")
 REASON = ("Agent call has no `model`, so it would inherit this session's model. Pass it explicitly "
           "(WORKFLOW.md \"Task subagents and handoff\"): \"fable\" for plans, plan revisions, review "
           "consolidation and the final cap review (\"opus\" if Fable is unavailable or out of usage); "
-          "\"sonnet\" to implement and fix; \"opus\" for complex work; \"haiku\" for mechanical or read-only work.")
+          "\"sonnet\" to implement and fix; \"opus\" for complex work; \"haiku\" for mechanical, read-only, or external CLI delegation work.")
 
 
 def verdict(tool, inp):

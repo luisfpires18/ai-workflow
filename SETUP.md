@@ -40,7 +40,7 @@ Antigravity CLI (`agy`, PowerShell; first run signs in with Google OAuth, then `
 irm https://antigravity.google/cli/install.ps1 | iex
 agy
 ```
-Open a new shell or set `AGY` (`review.sh` also checks `%LOCALAPPDATA%/agy/bin/agy`). Keep `useG1Credits` unset/false in `~/.gemini/antigravity-cli/settings.json` and do not alter `agy` permissions (`review.sh` checks before every run).
+Open a new shell or set `AGY` (`review.sh` and `investigate-gemini.sh` also check `%LOCALAPPDATA%/agy/bin/agy`). Keep `useG1Credits` unset/false in `~/.gemini/antigravity-cli/settings.json` and do not alter `agy` permissions (checked before every run). `agy` is used strictly read-only (`--mode plan`) for advisory plan reviews and optional pre-plan investigation; headless file editing stays disabled (`#87` verified `--mode accept-edits --sandbox` did not enforce workspace write boundaries on Windows).
 
 `~/.codex/config.toml` (reviews override model/effort in `scripts/review.sh`):
 ```toml
@@ -84,6 +84,7 @@ Off in all presets: `gamedev`, `ebitengine`, `other-engines`, `web-engines`, `pl
 | Agent model hook | `<ai-workflow>/scripts/agent-model-hook.py` | `PreToolUse` (`Agent\|Task`) — blocks `general-purpose`/`Plan` without `model` |
 | Context hook | `<ai-workflow>/scripts/context-hook.py` | `PreToolUse` (`.*`) & `UserPromptSubmit` — caps at `min(110k, 30%)` (`AI_ROLE=task`), `min(140k, 35%)` (other), hard-blocks non-handoff tools at `min(180k, 50%)`; env overrides: `AI_CONTEXT_WARN`, `AI_CONTEXT_STOP`, `AI_CONTEXT_HARD` (`0` disables block), `*_PCT`, `AI_CONTEXT_WINDOW` |
 | Milestone loop | `<ai-workflow>/scripts/milestone-loop.py` | Manual from clean integration branch: `python <ai-workflow>/scripts/milestone-loop.py "M<n>: <title>"` |
+| External helpers | `scripts/investigate-gemini.sh`, `scripts/delegate-codex.sh` | Pre-plan read-only Gemini brief (`useG1Credits` false); manual >=85% Claude overflow Codex delegation (`AI_CLAUDE_OVERFLOW=1` or `.ai/tmp/claude-overflow`, fail closed at Codex week >=80% / 5h >=85% / log >2h) |
 | Jarvis voice (Windows) | `ELEVENLABS_API_KEY` user env var; `pip install openwakeword sounddevice numpy`; `claude auth login` | `python "<ai-workflow>/scripts/jarvis-hook.py" --install` (adds hooks + `shell:startup` `jarvis-listen.cmd`; backup: `settings.json.pre-jarvis`; rerun if clone moves). Copy: `scripts/jarvis.json`. Cache/logs: `%LOCALAPPDATA%\jarvis-voice` |
 
 Self-checks:
@@ -92,6 +93,8 @@ rtk init --show
 for s in file-size-hook ui-rules-hook context-hook agent-model-hook jarvis-hook jarvis-listen jarvis-summary milestone-loop; do
   python <ai-workflow>/scripts/$s.py --test
 done
+python <ai-workflow>/scripts/investigate_gemini_test.py
+python <ai-workflow>/scripts/delegate_codex_test.py
 ```
 Confirm Caveman and Ponytail banners in a new session.
 

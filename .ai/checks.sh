@@ -7,7 +7,7 @@ set -euo pipefail
 py=python; command -v python >/dev/null 2>&1 || py=python3 # on Windows python3 can be the Store alias
 for t in roadmap_test.py "file-size-hook.py --test" "ui-rules-hook.py --test" "context-hook.py --test" "agent-model-hook.py --test" \
          "jarvis-hook.py --test" "jarvis-listen.py --test" "jarvis-summary.py --test" \
-         "milestone-loop.py --test" "issue-lint.py --test" "gate.py --test" "investigate_gemini_test.py"; do
+         "milestone-loop.py --test" "issue-lint.py --test" "gate.py --test" "investigate_gemini_test.py" "delegate_codex_test.py"; do
   # shellcheck disable=SC2086  # $t holds a script name and its flag
   "$py" scripts/$t
 done
