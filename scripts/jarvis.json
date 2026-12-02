@@ -45,6 +45,7 @@
     "summary_model": "haiku",
     "ack_line": "Yes, sir?",
     "gather_line": "Let me gather some context, sir.",
+    "missed_line": "Sorry, sir, I didn't catch that.",
     "unknown_line": "Sir, I only report status for now.",
     "nothing_line": "Sir, nothing is in progress right now.",
     "state_words": [

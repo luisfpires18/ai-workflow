@@ -121,9 +121,9 @@ def build_summary(cfg):
         text = spoken(out.stdout)
         if out.returncode == 0 and text:
             return text
-        print(f"claude -p failed: {(out.stdout + out.stderr).strip()[:200]}", file=sys.stderr, flush=True)
+        log(f"claude -p failed: {(out.stdout + out.stderr).strip()[:200]}")
     except (OSError, subprocess.TimeoutExpired) as e:
-        print(f"claude -p failed: {e}", file=sys.stderr, flush=True)
+        log(f"claude -p failed: {e}")
     return plain_summary(sessions, cfg)
 
 
@@ -196,19 +196,35 @@ def answer(question, cfg):
 
 # ---- listener --------------------------------------------------------------
 
-def record_until_silence(stream, np, max_s=8.0, silence_s=1.0, start_timeout_s=4.0):
+def log(msg):
+    """Append to jarvis.log in the audio cache folder (pythonw has no console)."""
+    hook.CACHE.mkdir(parents=True, exist_ok=True)
+    with open(hook.CACHE / "jarvis.log", "a", encoding="utf-8") as f:
+        f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+
+
+def speech_gate(ambient):
+    """Mic level that counts as speech: well above the room's background, never near zero."""
+    return max(ambient * 2.5, 40.0)
+
+
+def record_until_silence(stream, np, gate, max_s=10.0, silence_s=1.2, start_timeout_s=5.0):
     """Record after the wake word until `silence_s` of quiet (or nothing said within start_timeout_s)."""
-    frames, quiet, spoke, t0 = [], 0.0, False, time.time()
+    frames, quiet, spoke, t0, peak = [], 0.0, False, time.time(), 0.0
     while time.time() - t0 < max_s:
         data, _ = stream.read(CHUNK)
         frames.append(data.tobytes())
-        loud = np.abs(data).mean() > 500  # shortcut: fixed RMS gate, tune if your mic is quiet or noisy
+        level = float(np.abs(data).mean())
+        peak = max(peak, level)
+        loud = level > gate
         spoke |= loud
         quiet = 0.0 if loud else quiet + CHUNK / RATE
         if spoke and quiet >= silence_s:
             break
         if not spoke and time.time() - t0 > start_timeout_s:
+            log(f"no speech after wake word (peak level {peak:.0f}, gate {gate:.0f})")
             return b""
+    log(f"recorded {time.time() - t0:.1f}s (peak level {peak:.0f}, gate {gate:.0f})")
     return b"".join(frames)
 
 
@@ -219,23 +235,28 @@ def listen():
 
     cfg = config()
     model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
-    print("Jarvis listening. Say 'Hey Jarvis'.", flush=True)
+    log("listening")
+    ambient = 50.0
     with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as stream:
         while True:
             data, _ = stream.read(CHUNK)
+            ambient = 0.98 * ambient + 0.02 * float(np.abs(data).mean())  # slow average of room noise
             scores = model.predict(data[:, 0])
             if max(scores.values()) < cfg["listen"].get("wake_threshold", 0.5):
                 continue
+            log(f"wake word (score {max(scores.values()):.2f}, room level {ambient:.0f})")
             cfg = config()  # pick up jarvis.json edits without a restart
             try:
                 say(cfg["listen"]["ack_line"], cfg)
-                pcm = record_until_silence(stream, np)
+                pcm = record_until_silence(stream, np, speech_gate(ambient))
                 question = transcribe(pcm) if pcm else ""
-                print(f"heard: {question!r}", flush=True)
-                if question:
+                log(f"heard: {question!r}")
+                if question.strip():
                     answer(question, cfg)
+                else:
+                    say(cfg["listen"]["missed_line"], cfg)
             except Exception as e:  # keep listening whatever one round does
-                print(f"error: {e}", file=sys.stderr, flush=True)
+                log(f"error: {e!r}")
             model.reset()
             while stream.read_available >= CHUNK:  # drop audio captured while Jarvis spoke
                 stream.read(CHUNK)
@@ -247,6 +268,8 @@ def test():
     import tempfile
     cfg = config()
     assert wants_state("Hey Jarvis, what is the current state?", cfg)
+    assert wants_state("What's the state?", cfg)
+    assert speech_gate(10) == 40.0 and speech_gate(100) == 250.0
     assert wants_state("what are we doing", cfg)
     assert not wants_state("tell me a joke", cfg)
     assert spoken("At A, x.\n\nAt B, y.\n\n**TLDR:** z") == "At A, x. At B, y."
