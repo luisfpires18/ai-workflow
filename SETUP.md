@@ -89,6 +89,7 @@ On at session start, no manual step.
 | Milestone loop | same clone; needs `gh`, `claude` and, per repository, `.ai/checks.sh` | by hand, from the repository root on its clean integration branch: `python "D:/Workspace/ai-workflow/scripts/milestone-loop.py" "M<n>: <title>"` (test: `--test`, no network) |
 | Context hook | same clone | PreToolUse, matcher `.*`, and UserPromptSubmit: `python "D:/Workspace/ai-workflow/scripts/context-hook.py"` (never blocks; `AI_ROLE=task` hands off at 30% of the model window, any other chat moves to a fresh session at 35%; `AI_CONTEXT_WARN_PCT`, `AI_CONTEXT_STOP_PCT`, `AI_CONTEXT_WINDOW` tune it, `AI_CONTEXT_WARN` and `AI_CONTEXT_STOP` set absolute tokens) |
 | Jarvis voice hook (Windows) | same clone; `ELEVENLABS_API_KEY` as a user environment variable (never in this repository) | `python "D:/Workspace/ai-workflow/scripts/jarvis-hook.py"` on `Notification` (matcher `.*`), `PreToolUse` (matcher `AskUserQuestion`), `Stop` and `StopFailure`. What it says and when: `scripts/jarvis.json` (per-event `enabled` and `line`, per-folder `name` or `mute`, `cooldown_seconds`). Audio cache: `%LOCALAPPDATA%\jarvis-voice` |
+| Jarvis listener (Windows) | same clone; `pip install openwakeword sounddevice numpy`; `claude` signed in (falls back to session titles if not) | "Hey Jarvis, what is the current state?" speaks one sentence per project active in the last 2 hours. Autostart: a `jarvis-listen.cmd` in `shell:startup` containing `start "" /min pythonw "D:/Workspace/ai-workflow/scripts/jarvis-listen.py" > "%LOCALAPPDATA%\jarvis-voice\listen.log" 2>&1`. Settings: the `listen` and `projects` sections of `scripts/jarvis.json`. Try it without a mic: `--summary` |
 
 ```bash
 rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
@@ -96,6 +97,7 @@ python D:/Workspace/ai-workflow/scripts/file-size-hook.py --test   # expect: ok
 python D:/Workspace/ai-workflow/scripts/ui-rules-hook.py --test     # expect: ok
 python D:/Workspace/ai-workflow/scripts/context-hook.py --test      # expect: ok
 python D:/Workspace/ai-workflow/scripts/jarvis-hook.py --test       # expect: ok
+python D:/Workspace/ai-workflow/scripts/jarvis-listen.py --test     # expect: ok
 ```
 Then confirm the Caveman and Ponytail banners in a new session.
 
