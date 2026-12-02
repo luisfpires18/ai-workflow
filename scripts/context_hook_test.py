@@ -64,6 +64,9 @@ def self_test():
             "git push origin :feat",
             "git push origin +feat:feat",
             "git push origin +HEAD:main",
+            "REF=+HEAD:main git push origin $REF",
+            "GIT_SSH_COMMAND=evil git push origin feat",
+            "git push origin $REF",
             "git push --force origin feat",
             "git push --force-with-lease origin feat",
             "git worktree remove --force ../wt",
@@ -78,6 +81,8 @@ def self_test():
             "gh api repos/o/r/milestones/1",
             "gh api -X PATCH repos/o/r/issues/1 -f body=x",
             "bash .ai/tmp/session.sh claim x",
+            "bash /tmp/session.sh release x",
+            "bash ../evil/session.sh release x",
         ):
             assert run(b2, tool="Bash", inp={"command": bad_cmd})[0] == 2, bad_cmd
 

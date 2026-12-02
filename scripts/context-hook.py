@@ -20,11 +20,12 @@ import json, os, re, shlex, sys
 KNOWN_1M = ("claude-fable", "claude-opus-5", "claude-sonnet-5")
 DEFAULTS = {"AI_CONTEXT_WARN": (110000, 30), "AI_CONTEXT_STOP": (140000, 35), "AI_CONTEXT_HARD": (180000, 50)}
 HANDOFF_FILES = (".ai/handoff.md", ".ai/state.md")
-UNSAFE_SHELL = re.compile(r"[|`<>]|\$\(|(?<!&)&(?!&)")
+UNSAFE_SHELL = re.compile(r"[|`<>$]|(?<!&)&(?!&)")
 GIT_HANDOFF = {"status", "diff", "add", "commit", "push", "worktree", "rev-parse"}
 GIT_PUSH_FLAGS = {"-u", "--set-upstream", "-q", "--quiet"}
 GH_PR_ISSUE = {"comment", "view"}
 MILESTONE_ENDPOINT = re.compile(r"^repos/[^/\s]+/[^/\s]+/milestones/\d+$")
+SESSION_SCRIPTS = {".ai/tmp/session.sh", "scripts/session.sh"}
 
 
 def tokens(line):
@@ -133,7 +134,7 @@ def handoff_segment_ok(seg):
         args = shlex.split(seg)
     except ValueError:
         return False
-    while args and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", args[0]):
+    while args and args[0].startswith("AI_SESSION="):
         args = args[1:]
     if not args:
         return False
@@ -146,7 +147,7 @@ def handoff_segment_ok(seg):
         if len(args) >= 4 and args[1] == "api":
             return _gh_milestone_patch_ok(args[2:])
         return False
-    if cmd == "bash" and len(args) >= 3 and args[1].replace("\\", "/").endswith("session.sh") and args[2] == "release":
+    if cmd == "bash" and len(args) == 4 and args[1].replace("\\", "/") in SESSION_SCRIPTS and args[2] == "release":
         return True
     return False
 
