@@ -29,15 +29,11 @@ LOG_LINE = re.compile(r"^- \S+ #(\d+) (done|handoff|stuck|paused)\b")
 TASK_LINE = re.compile(r"^\d+\.\s+#(\d+)\s+(.*?)\s*\(depends on:\s*(.*?)\)\s*$")
 # shortcut: drops env vars by name only (PROD, PRODUCTION, LIVE); upgrade to an allowlist if a repo keeps other secrets in env.
 PROD_ENV = re.compile(r"PROD|LIVE", re.I)
-PROMPT = ("Continue #{n} from its latest handoff comment, or start it if it has none. "
-          "Follow the shared workflow (WORKFLOW.md, REVIEW.md, OWNER.md). Run each step as a subagent with the model "
-          "WORKFLOW.md names, passed as the Agent tool's model: plans, plan revisions, review consolidation and the "
-          "final cap review on fable (opus if Fable is unavailable). End with the PR merged "
-          "after Codex ACCEPTED, or with a handoff comment on #{n} saying what is done and what is next.")
-CLOSEOUT = ("Every task of Milestone {t!r} is closed. Run the milestone close-out in WORKFLOW.md \"Milestone run\": "
-            "full check and the Milestone checks in .ai/PROJECT.md. For each defect, create a fix Issue from the "
-            "template in this Milestone and add it to its ## Tasks; do not fix it in this session. "
-            "If nothing fails, append the ## Run summary.")
+PROMPT = ("Continue #{n} from its latest handoff comment (or start it if none) per WORKFLOW.md, REVIEW.md, and OWNER.md. "
+          "Pass explicit `model` on every Agent call per WORKFLOW.md (`fable` else `opus` for plan/revision/consolidation/final cap review). "
+          "End with the PR merged after Codex ACCEPTED, or a handoff comment on #{n} (Done / Left / Next).")
+CLOSEOUT = ("All tasks in Milestone {t!r} are closed. Run close-out (WORKFLOW.md): full check and .ai/PROJECT.md Milestone checks. "
+            "Open a template fix Issue in this Milestone and add it to ## Tasks for each defect (do not fix here); if clean, append ## Run summary.")
 CLOSEOUTS = 3  # close-out rounds per run, so a defect that keeps coming back cannot loop forever
 
 
@@ -134,7 +130,7 @@ def session(run, prompt):
     """(claude JSON or None if malformed, tokens, cost in USD)."""
     env = {k: v for k, v in os.environ.items() if not PROD_ENV.search(k)}
     env["AI_ROLE"] = "task"
-    _, out = run(["claude", "-p", prompt, "--model", "opus", "--permission-mode", "bypassPermissions",
+    _, out = run(["claude", "-p", prompt, "--model", "sonnet", "--permission-mode", "bypassPermissions",
                   "--output-format", "json"], env=env)
     try:
         data = json.loads(out)

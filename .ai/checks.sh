@@ -4,8 +4,9 @@
 # weaken its own checks. Fast, deterministic, non-interactive; no full build.
 # Mirrors the fast steps of .github/workflows/check.yml.
 set -euo pipefail
-py=$(command -v python3 || command -v python)
+py=python; command -v python >/dev/null 2>&1 || py=python3 # on Windows python3 can be the Store alias
 for t in roadmap_test.py "file-size-hook.py --test" "ui-rules-hook.py --test" "context-hook.py --test" "agent-model-hook.py --test" \
+         "jarvis-hook.py --test" "jarvis-listen.py --test" "jarvis-summary.py --test" \
          "milestone-loop.py --test" "issue-lint.py --test" "gate.py --test"; do
   # shellcheck disable=SC2086  # $t holds a script name and its flag
   "$py" scripts/$t
