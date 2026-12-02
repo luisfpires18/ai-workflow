@@ -21,7 +21,8 @@ KNOWN_1M = ("claude-fable", "claude-opus-5", "claude-sonnet-5")
 DEFAULTS = {"AI_CONTEXT_WARN": (110000, 30), "AI_CONTEXT_STOP": (140000, 35), "AI_CONTEXT_HARD": (180000, 50)}
 HANDOFF_FILES = (".ai/handoff.md", ".ai/state.md")
 UNSAFE_SHELL = re.compile(r"[|`<>]|\$\(|(?<!&)&(?!&)")
-GIT_HANDOFF = {"status", "diff", "add", "commit", "push", "branch", "worktree", "rev-parse"}
+GIT_HANDOFF = {"status", "diff", "add", "commit", "push", "worktree", "rev-parse"}
+GIT_PUSH_BLOCKED = {"--delete", "-d", "--force", "-f", "--force-with-lease", "--mirror", "--prune"}
 GH_PR_ISSUE = {"comment", "view"}
 MILESTONE_ENDPOINT = re.compile(r"^repos/[^/\s]+/[^/\s]+/milestones/\d+$")
 
@@ -95,7 +96,15 @@ def handoff_segment_ok(seg):
         i = 1
         while i < len(args) and args[i] == "-C":
             i += 2
-        return i < len(args) and args[i] in GIT_HANDOFF
+        if i >= len(args) or args[i] not in GIT_HANDOFF:
+            return False
+        sub, rest = args[i], args[i + 1:]
+        if sub == "push":
+            if any(a in GIT_PUSH_BLOCKED or a.startswith("--force-with-lease=") or a.startswith(":") for a in rest):
+                return False
+        if sub == "worktree":
+            return bool(rest) and rest[0] in ("list", "prune")
+        return True
     if cmd == "gh":
         if len(args) >= 3 and args[1] in ("pr", "issue") and args[2] in GH_PR_ISSUE:
             return True
@@ -234,6 +243,12 @@ def test():
         "git status & python scripts/build.py",
         "(python scripts/build.py)",
         "git -c core.pager=python status",
+        "git branch -D feat",
+        "git push --delete origin feat",
+        "git push -d origin feat",
+        "git push origin :feat",
+        "git push --force origin feat",
+        "git worktree remove --force ../wt",
         "git status | cat",
         "echo x > src/a.ts",
         "git commit -m \"$(cat src/a.ts)\"",
