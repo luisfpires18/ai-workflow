@@ -4,7 +4,7 @@
 name: publish-templates
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths: [templates/github/**, .github/workflows/publish-templates.yml]
   workflow_dispatch:
 concurrency: publish-templates
@@ -25,7 +25,7 @@ jobs:
           cp -R templates/github/. mirror/.github/
           cat > mirror/README.md <<'EOF'
           # Generated. Do not edit.
-          Source: `templates/github/` in luisfpires18/ai-workflow. Its `publish-templates` workflow overwrites this repository on every push to main.
+          Source: `templates/github/` in luisfpires18/ai-workflow. Its `publish-templates` workflow overwrites this repository on every push to master.
           EOF
       - name: Commit and push if anything changed
         working-directory: mirror

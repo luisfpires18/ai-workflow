@@ -57,7 +57,7 @@ Required for Standard tasks and Large children.
 
 ## Implement
 - Check `git status` first; never stash, reset, delete, or commit unrelated work.
-- Default branch is `main` in every repo (never `master`). Cut task branches from freshly fetched base: `git fetch origin <base> && git switch -c <branch> origin/<base>`. Never change branch strategy.
+- Default branch is `master` unless `.ai/PROJECT.md` specifies another integration branch. Cut task branches from freshly fetched base: `git fetch origin <base> && git switch -c <branch> origin/<base>`. Never change branch strategy.
 - **Dev pushes:** web apps push to dev without asking; games have no dev branch.
 - **Pre-push gate:** run `python .ai/tmp/gate.py` before every push and review (runs `origin/<base>`'s `.ai/checks.sh`, blocks protected-path edits, never full build). Never push or review on a failed gate.
 - **Tests:** filtered tests for touched area only (`.ai/PROJECT.md`). No full suite/build per task; check PR GitHub Actions.

@@ -2,7 +2,7 @@
 
 Name: <name>
 Repository: https://github.com/luisfpires18/<repo> (<private|public>)
-Integration branch: `<main|dev>`
+Integration branch: `<master|dev>`
 Stack: <engine/framework and version>
 Roadmap: GitHub Milestones (tasks are Issues in them)
 Task prefix: `<e.g. RTS>` (titles: `[RTS-001] <outcome>`)

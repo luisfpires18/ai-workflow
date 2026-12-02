@@ -2,7 +2,7 @@
 
 Name: ai-workflow (shared workflow rules, scripts, hooks, presets, and templates for all `luisfpires18` repos)
 Repository: https://github.com/luisfpires18/ai-workflow (private)
-Integration branch: `main`
+Integration branch: `master`
 Stack: Markdown rules, Bash scripts (`scripts/*.sh`), Python scripts (`scripts/*.py`), Claude presets (`presets/`), GitHub templates (`templates/`)
 Roadmap: GitHub Milestones for multi-task work; small owner-directed changes in chat
 Task prefix: `AIW` (titles: `[AIW-NNN] <outcome>`)
