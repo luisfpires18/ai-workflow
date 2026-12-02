@@ -4,7 +4,7 @@
 name: publish-templates
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths: [templates/github/**, .github/workflows/publish-templates.yml]
   workflow_dispatch:
 concurrency: publish-templates
