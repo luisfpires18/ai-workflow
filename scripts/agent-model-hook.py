@@ -9,7 +9,7 @@ Self-check: python scripts/agent-model-hook.py --test
 import json, sys
 
 TOOLS = ("Agent", "Task")
-CHECKED_TYPES = ("", "general-purpose")
+CHECKED_TYPES = ("", "general-purpose", "Plan")
 REASON = ("Agent call has no `model`, so it would inherit this session's model. Pass it explicitly "
           "(WORKFLOW.md \"Task subagents and handoff\"): \"fable\" for plans, plan revisions, review "
           "consolidation and the final cap review (\"opus\" if Fable is unavailable or out of usage); "
@@ -40,6 +40,7 @@ def main():
 def test():
     assert verdict("Agent", {"prompt": "x"}) == REASON
     assert verdict("Agent", {"prompt": "x", "subagent_type": "general-purpose"}) == REASON
+    assert verdict("Agent", {"prompt": "x", "subagent_type": "Plan"}) == REASON
     assert verdict("Task", {"prompt": "x"}) == REASON
     assert verdict("Agent", {"prompt": "x", "model": "fable"}) is None
     assert verdict("Agent", {"prompt": "x", "subagent_type": "Explore"}) is None
