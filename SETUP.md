@@ -106,7 +106,7 @@ Confirm Caveman and Ponytail banners in a new session.
 | `web-design-guidelines` | `npx skills add vercel-labs/agent-skills` |
 | `awesome-design-md` | `npx skills add wearescientist/awesome-design-md` |
 | `playwright-cli` (mandatory, frontend) | `npm i -g @playwright/cli && npx skills add microsoft/playwright-cli` |
-| PixiJS (27) | `npx skills add pixijs/pixijs-skills` |
+| PixiJS (26) | `npx skills add pixijs/pixijs-skills` |
 | GameDevelopmentAudit (11) | https://github.com/Lagunaswift/GameDevelopmentAudit |
 | `game-review` | https://github.com/fagemx/gstack-game/tree/main/skills/game-review |
 | Godot genre skills (7) | https://github.com/thedivergentai/Game-Dev-Agentic-Skills |

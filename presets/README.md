@@ -11,7 +11,7 @@ Each preset contains `.claude/settings.json` (plugins + `claude.ai` connector sc
 | **Godot** | `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit` | `godot-skills@lp-skill-packs` (7 Godot genre skills); `godot`, `godot-playtest` MCP (`--scope local`) | Inherited from Game |
 | **Unreal** | `unreal@awesome-gamedev-agent-skills`, `unreal-engine-skills-for-claude-code@claude-plugins-official` | `unreal-mcp` (`--scope local`) | Inherited from Game |
 | **RPG Maker** | `rpgmaker-mz@rpgmaker-mz-mcp` (includes MCP) | Inherits Game (`blender`, `meshy-mcp-server`, `tripo`, `elevenlabs`, `game-skills`) | Inherited from Game |
-| **Frontend** | `taste-skill@taste-skill`, `impeccable@impeccable`, `frontend-design@claude-plugins-official`, `context7@context7-marketplace` | `frontend-skills@lp-skill-packs` (16: `playwright-cli`, `web-design-guidelines`, `awesome-design-md`, `break-ui`, animation pack, `ask-sonner`) | `Figma` only |
+| **Frontend** | `taste-skill@taste-skill`, `impeccable@impeccable`, `frontend-design@claude-plugins-official`, `context7@context7-marketplace` | `frontend-skills@lp-skill-packs` (17: `playwright-cli`, `web-design-guidelines`, `awesome-design-md`, `break-ui`, animation pack, `ask-sonner`) | `Figma` only |
 | **Overlay: `azure`** | `microsoft-docs@claude-plugins-official` | `.mcp.json`: `azure` | — |
 | **Overlay: `cloudflare`** | — | — | Allows `Cloudflare` |
 | **Overlay: `lorevolve`** | — | — | Allows `lorevolve-woo` |
@@ -37,6 +37,6 @@ Disabled everywhere by default (and recommended uninstalled): `gamedev`, `playwr
 
 ## Scope rules (2-PC sync & low base context)
 - **User scope (`~/.claude/settings.json`):** keep ONLY Core plugins `true`; set every domain plugin and skill pack to `false` so nothing leaks into unrelated repos.
-- **Standalone skills (`~/.claude/skills/`):** universal skills only (`code-audit`, `tech-debt-audit`, `stop-slop`). Run `python scripts/build-skill-packs.py` on VICTUS and UFO to pack domain skills into `~/.claude/skill-packs/` (`lp-skill-packs`), toggled per preset via `enabledPlugins`.
+- **Standalone skills (`~/.claude/skills/`):** universal skills only (`code-audit`, `tech-debt-audit`, `stop-slop`). Run `python scripts/build_skill_packs.py` on VICTUS and UFO to pack domain skills into `~/.claude/skill-packs/` (`lp-skill-packs`), toggled per preset via `enabledPlugins`.
 - **MCP servers:** keep only `github` in `~/.claude.json` user scope. Portable MCPs (`blender`, `meshy-mcp-server`, `tripo`, `elevenlabs`, `azure`) live in each repo's `.mcp.json` using `${ENV_VAR}` references; machine-path MCPs (`unity-mcp`, `godot`, `godot-playtest`, `unreal-mcp`) use `--scope local` inside the matching repo.
-- **Visibility (`tools_loading.md`):** run `python scripts/tools-loading.py --repo <path> --write` (automatic in `preset_apply.py`, `adopt.sh`, and `sync-preset.sh`) to generate each repo's `tools_loading.md` showing active tools, unloaded tools, and any scope leaks.
+- **Visibility (`tools_loading.md`):** run `python scripts/tools_loading.py --repo <path> --write` (automatic in `preset_apply.py`, `adopt.sh`, and `sync-preset.sh`) to generate each repo's `tools_loading.md` showing active tools, unloaded tools, and any scope leaks.

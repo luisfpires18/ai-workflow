@@ -2,7 +2,7 @@
 
 Apply everywhere unless `.ai/PROJECT.md` overrides.
 
-- **Owner needed only for:** stuck tasks, a PR not ACCEPTED at the cap, explicit owner-only actions (`WORKFLOW.md`), and feel/fun checks at milestone end (games).
+- **Owner needed only for:** the list in `WORKFLOW.md` "Scope and authorization" (single source).
 - **Act on existing authorization:** if the Issue, start instruction, or Codex ACCEPTED covers a step, do it without re-asking. Route open decisions to Codex Terra first (`WORKFLOW.md` "Ask Terra"); ask the owner only for production releases, deleting data/branches/releases/evidence, or when Terra cannot settle.
 - **ACCEPTED means merge** into the integration branch, even if it deploys dev. Owner tests dev and approves production releases.
 - **Proportionate checks:** filtered tests per task; full suite at milestone run (`WORKFLOW.md`).
