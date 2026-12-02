@@ -5,9 +5,10 @@ Usage (from the repository root, on the integration branch, clean tree):
   python scripts/milestone-loop.py "<milestone title>" [--dry-run]
   python scripts/milestone-loop.py --test
 
-Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed, pauses at
-97% of the Codex weekly limit, runs one `claude -p` session (AI_ROLE=task), then logs to
-`## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
+Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed, continues via the
+`review.sh` provider fallback chain (`Codex -> Gemini -> Claude`) at >=97% Codex weekly usage
+(unless `MILESTONE_STRICT_CODEX=1` is set to pause), runs one `claude -p` session (AI_ROLE=task),
+then logs to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
 --dry-run prints the next task and prompt and changes nothing.
 When every task is closed, one close-out session verifies the milestone and may add fix tasks,
 which the loop then runs (at most 3 close-outs per run).
@@ -200,10 +201,12 @@ def loop(title, dry=False, run=sh):
         n = task[0]
         pct, reset = codex_usage(run)
         if pct is not None and pct >= PAUSE_AT:
-            if not dry:
-                add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} paused Codex week {pct}%, resets {reset} (0 tok)"])
-            print(f"milestone-loop: paused, Codex weekly usage {pct}%, resets {reset}")
-            return 0
+            if os.environ.get("MILESTONE_STRICT_CODEX") == "1":
+                if not dry:
+                    add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} paused Codex week {pct}%, resets {reset} (0 tok)"])
+                print(f"milestone-loop: paused, Codex weekly usage {pct}%, resets {reset}")
+                return 0
+            print(f"milestone-loop: Codex week {pct}% >= {PAUSE_AT}%; continuing via review fallback chain (Gemini -> Claude)")
         if dry:
             print(f"milestone-loop: next task #{n} {task[1]}\nPROMPT: {PROMPT.format(n=n)}")
             return 0

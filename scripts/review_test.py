@@ -63,8 +63,8 @@ def test_cases():
     assert r.rc == 0 and r.agy_calls == 1, r.out
     r = run_case(agy_mode="none")
     assert r.rc == 0 and "SKIPPED (agy not found)" in r.out, r.out
-    # 10. Codex fails 3 times
-    r = run_case(codex="fail")
+    # 10. Codex fails 3 times with fallback disabled
+    r = run_case(codex="fail", env_extra={"REVIEW_FALLBACK": "0"})
     assert r.rc == 30 and r.comments == [] and r.codex_called, r.out
     # 11. command permission denied: one retry with the stricter prompt
     r = run_case(agy="denied")

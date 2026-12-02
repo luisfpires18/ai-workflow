@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Read-only repository investigation through Antigravity CLI (agy --mode plan).
+# Read-only repository investigation chain: Gemini (agy --mode plan) -> Codex (read-only) -> Claude (native fallback).
 # Usage: bash scripts/investigate-gemini.sh <task-id> <prompt-or-issue-file> [focus-dir]
 # Writes .ai/tmp/brief-<task-id>.md (<=80 lines) and prints INVESTIGATE: OK (...) or INVESTIGATE: SKIPPED (<reason>).
-# Exit codes: 0 on OK or SKIPPED (fail-open to native Claude), 2 on invalid arguments.
+# Exit codes: 0 on OK or SKIPPED (fail-open), 2 on invalid arguments.
 set -euo pipefail
 
 usage() { echo "usage: investigate-gemini.sh <task-id> <prompt-or-issue-file> [focus-dir]" >&2; exit 2; }
@@ -41,7 +41,7 @@ WT=".ai/tmp/gemini-investigate-$TASK_ID"
 RUN_DIR=".ai/tmp/gemini-investigate-run-$TASK_ID"
 WT_CREATED=0
 
-skip() { rm -f "$BRIEF"; echo "INVESTIGATE: SKIPPED ($1)"; exit 0; }
+skip_all() { rm -f "$BRIEF"; echo "INVESTIGATE: SKIPPED ($1)"; exit 0; }
 cleanup() {
   if [ "$WT_CREATED" -eq 1 ] || [ -e "$WT" ]; then
     git worktree remove --force "$WT" >/dev/null 2>&1 || rm -rf "$WT"
@@ -56,80 +56,20 @@ tree_state() {
   { git diff; git diff --cached; git ls-files -o --exclude-standard -z | xargs -0 -r cat 2>/dev/null; } | md5sum
 }
 
-git rev-parse --is-inside-work-tree >/dev/null 2>&1 || skip "not inside a git repository"
-git check-ignore -q .ai/tmp/ || skip ".ai/tmp/ is not gitignored"
+ensure_clean_wt() {
+  git worktree remove --force "$WT" >/dev/null 2>&1 || rm -rf "$WT"
+  git worktree prune >/dev/null 2>&1 || true
+  git worktree add -q --detach "$WT" HEAD >/dev/null 2>&1 || return 1
+  WT_CREATED=1
+  if [ -n "$FOCUS_DIR" ] && ! check_focus_dir "$WT" "$FOCUS_DIR"; then
+    echo "investigate-gemini.sh: focus-dir '$FOCUS_DIR' is missing, untracked, or escapes worktree" >&2; exit 2
+  fi
+}
+
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || skip_all "not inside a git repository"
+git check-ignore -q .ai/tmp/ || skip_all ".ai/tmp/ is not gitignored"
 mkdir -p .ai/tmp "$RUN_DIR"
 
-# 1. Locate agy (AGY env -> PATH -> %LOCALAPPDATA%/agy/bin/agy).
-if [ -n "${AGY:-}" ]; then
-  command -v "$AGY" >/dev/null 2>&1 || skip "agy not found"
-elif command -v agy >/dev/null 2>&1; then
-  AGY=agy
-else
-  LA=${LOCALAPPDATA:-$HOME/AppData/Local}
-  command -v cygpath >/dev/null 2>&1 && LA=$(cygpath -u "$LA")
-  AGY="$LA/agy/bin/agy"
-  [ -x "$AGY" ] || [ -x "$AGY.exe" ] || skip "agy not found"
-fi
-
-# 2. Credits guard: useG1Credits true at any depth skips. Never edits settings.
-SETTINGS="$HOME/.gemini/antigravity-cli/settings.json"
-if [ -f "$SETTINGS" ]; then
-  CRED_STATE=$("$PY" - "$SETTINGS" <<'PY' 2>/dev/null || echo unreadable
-import json, sys
-def has_true(o):
-    if isinstance(o, dict): return any((k == "useG1Credits" and v is True) or has_true(v) for k, v in o.items())
-    return isinstance(o, list) and any(has_true(v) for v in o)
-try: print("true" if has_true(json.load(open(sys.argv[1], encoding="utf-8-sig"))) else "false")
-except Exception: print("unreadable")
-PY
-)
-  case "$CRED_STATE" in
-    false) ;;
-    true) skip "useG1Credits is true in $SETTINGS" ;;
-    *) skip "cannot read $SETTINGS, so useG1Credits cannot be checked" ;;
-  esac
-fi
-
-# 3. Quota guard via `agy usage` TSV (fail closed unless GEMINI_MIN_REMAINING=0).
-MIN_REM=${GEMINI_MIN_REMAINING:-10}
-[[ "$MIN_REM" =~ ^[0-9]+$ ]] || skip "invalid GEMINI_MIN_REMAINING=$MIN_REM"
-if [ "$MIN_REM" -gt 0 ]; then
-  USAGE_RC=0
-  USAGE_OUT=$(timeout 30 "$AGY" usage < /dev/null 2>&1) || USAGE_RC=$?
-  [ "$USAGE_RC" -eq 0 ] || skip "quota check failed (exit $USAGE_RC)"
-  QUOTA_VERDICT=$("$PY" - "$MIN_REM" "$USAGE_OUT" <<'PY' 2>/dev/null || echo "fail"
-import re, sys
-min_rem, text = int(sys.argv[1]), sys.argv[2]
-week = h5 = None
-for line in text.splitlines():
-    if "Gemini Models" not in line: continue
-    m = re.search(r"Weekly Limit Remaining\s+(\d+)%", line)
-    if m: week = int(m.group(1))
-    m = re.search(r"Five Hour Limit Remaining\s+(\d+)%", line)
-    if m: h5 = int(m.group(1))
-if week is None or h5 is None: print("fail")
-elif week < min_rem or h5 < min_rem: print(f"low:{h5}:{week}")
-else: print(f"ok:{h5}:{week}")
-PY
-)
-  case "$QUOTA_VERDICT" in
-    ok:*) ;;
-    low:*) IFS=: read -r _ Q5 QW <<<"$QUOTA_VERDICT"; skip "quota low (5h ${Q5}%, week ${QW}% remaining)" ;;
-    *) skip "quota check failed (unparseable output)" ;;
-  esac
-fi
-
-# 4. Detached read-only worktree at HEAD (stale worktree for same task-id removed first).
-git worktree remove --force "$WT" >/dev/null 2>&1 || rm -rf "$WT"
-git worktree prune >/dev/null 2>&1 || true
-git worktree add -q --detach "$WT" HEAD >/dev/null 2>&1 || skip "cannot create worktree $WT"
-WT_CREATED=1
-if [ -n "$FOCUS_DIR" ] && ! check_focus_dir "$WT" "$FOCUS_DIR"; then
-  echo "investigate-gemini.sh: focus-dir '$FOCUS_DIR' is missing, untracked, or escapes worktree" >&2; exit 2
-fi
-
-# 5. Build read-only investigation prompt and run agy --mode plan.
 FOCUS_NOTE=""
 [ -n "$FOCUS_DIR" ] && FOCUS_NOTE="Prioritize inspecting '$FOCUS_DIR/' first as your starting point; you may also read directly referenced callers or helpers elsewhere in this worktree."
 FULL_PROMPT="You are performing a read-only pre-plan repository investigation.
@@ -145,15 +85,92 @@ Task / investigation scope:
 ${PROMPT_TEXT}"
 
 T=${GEMINI_TIMEOUT:-600}; GRACE=${GEMINI_GRACE:-30}
-ABS_RUN=$(pwd)/$RUN_DIR; SHA=$(git rev-parse --short HEAD); MODEL_LABEL=${GEMINI_MODEL:-agy-default}
+ABS_RUN=$(pwd)/$RUN_DIR; SHA=$(git rev-parse --short HEAD)
 
-run_agy() { # run_agy <prompt> <seconds>
-  local sec=$2 args=(--mode plan --output-format json --print-timeout "${2}s")
-  [ -n "${GEMINI_MODEL:-}" ] && args=(--model "$GEMINI_MODEL" "${args[@]}")
-  ( cd "$WT" && timeout -k 10 "$((sec + GRACE))" "$AGY" "${args[@]}" -p "$1" < /dev/null > "$ABS_RUN/run.json" 2> "$ABS_RUN/run.log" )
+write_brief() { # write_brief <provider> <model> <elapsed> <meta_extra>
+  "$PY" - "$RUN_DIR/response.md" "$BRIEF" "$TASK_ID" "$1" "$2" "$SHA" "$3" "$4" <<'PY'
+import sys
+src, dst, task_id, prov, model, sha, elapsed, extra = sys.argv[1:9]
+body = open(src, encoding="utf-8", errors="replace").read().replace("\r\n", "\n").replace("\r", "\n").splitlines()
+while body and not body[-1].strip(): body.pop()
+header = [
+    "<!-- gemini-investigation -->",
+    f"# Gemini Investigation Brief: {task_id}",
+    f"status: OK | provider: {prov} | model: {model} | task: {task_id} | head: {sha} | duration: {elapsed}s | {extra}",
+    "",
+]
+max_body = 80 - len(header)
+if len(body) > max_body: body = body[: max_body - 1] + ["<!-- truncated to 80 lines -->"]
+lines = header + body
+assert len(lines) <= 80
+open(dst, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+PY
 }
-parse_run() {
-  "$PY" - "$RUN_DIR" <<'PY'
+
+# Tier 1: Gemini (agy --mode plan). Sets GEMINI_ERR on skip/failure.
+try_gemini() {
+  GEMINI_ERR=""
+  local agy la settings cred min_rem urc uout qv q5 qw before t0 rc left elapsed wt_files
+  if [ -n "${AGY:-}" ]; then
+    command -v "$AGY" >/dev/null 2>&1 || { GEMINI_ERR="agy not found"; return 1; }
+    agy=$AGY
+  elif command -v agy >/dev/null 2>&1; then agy=agy
+  else
+    la=${LOCALAPPDATA:-$HOME/AppData/Local}; command -v cygpath >/dev/null 2>&1 && la=$(cygpath -u "$la")
+    agy="$la/agy/bin/agy"
+    [ -x "$agy" ] || [ -x "$agy.exe" ] || { GEMINI_ERR="agy not found"; return 1; }
+  fi
+  settings="$HOME/.gemini/antigravity-cli/settings.json"
+  if [ -f "$settings" ]; then
+    cred=$("$PY" - "$settings" <<'PY' 2>/dev/null || echo unreadable
+import json, sys
+def has_true(o):
+    if isinstance(o, dict): return any((k == "useG1Credits" and v is True) or has_true(v) for k, v in o.items())
+    return isinstance(o, list) and any(has_true(v) for v in o)
+try: print("true" if has_true(json.load(open(sys.argv[1], encoding="utf-8-sig"))) else "false")
+except Exception: print("unreadable")
+PY
+)
+    case "$cred" in
+      false) ;;
+      true) GEMINI_ERR="useG1Credits is true in $settings"; return 1 ;;
+      *) GEMINI_ERR="cannot read $settings, so useG1Credits cannot be checked"; return 1 ;;
+    esac
+  fi
+  min_rem=${GEMINI_MIN_REMAINING:-10}
+  [[ "$min_rem" =~ ^[0-9]+$ ]] || { GEMINI_ERR="invalid GEMINI_MIN_REMAINING=$min_rem"; return 1; }
+  if [ "$min_rem" -gt 0 ]; then
+    urc=0; uout=$(timeout 30 "$agy" usage < /dev/null 2>&1) || urc=$?
+    [ "$urc" -eq 0 ] || { GEMINI_ERR="quota check failed (exit $urc)"; return 1; }
+    qv=$("$PY" - "$min_rem" "$uout" <<'PY' 2>/dev/null || echo "fail"
+import re, sys
+min_rem, text = int(sys.argv[1]), sys.argv[2]
+week = h5 = None
+for line in text.splitlines():
+    if "Gemini Models" not in line: continue
+    m = re.search(r"Weekly Limit Remaining\s+(\d+)%", line)
+    if m: week = int(m.group(1))
+    m = re.search(r"Five Hour Limit Remaining\s+(\d+)%", line)
+    if m: h5 = int(m.group(1))
+if week is None or h5 is None: print("fail")
+elif week < min_rem or h5 < min_rem: print(f"low:{h5}:{week}")
+else: print(f"ok:{h5}:{week}")
+PY
+)
+    case "$qv" in
+      ok:*) ;;
+      low:*) IFS=: read -r _ q5 qw <<<"$qv"; GEMINI_ERR="quota low (5h ${q5}%, week ${qw}% remaining)"; return 1 ;;
+      *) GEMINI_ERR="quota check failed (unparseable output)"; return 1 ;;
+    esac
+  fi
+  ensure_clean_wt || { GEMINI_ERR="cannot create worktree $WT"; return 1; }
+  run_agy() {
+    local sec=$2 args=(--mode plan --output-format json --print-timeout "${2}s")
+    [ -n "${GEMINI_MODEL:-}" ] && args=(--model "$GEMINI_MODEL" "${args[@]}")
+    ( cd "$WT" && timeout -k 10 "$((sec + GRACE))" "$agy" "${args[@]}" -p "$1" < /dev/null > "$ABS_RUN/run.json" 2> "$ABS_RUN/run.log" )
+  }
+  parse_run() {
+    "$PY" - "$RUN_DIR" <<'PY'
 import json, sys
 d = sys.argv[1]
 try: j = json.load(open(d + "/run.json", encoding="utf-8"))
@@ -163,57 +180,50 @@ open(d + "/response.md", "w", encoding="utf-8").write(str(j.get("response") or "
 open(d + "/usage.txt", "w", encoding="utf-8").write(json.dumps(j["usage"], separators=(",", ":")) if j.get("usage") else "not reported")
 open(d + "/error.txt", "w", encoding="utf-8").write(str(j.get("error") or ""))
 PY
+  }
+  denied() { [ ! -s "$RUN_DIR/response.md" ] && grep -q 'no output produced' "$RUN_DIR/run.log" 2>/dev/null; }
+  before=$(tree_state); t0=$(date +%s); rc=0
+  run_agy "$FULL_PROMPT" "$T" || rc=$?
+  parse_run
+  if [ "$rc" -ne 124 ] && denied; then
+    left=$((T - ($(date +%s) - t0)))
+    if [ "$left" -lt 60 ]; then rc=124
+    else rc=0; run_agy "$FULL_PROMPT
+
+The previous attempt was denied because it ran a shell command. Use only the file-reading tool." "$left" || rc=$?; parse_run
+    fi
+  fi
+  elapsed=$(($(date +%s) - t0))
+  wt_files=$(git -C "$WT" status --porcelain | head -5 | sed 's/^...//' | tr '\n' ' ')
+  [ -z "$wt_files" ] || { GEMINI_ERR="Gemini modified the worktree: $wt_files"; return 1; }
+  [ "$(tree_state)" = "$before" ] || { GEMINI_ERR="main checkout changed during Gemini investigation"; return 1; }
+  [ "$rc" -ne 124 ] && [ "$rc" -ne 137 ] || { GEMINI_ERR="timeout after ${T}s"; return 1; }
+  denied && { GEMINI_ERR="command permission denied"; return 1; }
+  if [ "$rc" -ne 0 ] || [ -z "$(tr -d '[:space:]' < "$RUN_DIR/response.md")" ]; then
+    if cat "$RUN_DIR/error.txt" "$RUN_DIR/run.log" 2>/dev/null | grep -qiE 'quota|exhaust|429|rate limit'; then GEMINI_ERR="quota"
+    elif cat "$RUN_DIR/error.txt" "$RUN_DIR/run.log" 2>/dev/null | grep -qi 'authentication'; then GEMINI_ERR="not signed in; run agy once"
+    elif [ "$rc" -ne 0 ]; then GEMINI_ERR="agy failed (exit $rc)"
+    else GEMINI_ERR="no output"
+    fi
+    return 1
+  fi
+  write_brief "antigravity" "${GEMINI_MODEL:-agy-default}" "$elapsed" "usage: $(cat "$RUN_DIR/usage.txt")"
+  echo "INVESTIGATE: OK ($BRIEF)"
+  return 0
 }
-denied() { [ ! -s "$RUN_DIR/response.md" ] && grep -q 'no output produced' "$RUN_DIR/run.log" 2>/dev/null; }
 
-BEFORE=$(tree_state); T0=$(date +%s); RC=0
-run_agy "$FULL_PROMPT" "$T" || RC=$?
-parse_run
-if [ "$RC" -ne 124 ] && denied; then
-  LEFT=$((T - ($(date +%s) - T0)))
-  if [ "$LEFT" -lt 60 ]; then RC=124
-  else
-    RC=0
-    run_agy "$FULL_PROMPT
-
-The previous attempt was denied because it ran a shell command. Use only the file-reading tool." "$LEFT" || RC=$?
-    parse_run
-  fi
-fi
-ELAPSED=$(($(date +%s) - T0))
-
-# 6. Isolation checks: detached worktree must be clean and main checkout unchanged.
-WT_FILES=$(git -C "$WT" status --porcelain | head -5 | sed 's/^...//' | tr '\n' ' ')
-[ -z "$WT_FILES" ] || skip "Gemini modified the worktree: $WT_FILES"
-[ "$(tree_state)" = "$BEFORE" ] || skip "main checkout changed during Gemini investigation"
-
-# 7. Classify outcome and emit deterministic <=80-line brief.
-[ "$RC" -ne 124 ] && [ "$RC" -ne 137 ] || skip "timeout after ${T}s"
-denied && skip "command permission denied"
-if [ "$RC" -ne 0 ] || [ -z "$(tr -d '[:space:]' < "$RUN_DIR/response.md")" ]; then
-  if cat "$RUN_DIR/error.txt" "$RUN_DIR/run.log" 2>/dev/null | grep -qiE 'quota|exhaust|429|rate limit'; then skip "quota"
-  elif cat "$RUN_DIR/error.txt" "$RUN_DIR/run.log" 2>/dev/null | grep -qi 'authentication'; then skip "not signed in; run agy once"
-  elif [ "$RC" -ne 0 ]; then skip "agy failed (exit $RC)"
-  else skip "no output"
-  fi
+# Tier 2: Codex read-only fallback (scripts/investigate-codex.sh; auto-fetched into .ai/tmp/ for adopting repos).
+CODEX_HELPER="$(dirname "$0")/investigate-codex.sh"
+if [ "$(basename "$(dirname "$0")")" != scripts ] && [ ! -f "$CODEX_HELPER" ]; then
+  CODEX_HELPER=.ai/tmp/investigate-codex.sh
+  gh api "repos/luisfpires18/ai-workflow/contents/scripts/investigate-codex.sh" -H "Accept: application/vnd.github.raw" > "$CODEX_HELPER" 2>/dev/null || rm -f "$CODEX_HELPER"
 fi
 
-USAGE_TEXT=$(cat "$RUN_DIR/usage.txt")
-"$PY" - "$RUN_DIR/response.md" "$BRIEF" "$TASK_ID" "$MODEL_LABEL" "$SHA" "$ELAPSED" "$USAGE_TEXT" <<'PY'
-import sys
-src, dst, task_id, model, sha, elapsed, usage = sys.argv[1:8]
-body = open(src, encoding="utf-8", errors="replace").read().replace("\r\n", "\n").replace("\r", "\n").splitlines()
-while body and not body[-1].strip(): body.pop()
-header = [
-    "<!-- gemini-investigation -->",
-    f"# Gemini Investigation Brief: {task_id}",
-    f"status: OK | provider: antigravity | model: {model} | task: {task_id} | head: {sha} | duration: {elapsed}s | usage: {usage}",
-    "",
-]
-max_body = 80 - len(header)
-if len(body) > max_body: body = body[: max_body - 1] + ["<!-- truncated to 80 lines -->"]
-lines = header + body
-assert len(lines) <= 80
-open(dst, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
-PY
-echo "INVESTIGATE: OK ($BRIEF)"
+if try_gemini; then exit 0; fi
+CODEX_ERR="helper unavailable"
+if [ -f "$CODEX_HELPER" ]; then
+  # shellcheck source=scripts/investigate-codex.sh
+  . "$CODEX_HELPER"
+  if try_codex; then exit 0; fi
+fi
+skip_all "$GEMINI_ERR; codex fallback: $CODEX_ERR; fallback: claude"

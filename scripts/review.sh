@@ -57,7 +57,9 @@ if [ -f .ai/tmp/session.lock ] && [ -n "${AI_SESSION:-}" ] && [ "$(cut -d' ' -f1
   die "this folder is held by session $(cut -d' ' -f1 .ai/tmp/session.lock); see scripts/session.sh"
 fi
 command -v gh >/dev/null || die "gh not found"
-command -v codex >/dev/null || die "codex not found"
+codex_avail=1
+command -v codex >/dev/null || codex_avail=0
+[ "$codex_avail" = 1 ] || [ "${REVIEW_FALLBACK:-1}" != 0 ] || die "codex not found"
 [ -f .ai/PROJECT.md ] || die "run from the repository root (.ai/PROJECT.md missing)"
 
 head=$(gh pr view "$PR" --json headRefName -q .headRefName)
@@ -86,7 +88,7 @@ plan_only=0
 phase=code
 [ "$plan_only" = 1 ] && phase=plan
 PHASE_TAG="<!-- phase: $phase -->"
-done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select(startswith(\"$MARK\") and contains(\"$PHASE_TAG\"))] | length")
+done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select((startswith(\"$MARK\") or startswith(\"<!-- fallback-review: gemini -->\") or startswith(\"<!-- fallback-review: claude -->\")) and contains(\"$PHASE_TAG\"))] | length")
 round=$((done_rounds + 1))
 if [ "$round" -gt "$CAP" ]; then
   echo "CAP REACHED: $done_rounds Codex $phase reviews already on PR #$PR. Run the final Claude review (REVIEW.md \"At the cap\")."
@@ -133,39 +135,17 @@ if [ -n "$mod_names" ]; then
   done
 fi
 
-# Media: images and videos from release tags named in the PR body or comments.
-echo "# Evidence media" > "$media/index.md"
-# index_folder <dir> <origin>: lists images and turns videos into sampled frames.
-index_folder() {
-  local d=$1 origin=$2 v i out
-  while IFS= read -r v; do
-    if ! command -v ffmpeg >/dev/null; then echo "- $v ($origin): video not sampled, ffmpeg missing" >> "$media/index.md"; continue; fi
-    out="${v%.*}_frames"
-    mkdir -p "$out"
-    # shortcut: one frame every 5 s, at most 24; raise for long clips if a review needs more.
-    ffmpeg -loglevel error -i "$v" -vf fps=1/5 -frames:v 24 "$out/t%03d.jpg"
-    echo "- $v ($origin): sampled frames in $out (frame N is at about (N-1)*5 s)" >> "$media/index.md"
-    rm -f "$v" # frames are what Codex views; the original stays in its release or the repository.
-  done < <(find "$d" -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mov' \))
-  while IFS= read -r i; do
-    echo "- $i ($origin)" >> "$media/index.md"
-  done < <(find "$d" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' -o -iname '*.webp' \) ! -path '*_frames/*')
-}
-# 1. Release assets from tags linked in the PR body or comments.
-tags=$(grep -oE 'releases/tag/[A-Za-z0-9._-]+' "$dir/pr.json" | sed 's#releases/tag/##' | sort -u || true)
-for tag in $tags; do
-  gh release download "$tag" -D "$media/release/$tag" -p '*.png' -p '*.jpg' -p '*.jpeg' -p '*.mp4' -p '*.webm' --clobber 2>/dev/null || continue
-  index_folder "$media/release/$tag" "release $tag"
-done
-# 2. Media the PR adds or changes in the repository (copied from the checked-out head).
-{ pr_diff --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' || true; } | while IFS= read -r f; do
-  [ -f "$f" ] || continue # deleted by the PR
-  mkdir -p "$media/pr/$(dirname "$f")"
-  cp "$f" "$media/pr/$f"
-done
-[ -d "$media/pr" ] && index_folder "$media/pr" "committed in the PR"
-# Images pasted into PR comments (github.com/user-attachments) cannot be downloaded here; evidence goes in a draft release (modules/media.md).
-has_media=$(grep -c '^- ' "$media/index.md" || true)
+# Media: images and videos from release tags or PR-added files (scripts/review-media.sh).
+media_helper="$(dirname "$0")/review-media.sh"
+if [ "$(basename "$(dirname "$0")")" != scripts ]; then
+  media_helper=.ai/tmp/review-media.sh
+  gh api "repos/$SHARED/contents/scripts/review-media.sh" -H "Accept: application/vnd.github.raw" > "$media_helper" 2>/dev/null || rm -f "$media_helper"
+fi
+has_media=0
+if [ -f "$media_helper" ]; then
+  . "$media_helper"
+  collect_review_media
+fi
 
 milestone_line=""
 [ -n "${MILESTONE_RUN:-}" ] && milestone_line="Milestone run \"$MILESTONE_RUN\": owner checks are deferred to milestone end (do not block on them, but require the PR to list them)."
@@ -211,6 +191,22 @@ REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 EOF
 )
 
+# Load provider fallback chain (Codex -> Gemini -> Claude). Adopting repos fetch it into .ai/tmp/ like review-gemini.sh.
+fb_helper="$(dirname "$0")/review-fallback.sh"
+if [ "$(basename "$(dirname "$0")")" != scripts ]; then
+  fb_helper=.ai/tmp/review-fallback.sh
+  gh api "repos/$SHARED/contents/scripts/review-fallback.sh" -H "Accept: application/vnd.github.raw" > "$fb_helper" 2>/dev/null || rm -f "$fb_helper"
+fi
+[ -f "$fb_helper" ] && . "$fb_helper"
+codex_skip=""
+if [ "$codex_avail" = 0 ]; then codex_skip="codex not found"
+elif declare -F codex_week_exhausted >/dev/null && codex_week_exhausted; then codex_skip="codex weekly usage >=97%"
+fi
+if [ -n "$codex_skip" ] && [ "${REVIEW_FALLBACK:-1}" != 0 ] && declare -F fallback_review >/dev/null; then
+  fallback_review "$codex_skip" || true
+  exit "$FB_EXIT"
+fi
+
 # Gemini starts in parallel. Adopting repos run this file as .ai/tmp/review.sh and fetch the helper from $SHARED each time.
 gemini_pid=
 if [ "$gemini_run" = 1 ]; then
@@ -230,12 +226,16 @@ fi
 gemini_finish() {
   if [ -n "$gemini_pid" ]; then
     wait "$gemini_pid" || true
+    gemini_pid=
     gemini_note=$(cat "$dir/gemini.status" 2>/dev/null || echo "SKIPPED (no result)")
     if [ "$1" = 1 ] && [ -f "$dir/gemini-comment.md" ]; then
       gh pr comment "$PR" -F "$dir/gemini-comment.md" >/dev/null || gemini_note="SKIPPED (posting failed; comment in $dir/gemini-comment.md)"
+    elif [ "$1" = 0 ] && declare -F gemini_cleanup >/dev/null; then
+      gemini_cleanup
     fi
   fi
-  echo "GEMINI: $gemini_note"
+  [ "$1" = 1 ] && echo "GEMINI: $gemini_note"
+  return 0
 }
 out="$dir/codex-review.md"
 # Windows shells default to the ANSI codepage; make Python and other tools Codex runs decode UTF-8.
@@ -259,5 +259,10 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   echo "review.sh: attempt $attempt produced no verdict; log in $dir/codex-run-$attempt.log" >&2
 done
 gemini_finish 0
+if [ "${REVIEW_FALLBACK:-1}" != 0 ] && declare -F fallback_review >/dev/null; then
+  fallback_review "Codex failed $ATTEMPTS attempts" || true
+  exit "$FB_EXIT"
+fi
+echo "GEMINI: $gemini_note"
 echo "FAILED: $ATTEMPTS Codex runs without a verdict. Report the logs in $dir to the owner; this does not count as a review."
 exit 30

@@ -31,7 +31,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Context7 | Not installed | Install | [repo](https://github.com/upstash/context7) | Signals: MIT. Live library docs (queries Upstash). |
 | Superpowers | Not installed | Trial 1 repo max | [repo](https://github.com/obra/superpowers) | Caution: SessionStart rules may clash with workflow/Caveman/Ponytail. |
 | `claude-mem`, ECC | Not installed | Skip / cherry-pick | [claude-mem](https://github.com/thedotmack/claude-mem), [ECC](https://github.com/affaan-m/ECC) | Caution: heavy hooks/analytics (`STATE.md` covers state). |
-| Antigravity CLI (`agy`) | v1.5.22 | Keep (read-only: plan reviews & pre-plan investigation) | [docs](https://antigravity.google/docs/cli/reference.md) | Official Google. Subscription auth; `useG1Credits` false; headless editing disabled (`#87` NO-GO: `--mode accept-edits --sandbox` lacked workspace write boundary on Windows). |
+| Antigravity CLI (`agy`) | v1.5.22 | Keep (read-only: plan/fallback reviews & investigation) | [docs](https://antigravity.google/docs/cli/reference.md) | Official Google. Subscription auth; `useG1Credits` false; Backup 1 acting reviewer (`review-fallback.sh`) & primary investigator (`investigate-gemini.sh`); headless editing disabled (`#87` NO-GO: `--mode accept-edits --sandbox` lacked workspace write boundary on Windows). |
 | Gemini CLI (`gemini`) | Not installed | Skip | [docs](https://antigravity.google/docs/cli/reference.md) | Discontinued for personal accounts. |
 
 ## Docs & writing

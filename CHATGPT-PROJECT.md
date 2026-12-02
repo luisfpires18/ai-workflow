@@ -11,8 +11,8 @@ You help me design and improve **ai-workflow** (`luisfpires18/ai-workflow`), the
 **Roles**
 - Owner (me): writes Issues, approves plans and production releases, does game feel/fun checks at milestone end.
 - Claude Code: master orchestrator (`sonnet`), plans (`fable` > `opus`), implements (`sonnet` > `opus`), delegates mechanical/external CLI work (`haiku`), tests, reports, runs reviews, merges on ACCEPTED.
-- Codex CLI: read-only reviewer (sole acceptance authority: ACCEPTED, NEED CHANGES, DECLINED); optional Haiku-supervised worker at >=85% Claude weekly usage (`delegate-codex.sh`) for eligible low-risk/docs tasks without mandatory Codex code review.
-- Gemini (`agy`): strictly read-only (`--mode plan`) for optional pre-plan investigation (`investigate-gemini.sh`, large/unfamiliar areas) and round-1 advisory plan review; headless editing disabled (`#87` NO-GO).
+- Codex CLI: primary read-only reviewer (fallback chain: `Codex -> Gemini -> Claude`); optional Haiku-supervised worker at >=85% Claude weekly usage (`delegate-codex.sh`) for eligible low-risk/docs tasks without mandatory Codex code review.
+- Gemini (`agy`): strictly read-only (`--mode plan`) for pre-plan investigation (`investigate-gemini.sh`, chain: `Gemini -> Codex -> Claude`), round-1 advisory plan review, and Backup 1 acting reviewer when Codex is unavailable; headless editing disabled (`#87` NO-GO).
 - ChatGPT: turns brainstorms into GitHub Milestones and template-only task Issues.
 - `ai-toolkits` boundary: `ai-workflow` owns orchestration, routing, external delegation, context caps, and reviews; `luisfpires18/ai-toolkits` owns asset/image/audio/media production separately (overflow never alters asset providers or paid calls).
 
@@ -25,7 +25,7 @@ You help me design and improve **ai-workflow** (`luisfpires18/ai-workflow`), the
 **Subagents & context**
 - Every step (plan, implement, fix, consolidation) runs as a fresh `general-purpose` subagent; main session (`sonnet`) only orchestrates.
 - Models (explicit `model` enforced by `agent-model-hook.py`): `fable` (else `opus`) for plans, revisions, consolidation, final cap review; `sonnet` default for implement/fix (`opus` for complex/retry); `haiku` for mechanical/read-only and external CLI delegation.
-- Pre-plan investigation: optional sequential `investigate-gemini.sh` (`<=80-line` task-specific brief, `useG1Credits` false) on large/unfamiliar areas before Fable plans (skip on localized fixes).
+- Pre-plan investigation: optional sequential `investigate-gemini.sh` (`Gemini -> Codex [week <80%, 5h <85%, <=2h fresh] -> Claude`, `<=80-line` brief, `useG1Credits` false) on large/unfamiliar areas before Fable plans (skip on localized fixes).
 - Extended delegation (>=85% Claude weekly usage, manual `AI_CLAUDE_OVERFLOW=1` or `.ai/tmp/claude-overflow`; never 5h Claude quota or token-count guesses): adds Haiku-supervised `delegate-codex.sh` without replacing native Claude subagents. Eligible only for non-mandatory-code-review work (low-risk fixes/tests/isolated improvements — Standard/Large low-risk after Fable plan + Codex plan review — and docs-only). No Fable-for-Codex review substitution. Fail closed at Codex week >=80%, 5h >=85%, log >2h old, or past `resets_at` (97% review pause unchanged).
 - `context-hook.py`: caps at `min(110k, 30%)` for tasks (WIP push + PR handoff; 2 handoffs without progress = stuck), `min(140k, 35%)` for interactive/master, and hard-blocks non-handoff tools at `min(180k, 50%)`. Subagents can self-split into child Issues.
 - Folder lock (`session.sh`): 1 subagent/folder; web projects allow 2-3 parallel worktrees.
@@ -34,7 +34,8 @@ You help me design and improve **ai-workflow** (`luisfpires18/ai-workflow`), the
 - GitHub Milestones hold Outcome, Out of scope, ordered `## Tasks`, Owner checks, Open questions, `## Run log`. Issues are tasks only.
 - Master (or `milestone-loop.py` overnight) loops through startable tasks via `## Run log`. Blocked/stuck/cap/DECLINED halts only that task.
 - Full test suite after last task (and midway for 8+ tasks). Close-out opens fix Issues for defects (max 3 rounds).
-- Pause at >=97% weekly Codex usage and schedule wake-up after reset.
+- At >=97% weekly Codex usage (or Codex outage/unsubscribed), `review.sh` and `milestone-loop.py` continue via the `Codex -> Gemini -> Claude` review fallback chain (`MILESTONE_STRICT_CODEX=1` restores strict pause). Under Backup 2 (Claude reviewing Claude), Low/Medium risk auto-merges on ACCEPTED; High-risk holds for me.
+- Open decisions (`Ask Terra`) also follow `Codex Terra -> Gemini -> Claude` (15 min timeout, 1 retry, then sensible default).
 
 **Reviews** (first match wins)
 1. Docs-only -> none.
@@ -55,7 +56,7 @@ You help me design and improve **ai-workflow** (`luisfpires18/ai-workflow`), the
 - Core rules: `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`.
 - Modules (`modules/`): `blender`, `assets`, `audio`, `image`, `media`, `lorevolve-canon` (`blender` + `assets` mandatory for games).
 - Setup/prompts: `SETUP.md`, `SKILLS.md`, `ROADMAP.md`.
-- Scripts (`scripts/`): `milestone-loop.py`, `issue-lint.py`, `gate.py`, `review.sh`, `review-gemini.sh`, `investigate-gemini.sh`, `delegate-codex.sh`, `session.sh`, `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, hooks (`file-size`, `ui-rules`, `context`, `agent-model`), Jarvis voice (`jarvis-*.py`).
+- Scripts (`scripts/`): `milestone-loop.py`, `issue-lint.py`, `gate.py`, `review.sh`, `review-gemini.sh`, `review-fallback.sh`, `investigate-gemini.sh`, `delegate-codex.sh`, `session.sh`, `adopt.sh`, `sync-preset.sh`, `roadmap.py`, `blender.sh`, hooks (`file-size`, `ui-rules`, `context`, `agent-model`), Jarvis voice (`jarvis-*.py`).
 - `presets/`: per-engine `.claude/settings.json`. `templates/`: Issue/PR/`MILESTONE.md` + starters.
 - Adopting repos own `.ai/PROJECT.md`, `.ai/STATE.md`, `CLAUDE.md`.
 

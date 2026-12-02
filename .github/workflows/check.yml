@@ -31,6 +31,8 @@ jobs:
           python3 scripts/gate.py --test
       - name: Review script self-check
         run: python3 scripts/review_test.py
+      - name: Review fallback chain self-check
+        run: python3 scripts/review_fallback_test.py
       - name: Gemini investigation script self-check
         run: python3 scripts/investigate_gemini_test.py
       - name: Codex overflow delegation script self-check
