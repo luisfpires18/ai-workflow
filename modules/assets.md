@@ -1,6 +1,6 @@
 # Module: Assets
 
-Mandatory for every game repository; optional elsewhere. It says where art, models and animations come from, and how each one is recorded. Commands run from the game repository root against the pinned ai-toolkits copies (`modules/blender.md` "Pinned toolkit copies"), checked against tags `asset-v0.10.0` and `image-v0.1.0`. `asset/README.md` and `image/README.md` there have the details. 3D processing follows `modules/blender.md`; audio follows `modules/audio.md`.
+Mandatory for every game repository; optional elsewhere. It says where art, models and animations come from, and how each one is recorded. Commands run from the game repository root against the pinned ai-toolkits copies (`modules/blender.md` "Pinned toolkit copies"), checked against tags `asset-v0.10.0` and `image-v0.2.0`. `asset/README.md` and `image/README.md` there have the details. 3D processing follows `modules/blender.md`; audio follows `modules/audio.md`; 2D images follow `modules/image.md`.
 
 ## Source of truth: LorEvolve entities
 LorEvolve holds the game entities and their art. An entity can have a field "2D Image" of type Image. Create the field if it is missing.
@@ -8,7 +8,7 @@ LorEvolve holds the game entities and their art. An entity can have a field "2D 
 1. **The entity exists in LorEvolve** (2D image or 3D plan): build the generation prompt from it.
 2. **The entity is new:**
    - Create the LorEvolve game entity.
-   - Ask Codex for the sprite: `codex exec -s workspace-write`, built-in image generation, ChatGPT plan.
+   - Make the sprite through `modules/image.md` (`handoff`, then `import`) with the owner's `image_provider`. With `openai` on a ChatGPT plan, Codex can make it: `codex exec -s workspace-write`, built-in image generation.
    - Upload the result into the entity's "2D Image" field (see "Picture upload" below) and mark it waiting for owner approval.
    - Post a handoff on the task: "waiting LorEvolve approval: <entity>". The loop moves on to other tasks and resumes once the owner approves in LorEvolve.
    - If the LorEvolve MCP is unavailable, hand off the same way. Never invent the entity.
@@ -22,9 +22,9 @@ Routes measured by the LorEvolve audit (luisfpires18/lorevolve#611, report merge
 - No Drive, Adobe or other hop in between. Owner approval and the handoff stay as above.
 
 ## Paid calls and budget
-Before any paid generation call (Meshy, Tripo, ElevenLabs or another provider):
+Before any paid 3D generation call (Meshy, Tripo or another provider). Audio spend follows `modules/audio.md` "Budget and spend":
 - Run `python Tools/.blender-toolkit/asset/cli.py usage` first.
-- Check the remaining balance with the provider's own free tool (Meshy `meshy_check_balance`, ElevenLabs `check_subscription`) and state the cost of the call.
+- Check the remaining balance with the provider's own free tool (Meshy `meshy_check_balance`) and state the cost of the call.
 - Allowances, spend and euro figures come from that `usage` run. This module sets no budget of its own.
 - Never buy credits, start a trial or change a plan.
 - If the balance is short, stop that step and tell the owner.

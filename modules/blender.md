@@ -15,8 +15,8 @@ Pin each ai-toolkits package as its README's "Pin a tag" says: commit the tag in
 | Package | Ref file | Folder | Extract | Checked tag |
 |---|---|---|---|---|
 | asset | `Tools/blender-toolkit.ref` | `Tools/.blender-toolkit/` | `'*/asset/*' '*/common/*' '*/scripts/blender.sh'` | `asset-v0.10.0` |
-| audio | `Tools/audio-toolkit.ref` | `Tools/.audio-toolkit/` | `'*/audio/*' '*/common/*' '*/asset/*'` | `audio-v0.1.0` |
-| image | `Tools/image-toolkit.ref` | `Tools/.image-toolkit/` | `'*/image/*' '*/common/*'` | `image-v0.1.0` |
+| audio | `Tools/audio-toolkit.ref` | `Tools/.audio-toolkit/` | `'*/audio/*' '*/common/*' '*/asset/*'` | `audio-v0.2.0` |
+| image | `Tools/image-toolkit.ref` | `Tools/.image-toolkit/` | `'*/image/*' '*/common/*'` | `image-v0.2.0` |
 
 ```bash
 ref=$(cat Tools/blender-toolkit.ref); dest=Tools/.blender-toolkit
@@ -25,7 +25,7 @@ gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --stri
 echo "$ref" > "$dest/asset/REF"
 ```
 
-`scripts/blender.sh` runs `Tools/.blender-toolkit/scripts/blender.sh` (`AI_TOOLKITS_DIR` points it elsewhere). That script finds Blender (`BLENDER_BIN`) and allows one run per machine: a second run waits up to `BLENDER_LOCK_WAIT` seconds (1800 by default), then exits 75. The audio row extracts all of `asset/`: the audio README names only `asset/source.py`, which fails to import alone.
+`scripts/blender.sh` runs `Tools/.blender-toolkit/scripts/blender.sh` (`AI_TOOLKITS_DIR` points it elsewhere). That script finds Blender (`BLENDER_BIN`) and allows one run per machine: a second run waits up to `BLENDER_LOCK_WAIT` seconds (1800 by default), then exits 75. The audio row extracts all of `asset/`, as the audio README says: `import` writes the `assets.md` row with `asset/source.py`, which imports other `asset/` modules.
 
 Write modelling as numbered bpy scripts in `<asset>/build/NN_<phase>.py` (the `blender-image-to-3d` pattern). Each opens the master `.blend`, deletes what it owns, rebuilds and saves, so reruns are safe. In an MCP session, run the same file with `exec(open(path).read())` instead of pasting new code, then inspect.
 
