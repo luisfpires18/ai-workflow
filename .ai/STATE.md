@@ -3,6 +3,7 @@
 Updated 2026-12-02.
 
 ## Done
+- #88 (AIW-073, PR #93): added read-only pre-plan Gemini investigation helper `scripts/investigate-gemini.sh` (detached worktree, `useG1Credits` + `agy usage` guards, canonical `focus-dir` containment, staged/unstaged `tree_state` detection, deterministic `<=80-line` task-specific brief, fail-open `OK`/`SKIPPED`) + split mocked tests (`scripts/investigate_gemini_harness.py`, `scripts/investigate_gemini_test.py`) wired into `.ai/checks.sh` and CI.
 - #87 (AIW-072, PR #92): validated `agy 1.5.22 --mode accept-edits --sandbox` in disposable repos; **NO-GO** for headless file editing (does not enforce workspace boundary on Windows — modified sibling `../outside.txt`), so `agy` stays read-only (`--mode plan`) with `agy usage` TSV parsing and `useG1Credits` guard.
 - #86 (AIW-071, PR #90) & PR #91: workflow token cleanup (-26.9%), hardened `context-hook.py` (110k/140k/180k + strict handoff allowlist), Sonnet orchestrator, declared-only module filtering in `review.sh`, deduplicated `presets/web`, `main` canonical default branch + `publish-templates` green on `main`.
 - #83: Jarvis voice hook, listener, and summary (`scripts/jarvis-*.py`).
