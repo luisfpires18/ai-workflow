@@ -22,7 +22,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Caveman | v4.1.0, on | Keep | [repo](https://github.com/JuliusBrussee/caveman) | Signals: Apache-2.0. Session hook; terse replies. |
 | RTK | v1.2.0, Bash hook | Keep, mandatory | [repo](https://github.com/rtk-ai/rtk) | Signals: Apache-2.0, telemetry off. Output compression (`rtk gain`). |
 | Context Mode | v2.1.7, on | Keep if justified | [repo](https://github.com/mksglu/context-mode) | Caution: many hooks, source-available. Indexes tool output locally. |
-| `ai-toolkits` mods (11: 9 token-saving + `model-selector` + `prompt-master`) | On | Keep, mandatory | `luisfpires18/ai-toolkits` | Local, reviewed. Routing, effort, cache, handoff, model/prompt tools. |
+| `ai-toolkits` mods (11: 9 token-saving + `model-selector` + `prompt-master`) | On | Keep, mandatory | `luisfpires18/ai-toolkits` | Local, reviewed. Separate production/toolkit layer (asset/image/audio/media + desktop mods), independent of `ai-workflow` overflow routing. |
 | Agent Skills standard | In use | — | [spec](https://agentskills.io) | Open standard (`npx skills`). |
 | Graphify | CLI | Optional | [repo](https://github.com/Graphify-Labs/graphify) | Signals: Apache-2.0. Codebase knowledge graph. |
 | Headroom | CLI (`~/.local/headroom-venv`) | Optional (`headroom wrap claude`) | [repo](https://github.com/headroomlabs-ai/headroom) | Caution: proxies all API traffic locally. |
@@ -31,7 +31,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Context7 | Not installed | Install | [repo](https://github.com/upstash/context7) | Signals: MIT. Live library docs (queries Upstash). |
 | Superpowers | Not installed | Trial 1 repo max | [repo](https://github.com/obra/superpowers) | Caution: SessionStart rules may clash with workflow/Caveman/Ponytail. |
 | `claude-mem`, ECC | Not installed | Skip / cherry-pick | [claude-mem](https://github.com/thedotmack/claude-mem), [ECC](https://github.com/affaan-m/ECC) | Caution: heavy hooks/analytics (`STATE.md` covers state). |
-| Antigravity CLI (`agy`) | v1.5.20 | Keep (Gemini plan reviews) | [docs](https://antigravity.google/docs/cli/reference.md) | Official Google. Subscription auth; keep `useG1Credits` false. |
+| Antigravity CLI (`agy`) | v1.5.22 | Keep (read-only: plan reviews & pre-plan investigation) | [docs](https://antigravity.google/docs/cli/reference.md) | Official Google. Subscription auth; `useG1Credits` false; headless editing disabled (`#87` NO-GO: `--mode accept-edits --sandbox` lacked workspace write boundary on Windows). |
 | Gemini CLI (`gemini`) | Not installed | Skip | [docs](https://antigravity.google/docs/cli/reference.md) | Discontinued for personal accounts. |
 
 ## Docs & writing

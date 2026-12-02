@@ -2,9 +2,10 @@
 
 ## Roles
 - **Owner:** writes Issues, approves plans and production releases, holds explicit owner-only decisions.
-- **Claude Code:** investigates, implements, tests, reports, runs reviews, merges on ACCEPTED.
-- **Codex CLI:** read-only reviewer; returns one verdict per review, never edits.
-- **Gemini (`agy`):** advisory plan reviewer (`REVIEW.md`); never accepts or blocks.
+- **Claude Code:** master orchestrator (`sonnet`), plans (`fable` > `opus`), implements (`sonnet` > `opus`), delegates mechanical/external CLI work (`haiku`), tests, reports, runs reviews, merges on ACCEPTED.
+- **Codex CLI:** read-only reviewer (sole acceptance authority); optional Haiku-supervised worker for eligible low-risk/docs tasks at >=85% Claude weekly usage (`scripts/delegate-codex.sh`, never when mandatory Codex code review applies).
+- **Gemini (`agy`):** strictly read-only (`--mode plan`) for optional pre-plan repository investigation (`scripts/investigate-gemini.sh`) and round-1 advisory plan review (`REVIEW.md`); never edits, accepts, or blocks.
+- **Boundary (`ai-toolkits`):** `ai-workflow` owns orchestration, model selection, external CLI delegation, context caps, and reviews. `luisfpires18/ai-toolkits` owns asset, image, audio, and media production separately; Claude overflow never changes asset providers or authorizes paid calls.
 
 ChatGPT or Claude may create Issues from the template only (`ROADMAP.md`, `scripts/roadmap.py`). No free-form Issues.
 
@@ -48,10 +49,11 @@ Start authorization carries across sessions; verdicts neither grant nor revoke i
 ## Plan
 Required for Standard tasks and Large children.
 1. Run `python .ai/tmp/issue-lint.py <issue>`; on `LINT: FAIL`, ask for missing fields.
-2. Dispatch a planning subagent (`fable`, else `opus` if unavailable; never plan in the main session).
-3. Open a draft PR with one empty commit (`git commit --allow-empty`). PR body holds the plan: files to touch, reused components/helpers, verification command, deferred owner checks.
-4. **Settle open choices without the owner:** take facts (commands, paths, versions) from the repo and pick sensible defaults for the rest, recording each choice and reason. Resolve `<command: ...>` placeholders from the repo and cite the source file. Escalate to the owner only for the owner-needed list.
-5. Run review (`REVIEW.md`): Codex reviews; Gemini runs advisory round 1 in parallel; a fresh planning subagent posts the consolidation comment. Implementation starts only after Codex ACCEPTED on the current revision (in a milestone run, ACCEPTED is approval). Push code to the same PR; review cap restarts at first code push.
+2. **Optional pre-plan investigation (large or unfamiliar areas only):** run `bash scripts/investigate-gemini.sh <task-id> <prompt-or-issue-file> [focus-dir]` (or `.ai/tmp/investigate-gemini.sh`) before planning. Writes a task-specific `<=80-line` brief at `.ai/tmp/brief-<task-id>.md` in a detached read-only worktree (`useG1Credits` false). Skip on localized fixes. Must finish before Fable starts; on `INVESTIGATE: SKIPPED`, continue cleanly with native Claude without treating it as a completed investigation.
+3. Dispatch a planning subagent (`fable`, else `opus` if unavailable; never plan in the main session). Pass `.ai/tmp/brief-<task-id>.md` if present to avoid unnecessary exploration; Fable may still read files to verify assumptions.
+4. Open a draft PR with one empty commit (`git commit --allow-empty`). PR body holds the plan: files to touch, reused components/helpers, verification command, deferred owner checks.
+5. **Settle open choices without the owner:** take facts (commands, paths, versions) from the repo and pick sensible defaults for the rest, recording each choice and reason. Resolve `<command: ...>` placeholders from the repo and cite the source file. Escalate to the owner only for the owner-needed list.
+6. Run review (`REVIEW.md`): Codex reviews; Gemini runs advisory round 1 in parallel; a fresh planning subagent posts the consolidation comment. Implementation starts only after Codex ACCEPTED on the current revision (in a milestone run, ACCEPTED is approval). Push code to the same PR; review cap restarts at first code push.
 
 ## Implement
 - Check `git status` first; never stash, reset, delete, or commit unrelated work.
@@ -86,7 +88,13 @@ Every step (plan, implement, fix, review consolidation) runs as a fresh `general
   - Master (`sonnet`): orchestrates only; never changes model or asks owner to switch.
   - Plan, plan revision, consolidation, final cap review: `fable` (else `opus` if unavailable/out of usage; note in status line).
   - Implement and fix: `sonnet` default; `opus` for complex/design work or after a failed attempt.
-  - Mechanical/read-only (<3 files, no design/combat/save logic): `haiku`.
+  - Mechanical/read-only (<3 files, no design/combat/save logic) or external CLI delegation supervision: `haiku`.
+- **Extended delegation (>=85% Claude weekly usage):** extends model selection with Haiku-supervised external delegation (`scripts/delegate-codex.sh`) without replacing native Claude subagents or forcing Gemini investigation on localized tasks.
+  - **Activation (manual only):** enable via `AI_CLAUDE_OVERFLOW=1`, `--overflow`, or `.ai/tmp/claude-overflow` (`AI_CLAUDE_OVERFLOW=0` disables). Never infer an exact Claude subscription % from raw token counts; 5-hour Claude quota never activates overflow.
+  - **Codex eligibility:** only tasks that do **not** require mandatory Codex code review (low-risk fixes/tests/isolated improvements — Standard/Large low-risk only after Fable plan + Codex plan review — and docs-only). **No Fable-for-Codex code-review substitution:** if scope expands to medium/high risk, protected paths, non-doc files on docs tasks, or sensitive domains, abort (`DELEGATE: FALLBACK`) and return to native Claude.
+  - **Codex quota gate (fail closed):** requires fresh (`<=2h`) rollout log with future `resets_at`, weekly `<80%`, and 5h `<85%` (unknown/stale = refuse). Preserves the 97% Codex weekly review pause.
+  - **Antigravity (`agy`) limit:** stays strictly read-only (`--mode plan`); headless editing is disabled (`#87` verified `--mode accept-edits --sandbox` did not enforce workspace write boundaries on Windows).
+  - **Shared contract:** external workers run inside the assigned worktree, never commit/push/merge/approve PRs, return compact summaries (`raw_log` stays in `.ai/tmp/`), and fall back safely to native Claude on failure/timeout. Claude keeps task ownership, checks, review orchestration, and merging.
 - **Brief:** Issue/PR, tier, risk, Milestone, done criteria; request a short report.
 - **Folder:** one subagent per folder at a time.
 - **Context limit (`scripts/context-hook.py`):** caps at `min(110k, 30%)` for `AI_ROLE=task` (commit/push WIP, post PR handoff **Done / Left / Next / Open findings**, return), `min(140k, 35%)` for interactive/master, and hard-blocks non-handoff tools at `min(180k, 50%)` (allowing `Bash` and `.ai/HANDOFF.md`/`.ai/STATE.md` so handoff/push always succeeds). Continue dispatching while progress exists (new commits or more passing checks); 2 consecutive handoffs without progress = stuck (note on Issue, move to next independent task).

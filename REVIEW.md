@@ -1,6 +1,6 @@
 # Reviews
 
-Run after publishing your report when `WORKFLOW.md` "Review" requires Codex. Codex is the sole acceptance authority; Claude never writes or edits a verdict. Gemini runs advisory plan reviews (below).
+Run after publishing your report when `WORKFLOW.md` "Review" requires Codex. Codex is the sole acceptance authority; Claude never writes or edits a verdict. Fable never substitutes for mandatory Codex code review when Codex implemented an overflow task (the 12-round cap exception below is the only final Claude review). Gemini runs read-only advisory plan reviews (below) and optional pre-plan investigation (`scripts/investigate-gemini.sh`); headless `agy` editing stays disabled.
 
 - **Cap:** 12 Codex reviews per phase (`plan` and `code` count separately; counter and model ladder restart at first code push).
 - **Ladder:** rounds 1-3 `gpt-6-luna` low; 4-9 `gpt-6.1-terra` low; 10-12 `gpt-6.2-sol` medium.
