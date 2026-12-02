@@ -82,7 +82,7 @@ def active_sessions(hours, now=None):
         s = read_session(path)
         if not s["cwd"] or "scratch-workspaces" in s["cwd"] or Path(s["cwd"]) == hook.CACHE:
             continue
-        folder = Path(s["cwd"]).name
+        folder = hook.folder_name(s["cwd"])
         if folder not in latest or mtime > latest[folder][0]:
             latest[folder] = (mtime, s)
     return [s for _, s in sorted(latest.values(), key=lambda x: -x[0])]
@@ -92,7 +92,7 @@ def summary_prompt(sessions, cfg):
     names = cfg.get("projects", {})
     blocks = []
     for s in sessions:
-        folder = Path(s["cwd"]).name
+        folder = hook.folder_name(s["cwd"])
         blocks.append(
             f"Project: {names.get(folder, {}).get('name', folder)}\n"
             f"Session title: {s['title'] or '-'}\nBranch: {s['branch'] or '-'}\n"
@@ -140,7 +140,7 @@ def plain_summary(sessions, cfg):
     names = cfg.get("projects", {})
     parts = []
     for s in sessions:
-        folder = Path(s["cwd"]).name
+        folder = hook.folder_name(s["cwd"])
         what = s["title"] or (s["prompt"][:80] if s["prompt"] else "work is open")
         parts.append(f"At {names.get(folder, {}).get('name', folder)}: {what}.")
     return "Sir, " + " ".join(parts)
