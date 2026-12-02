@@ -3,18 +3,18 @@
 Updated 2026-12-02.
 
 ## Done
-Details are in each PR.
-- #76 (AIW-069): new `modules/image.md`; `modules/audio.md` covers `audio_provider` per category, `commercial:`, `licence_routes:`, approved budgets, `produce`, handoff and import, checked against `audio-v0.2.0` and `image-v0.2.0`; PROJECT, task, Milestone and ROADMAP templates get the provider and budget fields.
-- #72: `scripts/agent-model-hook.py` blocks a `general-purpose` subagent call without `model`; milestone tasks run on `--model opus`. #71: Fable steps name their model explicitly.
-- #66 (PR #77): the modules name full `Tools/.<kit>-toolkit/...` paths checked against ai-toolkits `asset-v0.10.0`, `audio-v0.1.0`, `image-v0.1.0`; new `modules/audio.md`; `scripts/blender.sh` is a wrapper over the pinned toolkit script, which holds the machine lock. #75: one owner-chosen 3D provider and the `produce` flow.
-- #67: `modules/assets.md` "Paid calls and budget".
-- #63 (Issue #62): advisory Gemini plan review in round 1; Codex stays the only verdict.
-- #56, #57: `gate.py` runs the base `checks.sh` and reads the integration branch from the remote default branch.
-- Blender toolkit: moved to luisfpires18/ai-toolkits (tag `asset-v0.7.0`). Its history and open items live there and on #11.
+- #89 (AIW-074, PR #96): added >=85% Claude manual overflow delegation helper `scripts/delegate-codex.sh` (fail-closed Codex week >=80% / 5h >=85% / >2h stale / past `resets_at`, mandatory-review & post-run protected/non-doc/sensitive/commit guards, compact stdout) + split mocked tests (`scripts/delegate_codex_harness.py`, `scripts/delegate_codex_test.py`) wired into `.ai/checks.sh` & CI, updated `scripts/agent-model-hook.py`, and unified `WORKFLOW.md`, `REVIEW.md`, `CHATGPT-PROJECT.md`, `SETUP.md`, `SKILLS.md`, and `README.md`.
+- #88 (AIW-073, PR #93): added read-only pre-plan Gemini investigation helper `scripts/investigate-gemini.sh` (detached worktree, `useG1Credits` + `agy usage` guards, canonical `focus-dir` containment, staged/unstaged `tree_state` detection, deterministic `<=80-line` task-specific brief, fail-open `OK`/`SKIPPED`) + split mocked tests (`scripts/investigate_gemini_harness.py`, `scripts/investigate_gemini_test.py`) wired into `.ai/checks.sh` and CI.
+- #87 (AIW-072, PR #92): validated `agy 1.5.22 --mode accept-edits --sandbox` in disposable repos; **NO-GO** for headless file editing (does not enforce workspace boundary on Windows — modified sibling `../outside.txt`), so `agy` stays read-only (`--mode plan`) with `agy usage` TSV parsing and `useG1Credits` guard.
+- #86 (AIW-071, PR #90) & PR #91: workflow token cleanup (-26.9%), hardened `context-hook.py` (110k/140k/180k + strict handoff allowlist), Sonnet orchestrator, declared-only module filtering in `review.sh`, deduplicated `presets/web`, `main` canonical default branch + `publish-templates` green on `main`.
+- #83: Jarvis voice hook, listener, and summary (`scripts/jarvis-*.py`).
+- #84 (AIW-069): `modules/image.md`, updated `modules/audio.md` (`audio-v0.2.0`/`image-v0.2.0`), provider & budget fields in templates.
+- #77 (AIW-066), #75 (AIW-068), #72, #80: pinned `Tools/.<kit>-toolkit/` paths, provider-neutral 3D flow, `agent-model-hook.py` (`general-purpose` + `Plan`).
+- #42: UTF-8 enforcement for `review.sh` on Windows (merged).
 
 ## Open
-- Next: when lorevolve#635 merges, update "Picture upload" in `modules/assets.md`.
-- Gemini benchmark assessment, due after 20 entries (#62).
-- `woo-unwielded` and `woo-3d` write the gate line in a form `gate.py` cannot read (#57).
-- PR #42 (`review.sh` UTF-8 on Windows) is open since 2026-11-24.
-- Phase 7 game assets (#11): further work and the visual assessment need the owner's go-ahead.
+- Audit other `luisfpires18` repos for stray `master` branches (`ai-workflow` default branch is now `main`; `master` kept intact).
+- Update "Picture upload" in `modules/assets.md` when `lorevolve#635` merges.
+- Gemini plan review benchmark assessment after 20 entries (`#62`).
+- Fix `gate.py` integration-branch line in `woo-unwielded` and `woo-3d` (`#57`).
+- Phase 7 game assets (`#11`): awaits owner go-ahead.

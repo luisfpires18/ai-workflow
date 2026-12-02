@@ -31,6 +31,10 @@ jobs:
           python3 scripts/gate.py --test
       - name: Review script self-check
         run: python3 scripts/review_test.py
+      - name: Gemini investigation script self-check
+        run: python3 scripts/investigate_gemini_test.py
+      - name: Codex overflow delegation script self-check
+        run: python3 scripts/delegate_codex_test.py
       - name: Issue form and workflows are valid YAML
         run: python3 -c "import sys,yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" templates/github/ISSUE_TEMPLATE/*.yml .github/workflows/*.yml
       - name: adopt.sh copies no shared template (templates/README.md)
@@ -44,8 +48,8 @@ jobs:
           for f in presets/*/.claude/settings.json; do
             python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['enabledPlugins']['ponytail@ponytail'] is True, 'ponytail must be on'" "$f"
           done
-      - name: Frontend preset keeps Taste and Impeccable on
-        run: python3 -c "import json; p=json.load(open('presets/web/.claude/settings.json'))['enabledPlugins']; assert p['taste-skill@local-desktop-app-uploads'] and p['impeccable@local-desktop-app-uploads']"
+      - name: Frontend preset keeps Taste and Impeccable on (marketplace only, no duplicates)
+        run: python3 -c "import json; p=json.load(open('presets/web/.claude/settings.json'))['enabledPlugins']; assert p['taste-skill@taste-skill'] and p['impeccable@impeccable'] and not p['taste-skill@local-desktop-app-uploads'] and not p['impeccable@local-desktop-app-uploads']"
       - name: Files referenced by CLAUDE.md template exist
         run: for f in WORKFLOW.md REVIEW.md OWNER.md SKILLS.md SETUP.md; do test -f "$f"; done
       - name: Blender is mandatory for games
