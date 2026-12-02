@@ -177,7 +177,7 @@ def run_case(phase="plan", done=0, codex="accept", agy="accept", claude="fail", 
         (repo / ".ai").mkdir()
         (repo / ".ai" / "PROJECT.md").write_text(project_md, encoding="utf-8")
         (repo / ".gitignore").write_text(".ai/tmp/\n", encoding="utf-8")
-        for name in ("review.sh", "review-gemini.sh", "review-fallback.sh"):
+        for name in ("review.sh", "review-gemini.sh", "review-fallback.sh", "review-media.sh"):
             (repo / "scripts").mkdir(exist_ok=True)
             shutil.copy(ROOT / "scripts" / name, repo / "scripts" / name)
         git(repo, "add", "-A")

@@ -135,39 +135,17 @@ if [ -n "$mod_names" ]; then
   done
 fi
 
-# Media: images and videos from release tags named in the PR body or comments.
-echo "# Evidence media" > "$media/index.md"
-# index_folder <dir> <origin>: lists images and turns videos into sampled frames.
-index_folder() {
-  local d=$1 origin=$2 v i out
-  while IFS= read -r v; do
-    if ! command -v ffmpeg >/dev/null; then echo "- $v ($origin): video not sampled, ffmpeg missing" >> "$media/index.md"; continue; fi
-    out="${v%.*}_frames"
-    mkdir -p "$out"
-    # shortcut: one frame every 5 s, at most 24; raise for long clips if a review needs more.
-    ffmpeg -loglevel error -i "$v" -vf fps=1/5 -frames:v 24 "$out/t%03d.jpg"
-    echo "- $v ($origin): sampled frames in $out (frame N is at about (N-1)*5 s)" >> "$media/index.md"
-    rm -f "$v" # frames are what Codex views; the original stays in its release or the repository.
-  done < <(find "$d" -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mov' \))
-  while IFS= read -r i; do
-    echo "- $i ($origin)" >> "$media/index.md"
-  done < <(find "$d" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' -o -iname '*.webp' \) ! -path '*_frames/*')
-}
-# 1. Release assets from tags linked in the PR body or comments.
-tags=$(grep -oE 'releases/tag/[A-Za-z0-9._-]+' "$dir/pr.json" | sed 's#releases/tag/##' | sort -u || true)
-for tag in $tags; do
-  gh release download "$tag" -D "$media/release/$tag" -p '*.png' -p '*.jpg' -p '*.jpeg' -p '*.mp4' -p '*.webm' --clobber 2>/dev/null || continue
-  index_folder "$media/release/$tag" "release $tag"
-done
-# 2. Media the PR adds or changes in the repository (copied from the checked-out head).
-{ pr_diff --name-only | grep -iE '\.(png|jpe?g|gif|webp|mp4|webm|mov)$' || true; } | while IFS= read -r f; do
-  [ -f "$f" ] || continue # deleted by the PR
-  mkdir -p "$media/pr/$(dirname "$f")"
-  cp "$f" "$media/pr/$f"
-done
-[ -d "$media/pr" ] && index_folder "$media/pr" "committed in the PR"
-# Images pasted into PR comments (github.com/user-attachments) cannot be downloaded here; evidence goes in a draft release (modules/media.md).
-has_media=$(grep -c '^- ' "$media/index.md" || true)
+# Media: images and videos from release tags or PR-added files (scripts/review-media.sh).
+media_helper="$(dirname "$0")/review-media.sh"
+if [ "$(basename "$(dirname "$0")")" != scripts ]; then
+  media_helper=.ai/tmp/review-media.sh
+  gh api "repos/$SHARED/contents/scripts/review-media.sh" -H "Accept: application/vnd.github.raw" > "$media_helper" 2>/dev/null || rm -f "$media_helper"
+fi
+has_media=0
+if [ -f "$media_helper" ]; then
+  . "$media_helper"
+  collect_review_media
+fi
 
 milestone_line=""
 [ -n "${MILESTONE_RUN:-}" ] && milestone_line="Milestone run \"$MILESTONE_RUN\": owner checks are deferred to milestone end (do not block on them, but require the PR to list them)."

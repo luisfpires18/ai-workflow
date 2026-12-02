@@ -137,7 +137,7 @@ def make_repo(tmp):
     (repo / "src").mkdir()
     (repo / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
     (repo / "scripts").mkdir()
-    for name in ("investigate-gemini.sh", "review.sh"):
+    for name in ("investigate-gemini.sh", "investigate-codex.sh", "review.sh"):
         shutil.copy(ROOT / "scripts" / name, repo / "scripts" / name)
     git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "init")
     return repo
