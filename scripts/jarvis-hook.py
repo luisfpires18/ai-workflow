@@ -31,13 +31,18 @@ def event_of(data):
     return {"Stop": "done", "StopFailure": "error"}.get(name)
 
 
+def folder_name(cwd):
+    """Last folder of a Windows or POSIX path, on any OS (hook input carries Windows paths)."""
+    return cwd.replace("\\", "/").rstrip("/").split("/")[-1]
+
+
 def line_for(data, cfg):
     """Spoken line for this hook input, or None when muted or disabled."""
     event = event_of(data)
     rule = cfg.get("events", {}).get(event or "", {})
     if not rule.get("enabled"):
         return None
-    folder = Path(data.get("cwd") or ".").name
+    folder = folder_name(data.get("cwd") or ".")
     proj = cfg.get("projects", {}).get(folder, {})
     if proj.get("mute"):
         return None
@@ -85,6 +90,8 @@ def speak(text):
 
 def main():
     try:
+        if sys.platform != "win32":
+            return  # Windows only: playback uses winsound
         data = json.load(sys.stdin)
         cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
         text = line_for(data, cfg)
@@ -140,6 +147,7 @@ def test():
     ask = {"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion", "cwd": "C:/a/other"}
     assert event_of(ask) == "question" and "other" in (line_for(ask, cfg) or "other")
     assert event_of({"hook_event_name": "PreToolUse", "tool_name": "Bash"}) is None
+    assert folder_name(r"F:\Workspace\Unity\woo-rts" + "\\") ==folder_name("/home/u/woo-rts") == "woo-rts"
     assert line_for({"hook_event_name": "Stop", "cwd": "C:/a/b"}, cfg) is None
     assert line_for({**perm, "cwd": "C:/a/muted-repo"}, cfg) is None
     print("ok")
