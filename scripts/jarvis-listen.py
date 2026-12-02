@@ -1,4 +1,5 @@
 """Jarvis listener: say "Hey Jarvis, what is the current state?" and hear one sentence per active project.
+Any other question goes to a bare `claude -p` and comes back as a one- or two-sentence spoken answer.
 
 Wake word runs locally (openWakeWord "hey_jarvis"); no audio leaves the PC until it fires.
 After the wake word: records until silence, ElevenLabs speech-to-text, then answers.
@@ -84,7 +85,9 @@ def answer(question, cfg):
         say(lc["gather_line"], cfg)  # covers the 5-10 s the summary takes
         say(build_summary(cfg), cfg, keep=False)
     else:
-        say(lc["unknown_line"], cfg)
+        # spoken aloud and billed per character by ElevenLabs, so keep it short
+        prompt = f"Answer in at most two short spoken sentences, no markdown or lists.\n\nQuestion: {question}"
+        say(summary.ask_claude(prompt, cfg) or lc["unknown_line"], cfg, keep=False)
 
 
 # ---- listener --------------------------------------------------------------
