@@ -17,7 +17,7 @@ Shared workflow for all `luisfpires18` repos: the owner writes Issues, Claude Co
 ```bash
 bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
 ```
-Never overwrites existing files; merges the preset into `.claude/settings.json` (preset `true` entries forced on) and lists skipped files in a draft PR. Game presets add `assets.md`, `licences/assets/README.md`, and `scripts/blender.sh`. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md`, and and `CLAUDE.md`.
+Never overwrites existing files; merges the preset into `.claude/settings.json` (preset `true` entries forced on) and lists skipped files in a draft PR. Game presets add `assets.md`, `licences/assets/README.md`, and `scripts/blender.sh`. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md`, and `CLAUDE.md`.
 
 Requires `gh` (signed in), Codex CLI (`codex login`), and `ffmpeg` on PATH.
 
