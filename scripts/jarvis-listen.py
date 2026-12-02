@@ -1,4 +1,7 @@
 """Jarvis listener: say "Hey Jarvis, what is the current state?" and hear one sentence per active project.
+Any other question goes to a bare `claude -p` and comes back as a one- or two-sentence spoken answer.
+After an answer he keeps listening for `session_s` seconds (default 45) so follow-ups need no wake word;
+"thanks" or "that's all" ends the conversation early.
 
 Wake word runs locally (openWakeWord "hey_jarvis"); no audio leaves the PC until it fires.
 After the wake word: records until silence, ElevenLabs speech-to-text, then answers.
@@ -78,13 +81,28 @@ def wants_state(text, cfg):
     return any(w in t for w in cfg["listen"]["state_words"])
 
 
-def answer(question, cfg):
+END_WORDS = ["thank you", "thanks", "that's all", "that is all", "goodbye", "never mind", "stop listening"]
+
+
+def ends_session(text, cfg):
+    """A short sign-off ends the conversation; a long sentence that merely contains 'thanks' does not."""
+    t = text.lower()
+    return len(t.split()) <= 6 and any(w in t for w in cfg["listen"].get("end_words", END_WORDS))
+
+
+def answer(question, cfg, history=()):
+    """Speak the answer and return it, so the session can feed it back as context."""
     lc = cfg["listen"]
     if wants_state(question, cfg):
         say(lc["gather_line"], cfg)  # covers the 5-10 s the summary takes
-        say(build_summary(cfg), cfg, keep=False)
+        text = build_summary(cfg)
     else:
-        say(lc["unknown_line"], cfg)
+        # spoken aloud and billed per character by ElevenLabs, so keep it short
+        context = "".join(f"Owner: {q}\nJarvis: {a}\n" for q, a in history[-4:])
+        prompt = f"Answer in at most two short spoken sentences, no markdown or lists.\n\n{context}Owner: {question}"
+        text = summary.ask_claude(prompt, cfg) or lc["unknown_line"]
+    say(text, cfg, keep=False)
+    return text
 
 
 # ---- listener --------------------------------------------------------------
@@ -137,15 +155,23 @@ def listen():
             cfg = config()  # pick up jarvis.json edits without a restart
             try:
                 say(cfg["listen"]["ack_line"], cfg)
-                time.sleep(0.2)  # let the speaker's tail fade
-                drain(stream)  # the mic buffered "Yes, sir?" while it played; never transcribe Jarvis himself
-                pcm = record_until_silence(stream, np, speech_gate(ambient))
-                question = transcribe(pcm) if pcm else ""
-                log(f"heard: {question!r}")
-                if question.strip():
-                    answer(question, cfg)
-                else:
-                    say(cfg["listen"]["missed_line"], cfg)
+                gate, history, wait = speech_gate(ambient), [], 5.0
+                while True:  # one conversation: keep listening for follow-ups until silence or a sign-off
+                    time.sleep(0.2)  # let the speaker's tail fade
+                    drain(stream)  # the mic buffered Jarvis's own voice; never transcribe him
+                    pcm = record_until_silence(stream, np, gate, max_s=wait + 10, start_timeout_s=wait)
+                    question = transcribe(pcm) if pcm else ""
+                    log(f"heard: {question!r}")
+                    if not question.strip():
+                        if not history:
+                            say(cfg["listen"]["missed_line"], cfg)
+                        break
+                    if ends_session(question, cfg):
+                        say(cfg["listen"].get("bye_line", "Very good, sir."), cfg)
+                        break
+                    history.append((question, answer(question, cfg, history)))
+                    wait = cfg["listen"].get("session_s", 45)
+                log("conversation over")
             except Exception as e:  # keep listening whatever one round does
                 log(f"error: {e!r}")
             model.reset()
@@ -167,6 +193,7 @@ def test():
     assert wants_state("what are we doing", cfg)
     assert not wants_state("tell me a joke", cfg)
     assert speech_gate(10) == 40.0 and speech_gate(100) == 250.0
+    assert ends_session("Thanks, that's all.", cfg) and not ends_session("thanks, now what is the capital of Portugal", cfg)
 
     class FakeStream:  # drain() must empty the buffer, so the question excludes the acknowledgment
         def __init__(self, chunks):

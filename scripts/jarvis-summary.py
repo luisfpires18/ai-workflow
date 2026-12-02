@@ -9,7 +9,9 @@ Reads transcripts in ~/.claude/projects and condenses them with a bare `claude -
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -91,29 +93,29 @@ def summary_prompt(sessions, cfg):
         blocks.append(
             f"Project: {names.get(folder, {}).get('name', folder)}\n"
             f"Session title: {s['title'] or '-'}\nBranch: {s['branch'] or '-'}\n"
-            f"Owner's last request: {s['prompt'][:600]}\nAssistant's last reply: {s['reply'][-600:]}"
+            f"Owner's last request: {s['prompt'][:1000]}\nAssistant's last reply: {s['reply'][-1500:]}"
         )
     return (
-        "You are Jarvis, a British butler AI. Say what is being worked on right now, one short spoken sentence "
-        "per project, in the form 'At <project>, we are <doing what>.' Plain words, no markdown, no lists, "
-        "no file names or branch names unless they are the point, under 60 words total. Never say issue, pull "
-        "request, milestone or round numbers or codes (like 508, M10, WA03): name the work itself in words, "
-        "e.g. 'reviewing the plan for the hall models'.\n\n" + "\n\n".join(blocks)
+        "You are Jarvis, a British butler AI. Report only work that is still in progress. Skip any project whose "
+        "task is finished, merged, answered or has nothing pending; if none is in progress, say exactly "
+        f"'{cfg['listen']['nothing_line']}'. For each project in progress, give two or three spoken sentences: "
+        "what is being built or fixed, where it stands now, and what happens next or what is blocking it "
+        "(say so if it waits on the owner). Start with 'At <project>,'. Plain words, no markdown, no lists, "
+        "no file or branch names unless they are the point, under 150 words total. Never say issue, pull "
+        "request, milestone, task or round numbers or codes (like 508, #81, M10, WA03, AIW-066): name the work "
+        "itself in words, e.g. 'reviewing the plan for the hall models'.\n\n" + "\n\n".join(blocks)
     )
 
 
-def build_summary(cfg):
-    lc = cfg["listen"]
-    sessions = active_sessions(lc.get("window_hours", 2))
-    if not sessions:
-        return lc["nothing_line"]
+def ask_claude(prompt, cfg):
+    """One bare `claude -p` call; returns the spoken answer or None on failure."""
     try:
         out = subprocess.run(
             # bare call: no tools, MCP, skills, hooks or settings; ~1k input tokens instead of ~74k
-            ["claude", "-p", "--model", lc.get("summary_model", "haiku"), "--tools", "", "--strict-mcp-config",
+            [shutil.which("claude") or "claude", "-p", "--model", cfg["listen"].get("summary_model", "haiku"), "--tools", "", "--strict-mcp-config",
              "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence", "--system-prompt", "You are Jarvis, a concise British butler AI."],
-            input=summary_prompt(sessions, cfg), capture_output=True, text=True, encoding="utf-8", timeout=90,
-            cwd=hook.CACHE,  # outside any repo, so no project CLAUDE.md shapes the answer
+            input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=90,
+            cwd=tempfile.gettempdir(),  # real folder outside any repo (Store Python virtualizes LOCALAPPDATA), so no project CLAUDE.md shapes the answer
         )
         text = spoken(out.stdout)
         if out.returncode == 0 and text:
@@ -121,7 +123,15 @@ def build_summary(cfg):
         log(f"claude -p failed: {(out.stdout + out.stderr).strip()[:200]}")
     except (OSError, subprocess.TimeoutExpired) as e:
         log(f"claude -p failed: {e}")
-    return plain_summary(sessions, cfg)
+    return None
+
+
+def build_summary(cfg):
+    lc = cfg["listen"]
+    sessions = active_sessions(lc.get("window_hours", 2))
+    if not sessions:
+        return lc["nothing_line"]
+    return ask_claude(summary_prompt(sessions, cfg), cfg) or plain_summary(sessions, cfg)
 
 
 def spoken(text):
