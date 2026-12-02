@@ -114,13 +114,21 @@ def build_summary(cfg):
         out = subprocess.run(
             ["claude", "-p", "--model", lc.get("summary_model", "haiku")],
             input=summary_prompt(sessions, cfg), capture_output=True, text=True, encoding="utf-8", timeout=90,
+            cwd=hook.CACHE,  # outside any repo, so no project CLAUDE.md shapes the answer
         )
-        if out.returncode == 0 and out.stdout.strip():
-            return out.stdout.strip()
+        text = spoken(out.stdout)
+        if out.returncode == 0 and text:
+            return text
         print(f"claude -p failed: {(out.stdout + out.stderr).strip()[:200]}", file=sys.stderr, flush=True)
     except (OSError, subprocess.TimeoutExpired) as e:
         print(f"claude -p failed: {e}", file=sys.stderr, flush=True)
     return plain_summary(sessions, cfg)
+
+
+def spoken(text):
+    """One line of speech: drop blank lines and any TLDR line a global CLAUDE.md asks for."""
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    return " ".join(l for l in lines if not l.lower().startswith(("tldr", "**tldr")))
 
 
 def plain_summary(sessions, cfg):
@@ -238,6 +246,7 @@ def test():
     assert wants_state("Hey Jarvis, what is the current state?", cfg)
     assert wants_state("what are we doing", cfg)
     assert not wants_state("tell me a joke", cfg)
+    assert spoken("At A, x.\n\nAt B, y.\n\n**TLDR:** z") == "At A, x. At B, y."
     assert text_of({"content": [{"type": "text", "text": "a"}, {"type": "tool_use"}]}) == "a"
     with tempfile.TemporaryDirectory() as tmp:
         global PROJECTS
