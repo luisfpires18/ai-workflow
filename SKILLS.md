@@ -7,7 +7,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Name | State | Decision | Link | Notes |
 |---|---|---|---|---|
 | `security-guidance` | Installed, off | Enable or remove | [repo](https://github.com/anthropics/claude-plugins-official) | Official. |
-| `code-audit`, `tech-debt-audit` | Installed skills | Keep | — | Unreviewed. Standards, duplication, tech debt. |
+| `code-audit` (vendored), `tech-debt-audit` (not vendored) | Installed skills | Keep | — | Unreviewed. Standards, duplication, tech debt. |
 | `gitleaks` | Not installed | Install | [repo](https://github.com/gitleaks/gitleaks) | Signals: MIT. Git secret scanner CLI. |
 | `osv-scanner` | Not installed | Install | [repo](https://github.com/google/osv-scanner) | Signals: Google, Apache-2.0. Vulnerability scanner. |
 | `lefthook` | Not installed | Install per repo | [repo](https://github.com/evilmartians/lefthook) | Signals: MIT. Git hooks. |
@@ -28,7 +28,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Headroom | CLI (`~/.local/headroom-venv`) | Optional (`headroom wrap claude`) | [repo](https://github.com/headroomlabs-ai/headroom) | Caution: proxies all API traffic locally. |
 | OmniRoute | npm v3.8.51, off | Uninstall unless used | [repo](https://github.com/cheaper-inference/OmniRoute) | Caution: proxies traffic, stores keys, critical RCE advisory (2026-09). |
 | Matt Pocock skills | Not installed | Install selected | [repo](https://github.com/mattpocock/skills) | Signals: MIT, no hooks. |
-| Context7 | Not installed | Install | [repo](https://github.com/upstash/context7) | Signals: MIT. Live library docs (queries Upstash). |
+| Context7 | Installed (Frontend preset) | Keep | [repo](https://github.com/upstash/context7) | Signals: MIT. Live library docs (queries Upstash). |
 | Superpowers | Not installed | Trial 1 repo max | [repo](https://github.com/obra/superpowers) | Caution: SessionStart rules may clash with workflow/Caveman/Ponytail. |
 | `claude-mem`, ECC | Not installed | Skip / cherry-pick | [claude-mem](https://github.com/thedotmack/claude-mem), [ECC](https://github.com/affaan-m/ECC) | Caution: heavy hooks/analytics (`STATE.md` covers state). |
 | Antigravity CLI (`agy`) | v1.5.22 | Keep (read-only: plan/fallback reviews & investigation) | [docs](https://antigravity.google/docs/cli/reference.md) | Official Google. Subscription auth; `useG1Credits` false; Backup 1 acting reviewer (`review-fallback.sh`) & primary investigator (`investigate-gemini.sh`); headless editing disabled (`#87` NO-GO: `--mode accept-edits --sandbox` lacked workspace write boundary on Windows). |
@@ -39,6 +39,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 |---|---|---|---|---|
 | Humanizer | On | Keep | [repo](https://github.com/blader/humanizer) | Signals: MIT. Removes AI tells. |
 | `stop-slop` | Skill (`skills/stop-slop/`) | Keep | [repo](https://github.com/hardikpandya/stop-slop) | Signals: MIT, no scripts. |
+| `lp-humanizer` | Project skill (`.claude/skills/lp-humanizer/`) | Keep, default for prose | — | Local. Applies stop-slop rules plus AI-signs list (`CLAUDE.md`). |
 | `anthropic-skills` | Built in | Keep | Built in | Official. PDF, DOCX, XLSX, PPTX, skill-creator. |
 | `cowork-plugin-management` | Synced | Keep if used | claude.ai | Official. Plugin authoring. |
 | Diagram Design | Not installed | Optional | [repo](https://github.com/cathrynlavery/diagram-design) | Signals: MIT, no hooks. |
@@ -51,8 +52,8 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | `playwright-cli` | Skill | Keep, mandatory (frontend) | [repo](https://github.com/microsoft/playwright-cli) | Official. Browser checks and screenshots. |
 | `frontend-design` | On | Keep | [repo](https://github.com/anthropics/claude-plugins-official) | Official. |
 | `web-design-guidelines` | Skill | Keep | [repo](https://github.com/vercel-labs/agent-skills) | Official. UI compliance review. |
-| PixiJS skills (27) | Skills | Keep if using PixiJS | [repo](https://github.com/pixijs/pixijs-skills) | Official. PixiJS v8. |
-| Animation & UI pack (15 skills in `skills/`) | Skills | Keep what is used | — | Unreviewed. Motion, polish, Swift. |
+| PixiJS skills (26) | Skills | Keep if using PixiJS | [repo](https://github.com/pixijs/pixijs-skills) | Official. PixiJS v8. |
+| Animation & UI pack (15 skills in `skills/`) | Skills | Keep what is used | — | Unreviewed. Motion, polish, Swift: `animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `ask-sonner`, `break-ui`, `emil-design-eng`, `find-animation-opportunities`, `improve-animations`, `mobile-native`, `pick-ui-library`, `prototype`, `review-animations`, `write-swift`. |
 | `awesome-design-md`, `huashu-design` | Skills | Keep if used | [awesome](https://github.com/wearescientist/awesome-design-md), [huashu](https://github.com/alchaincyf/huashu-design) | Unreviewed. |
 | `superdesign`, `ui-ux-pro-max` | Installed, off | Optional | [official](https://github.com/anthropics/claude-plugins-official), [repo](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Overlap Impeccable/Taste. |
 | `playwright` plugin | Installed, off | Remove | [repo](https://github.com/anthropics/claude-plugins-official) | Replaced by `playwright-cli`. |

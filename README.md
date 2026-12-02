@@ -9,15 +9,15 @@ Shared workflow for all `luisfpires18` repos: the owner writes Issues, Claude Co
 | `ROADMAP.md`, `CHATGPT-PROJECT.md` | ChatGPT prompts for project roadmaps and workflow brainstorming |
 | `scripts/` (orchestration & gates) | `milestone-loop.py`, `issue-lint.py`, `gate.py`, `review.sh`, `review-gemini.sh`, `review-fallback.sh`, `investigate-gemini.sh`, `delegate-codex.sh`, `session.sh`, `roadmap.py` |
 | `scripts/` (hooks, setup & voice) | `file-size-hook.py`, `ui-rules-hook.py`, `context-hook.py`, `agent-model-hook.py`, `adopt.sh`, `sync-preset.sh`, `blender.sh`, `jarvis-*.py` |
-| `presets/` | Per-engine `.claude/settings.json` |
+| `presets/` | Per-engine `.claude/settings.json` + `.mcp.json`, `base/`, and composable `overlays/` ([presets/README.md](presets/README.md)) |
 | `templates/` | Shared Issue/PR/`MILESTONE.md` templates (mirrored to `luisfpires18/.github`) and `adopt.sh` starters ([templates/README.md](templates/README.md)) |
-| `skills/` | Vendored skills with no public source (desktop mods: `luisfpires18/ai-toolkit`) |
+| `skills/` | Vendored skills, packed per preset by `scripts/build_skill_packs.py` (sources: `SKILLS.md`; desktop mods: `luisfpires18/ai-toolkit`) |
 
 ## Adopt in a repository
 ```bash
 bash scripts/adopt.sh luisfpires18/<repo> <unity|godot|unreal|rpgmaker|web|none>
 ```
-Never overwrites existing files; merges the preset into `.claude/settings.json` (preset `true` entries forced on) and lists skipped files in a draft PR. Game presets add `assets.md`, `licences/assets/README.md`, and `scripts/blender.sh`. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md`, and `CLAUDE.md`, and migrate/delete any legacy `.ai/WORKFLOW.md`.
+Never overwrites existing files; merges the preset into `.claude/settings.json` (preset `true` entries forced on) and lists skipped files in a draft PR. Game presets add `assets.md`, `licences/assets/README.md`, and `scripts/blender.sh`. Then fill in `.ai/PROJECT.md`, `.ai/STATE.md`, and `CLAUDE.md`.
 
 Requires `gh` (signed in), Codex CLI (`codex login`), and `ffmpeg` on PATH.
 

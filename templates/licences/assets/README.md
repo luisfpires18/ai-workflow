@@ -2,7 +2,7 @@
 
 The root `assets.md` is the summary index; the records below hold the licence evidence.
 
-Keep one canonical [record](https://github.com/luisfpires18/ai-workflow/blob/main/templates/licences/assets/ASSET_RECORD_TEMPLATE.md) (shared template; keep no copy here) per distinct asset in `records/<asset-id>.md`. Give independently usable or licensable derivatives separate IDs. List renditions of the same asset together. Link existing credit summaries and shared pack licence evidence to the individual records. Store restricted evidence in authorized storage and use stable pointers here.
+Keep one canonical [record](https://github.com/luisfpires18/ai-workflow/blob/master/templates/licences/assets/ASSET_RECORD_TEMPLATE.md) (shared template; keep no copy here) per distinct asset in `records/<asset-id>.md`. Give independently usable or licensable derivatives separate IDs. List renditions of the same asset together. Link existing credit summaries and shared pack licence evidence to the individual records. Store restricted evidence in authorized storage and use stable pointers here.
 
 ## Intake and release checks
 
