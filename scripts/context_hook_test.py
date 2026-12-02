@@ -29,6 +29,9 @@ def self_test():
             return ch.decide(payload, env)
 
         T, F = {"AI_ROLE": "task"}, "Continue fresh"
+        os.mkdir(os.path.join(d, ".git"))
+        sub = os.path.join(d, "scripts")
+        os.mkdir(sub)
         # 200k window: warn 60k, stop 70k, hard 100k
         lo, w2, s2, b2 = fixture("lo", 50000), fixture("w2", 66000), fixture("s2", 75000, side=190000), fixture("b2", 105000)
         assert ch.context_size(s2) == (75000, "claude-sonnet-4-5")
@@ -39,6 +42,8 @@ def self_test():
         assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"}, cwd=d)[0] == 2
         assert run(b2, tool="Write", inp={"file_path": ".ai/HANDOFF.md"}, cwd=d)[0] == 0
         assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "STATE.md")}, cwd=d)[0] == 0
+        assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "STATE.md")}, cwd=sub)[0] == 0  # root allowed from subdir
+        assert run(b2, tool="Edit", inp={"file_path": os.path.join(sub, ".ai", "STATE.md")}, cwd=sub)[0] == 2  # nested rejected from subdir
         assert run(b2, tool="Write", inp={"file_path": ".ai/HANDOFF.md"})[0] == 2  # missing cwd fails closed
         assert run(b2, tool="Write", inp={"file_path": "repo/.ai/HANDOFF.md"})[0] == 2  # missing cwd + nested
         assert run(b2, tool="Write", inp={"file_path": "backup.ai/STATE.md"}, cwd=d)[0] == 2
@@ -78,6 +83,9 @@ def self_test():
             "gh pr comment 12 --body *",
             "gh pr comment 12 --body {a,b}",
             "git branch -D feat",
+            "git status # '\npython scripts/build.py\n#'",
+            "git push",
+            "git push origin",
             "git push --delete origin feat",
             "git push -d origin feat",
             "git push origin :feat",
@@ -122,7 +130,7 @@ def self_test():
         assert run(ok1, **T) == (0, "", "") and run(ok1) == (0, "", "")
         assert "Context is 120k (12%)" in run(w1, **T)[1] and run(w1) == (0, "", "")
         assert F in run(s1)[1] and run(s1)[0] == 0
-        assert run(h1, tool="Read", **T)[0] == 2 and run(h1, tool="Bash", inp={"command": "git push"}, **T)[0] == 0
+        assert run(h1, tool="Read", **T)[0] == 2 and run(h1, tool="Bash", inp={"command": "git push origin feat"}, **T)[0] == 0
         assert run(h1, tool="Read", AI_CONTEXT_HARD="0", **T)[0] == 0
 
         # explicit overrides: pct and absolute (absolute wins)

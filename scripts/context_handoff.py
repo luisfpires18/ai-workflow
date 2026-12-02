@@ -79,7 +79,16 @@ def _git_handoff_ok(args):
                 return False
         return has_msg
     if sub == "push":
-        return all((a in ("-u", "--set-upstream", "-q", "--quiet")) if a.startswith("-") else bool(PUSH_ARG.match(a)) for a in rest)
+        pos = []
+        for a in rest:
+            if a.startswith("-"):
+                if a not in ("-u", "--set-upstream", "-q", "--quiet"):
+                    return False
+            else:
+                if not PUSH_ARG.match(a):
+                    return False
+                pos.append(a)
+        return len(pos) == 2 and ":" not in pos[0]
     if sub == "worktree":
         return len(rest) == 1 and rest[0] in ("list", "prune")
     if sub == "rev-parse":
@@ -139,7 +148,7 @@ def _split_handoff_segments(s):
                 segs.append("".join(cur).strip()); cur = []; i += 2
             elif c in (";", "\n"):
                 segs.append("".join(cur).strip()); cur = []; i += 1
-            elif c in "|`<>$&*?[]{}~!":
+            elif c in "|`<>$&*?[]{}~!#":
                 return None
             else:
                 cur.append(c); i += 1
@@ -157,14 +166,31 @@ def handoff_bash_ok(command):
     return bool(segments) and all(handoff_segment_ok(s) for s in segments)
 
 
+def _repo_root(start):
+    """Walks up from start to find the git repository root (.git dir or file), or None."""
+    cur = os.path.realpath(start)
+    if os.path.isfile(cur):
+        cur = os.path.dirname(cur)
+    while True:
+        if os.path.exists(os.path.join(cur, ".git")):
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
 def _handoff_file_ok(path, cwd=""):
-    """True only for .ai/HANDOFF.md or .ai/STATE.md at the verified repository root cwd."""
+    """True only for .ai/HANDOFF.md or .ai/STATE.md at the actual git repository root."""
     if not path or not isinstance(path, str) or not cwd or not isinstance(cwd, str):
         return False
     raw = path.replace("\\", "/")
     if ".." in [p for p in raw.split("/") if p]:
         return False
-    base = os.path.normcase(os.path.realpath(cwd))
+    root = _repo_root(cwd)
+    if not root:
+        return False
+    base = os.path.normcase(root)
     target = os.path.normcase(os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path)))
     allowed = (os.path.normcase(os.path.join(base, ".ai", "HANDOFF.md")),
                os.path.normcase(os.path.join(base, ".ai", "STATE.md")))
