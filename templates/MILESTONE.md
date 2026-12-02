@@ -7,6 +7,9 @@ Title the Milestone "M<n>: <milestone outcome>". Milestones are never Issues. Fi
 ## Out of scope for this milestone
 - <what waits for a later milestone>
 
+## Providers and budget
+<optional overrides of `asset_provider`, `audio_provider`, `image_provider`, and the owner's approved budget for the milestone, e.g. `budget: {"approved": "2026-12-01", "credits": 50000}`; or "None">
+
 ## Tasks
 Run in this order. A task starts only when its dependency is merged; closed Issues are done.
 1. #<issue> [<PREFIX>-001] <short outcome> (depends on: None)

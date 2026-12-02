@@ -96,6 +96,8 @@ Safety: **official** (vendor or Anthropic, not audited), **reviewed** (read or s
 | ElevenLabs (`sound-effects`, `music`, `text-to-speech`, `setup-api-key`) | Installed, no API key | Keep; set key when needed | [repo](https://github.com/elevenlabs/skills) | Official: MIT. Prompts go to ElevenLabs. |
 | SpriteCook, Game Assets Enhancer, audiogen | Not installed | Skip | Directory, [repo](https://github.com/adamlyttleapps/claude-skill-game-assets-enhancer), [repo](https://github.com/zeveck/audiogen) | Not needed, paid, or unlicensed. |
 
+Audio and image production (`modules/audio.md`, `modules/image.md`) runs through the pinned ai-toolkits `audio-v0.2.0` and `image-v0.2.0`. Checked against those tags: they need no plugin, skill or MCP. The audio toolkit calls ElevenLabs itself with `ELEVENLABS_API_KEY`; images are made in the owner's own tool and imported.
+
 ## Accounts and connectors
 | Name | State | Decision | Link | Notes |
 |---|---|---|---|---|

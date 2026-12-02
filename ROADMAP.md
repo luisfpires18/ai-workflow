@@ -40,6 +40,9 @@ While we brainstorm, ask me about anything you would otherwise guess: names, val
 ## Out of scope for this milestone
 - <what waits for a later milestone>
 
+## Providers and budget
+<optional overrides of `asset_provider`, `audio_provider`, `image_provider`, and the owner's approved budget for the milestone, e.g. `budget: {"approved": "2026-12-01", "credits": 50000}`; or "None">
+
 ## Owner checks at milestone end
 - [ ] <manual check, or "None">
 
@@ -71,6 +74,9 @@ Low | Medium | High
 ### Constraints
 ### Hints
 ### Asset provider
+### Audio provider
+### Image provider
+### Budget
 ### Open questions
 ```
 

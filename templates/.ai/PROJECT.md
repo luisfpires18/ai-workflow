@@ -8,6 +8,10 @@ Roadmap: GitHub Milestones (tasks are Issues in them)
 Task prefix: `<e.g. RTS>` (task Issue titles: `[RTS-001] <outcome>`, numbered in order)
 State file: `.ai/STATE.md`
 asset_provider: <meshy|tripo|polyhaven; or delete the line if the repository has no 3D assets> (a Milestone or an Issue may override it)
+audio_provider: <elevenlabs|lyria for every category, or a map {music: <p>, sfx: <p>, voice: <p>, ambience: <p>}; or delete the line if the repository has no audio> (a Milestone or an Issue may override it, per category; `modules/audio.md`)
+image_provider: <openai|gemini|import; or delete the line if the repository has no 2D art> (a Milestone or an Issue may override it; `modules/image.md`)
+commercial: <true for every Weapons of Order game, also during development; false only for a project never sold> (a missing line counts as true)
+licence_routes: <the owner's account route per provider from ai-toolkits `common/licences.json`, e.g. elevenlabs/api/creator, meshy/pro; set by the owner>
 
 ## Shared workflow modules
 <list from luisfpires18/ai-workflow/modules, e.g. media, lorevolve-canon; or "None">
