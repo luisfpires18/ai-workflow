@@ -135,7 +135,7 @@ body:
     id: budget
     attributes:
       label: Budget
-      description: Optional. The owner's approved spend for this task, e.g. {"approved": "2026-12-01", "credits": 5000} or "eur". No paid call without it or a Milestone budget.
+      description: 'Optional. The owner''s approved spend for this task, e.g. {"approved": "2026-12-01", "credits": 5000} or "eur". No paid call without it or a Milestone budget.'
   - type: textarea
     id: questions
     attributes:
