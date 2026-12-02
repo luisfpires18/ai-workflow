@@ -107,13 +107,27 @@ def summary_prompt(sessions, cfg):
     )
 
 
+PROFILE = Path(__file__).with_name("jarvis-profile.md")  # personal, gitignored
+
+
+def system_prompt():
+    """Jarvis persona plus whatever the owner wrote about themselves, re-read on every call."""
+    base = "You are Jarvis, a concise British butler AI."
+    try:
+        facts = [l.strip() for l in PROFILE.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    except OSError:
+        facts = []
+    # one line: on Windows `claude` is a .cmd shim and cmd.exe cuts arguments at the first newline
+    return base + (" You know your owner well. Facts about him (answer questions about him from these, otherwise use them only when relevant): " + " ".join(facts) if facts else "")
+
+
 def ask_claude(prompt, cfg):
     """One bare `claude -p` call; returns the spoken answer or None on failure."""
     try:
         out = subprocess.run(
             # bare call: no tools, MCP, skills, hooks or settings; ~1k input tokens instead of ~74k
             [shutil.which("claude") or "claude", "-p", "--model", cfg["listen"].get("summary_model", "haiku"), "--tools", "", "--strict-mcp-config",
-             "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence", "--system-prompt", "You are Jarvis, a concise British butler AI."],
+             "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence", "--system-prompt", system_prompt()],
             input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=90,
             cwd=tempfile.gettempdir(),  # real folder outside any repo (Store Python virtualizes LOCALAPPDATA), so no project CLAUDE.md shapes the answer
         )

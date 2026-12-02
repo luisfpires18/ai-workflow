@@ -2,3 +2,6 @@
 .ai/gate-*.sh
 __pycache__/
 .claude/mods-logs/
+
+# Jarvis owner profile (personal)
+scripts/jarvis-profile.md
