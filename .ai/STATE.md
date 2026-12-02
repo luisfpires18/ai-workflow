@@ -3,8 +3,8 @@
 Updated 2026-12-02.
 
 ## Done
-- Token & cache-read reduction: `context-hook.py` now caps by absolute tokens (`110k` task / `140k` interactive / `180k` hard brake on non-handoff tools); orchestrators (`milestone-loop.py`, master) moved from `opus` to `sonnet`; deduplicated `taste-skill`/`impeccable` in `presets/web/.claude/settings.json`; documented 2-PC `--scope project` (`.mcp.json`) and repo `.claude/skills/` scoping in `SETUP.md` and `presets/README.md`.
-- Audit & token cleanup: deduplicated and compacted `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/`, `templates/`, `SETUP.md`, `SKILLS.md`, `README.md`, `ROADMAP.md`, `CHATGPT-PROJECT.md`; lazy-loaded `REVIEW.md` in `templates/CLAUDE.md`; filtered `review.sh` modules to `.ai/PROJECT.md`; synced `.ai/checks.sh` with Jarvis tests; removed untracked `lefthook.yml` boilerplate.
+- #87 (AIW-072, PR #92): validated `agy 1.5.22 --mode accept-edits --sandbox` in disposable repos; **NO-GO** for headless file editing (does not enforce workspace boundary on Windows — modified sibling `../outside.txt`), so `agy` stays read-only (`--mode plan`) with `agy usage` TSV parsing and `useG1Credits` guard.
+- #86 (AIW-071, PR #90) & PR #91: workflow token cleanup (-26.9%), hardened `context-hook.py` (110k/140k/180k + strict handoff allowlist), Sonnet orchestrator, declared-only module filtering in `review.sh`, deduplicated `presets/web`, `main` canonical default branch + `publish-templates` green on `main`.
 - #83: Jarvis voice hook, listener, and summary (`scripts/jarvis-*.py`).
 - #84 (AIW-069): `modules/image.md`, updated `modules/audio.md` (`audio-v0.2.0`/`image-v0.2.0`), provider & budget fields in templates.
 - #77 (AIW-066), #75 (AIW-068), #72, #80: pinned `Tools/.<kit>-toolkit/` paths, provider-neutral 3D flow, `agent-model-hook.py` (`general-purpose` + `Plan`).
