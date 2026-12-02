@@ -181,9 +181,33 @@ def handoff_segment_ok(seg):
     return False
 
 
+def _has_unquoted_expansion(s):
+    """True if s has unclosed quotes or unquoted glob/brace/tilde/history chars (* ? [ ] { } ~ !)."""
+    q, i = None, 0
+    while i < len(s):
+        c = s[i]
+        if q == "'":
+            if c == "'":
+                q = None
+        elif q == '"':
+            if c == "\\" and i + 1 < len(s):
+                i += 1
+            elif c == '"':
+                q = None
+        else:
+            if c == "\\" and i + 1 < len(s):
+                i += 1
+            elif c in ("'", '"'):
+                q = c
+            elif c in "*?[]{}~!":
+                return True
+        i += 1
+    return q is not None
+
+
 def handoff_bash_ok(command):
     """True if every && / ; / newline segment is a safe handoff command with no pipes/redirects/expansions."""
-    if not command or not isinstance(command, str) or UNSAFE_SHELL.search(command):
+    if not command or not isinstance(command, str) or UNSAFE_SHELL.search(command) or _has_unquoted_expansion(command):
         return False
     segments = [s.strip() for s in re.split(r"&&|;|\n", command) if s.strip()]
     return bool(segments) and all(handoff_segment_ok(s) for s in segments)

@@ -41,9 +41,9 @@ def self_test():
         # Handoff Bash allowlist vs bypass attempts
         for ok_cmd in (
             "git status",
-            "git add -A && git commit -m 'wip' && git push -u origin feat",
+            "git add -A && git commit -m 'wip [AIW-071]' && git push -u origin feat",
             "git worktree list && git worktree prune",
-            "gh pr comment 12 --body 'handoff'",
+            "gh pr comment 12 --body 'handoff (done?)'",
             "gh api -X PATCH repos/o/r/milestones/1 -f description=x",
             "gh api --method=PATCH repos/o/r/milestones/4 --raw-field description=ok",
             "bash .ai/tmp/session.sh release claude-20261202-1200",
@@ -62,6 +62,11 @@ def self_test():
             "git diff --ext-diff",
             "git add -p src/a.ts",
             "git commit -e",
+            "git commit -m *",
+            "git add *.py",
+            "git add ~",
+            "gh pr comment 12 --body *",
+            "gh pr comment 12 --body {a,b}",
             "git branch -D feat",
             "git push --delete origin feat",
             "git push -d origin feat",
