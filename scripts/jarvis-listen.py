@@ -114,7 +114,9 @@ def build_summary(cfg):
         return lc["nothing_line"]
     try:
         out = subprocess.run(
-            ["claude", "-p", "--model", lc.get("summary_model", "haiku")],
+            # bare call: no tools, MCP, skills, hooks or settings; ~1k input tokens instead of ~74k
+            ["claude", "-p", "--model", lc.get("summary_model", "haiku"), "--tools", "", "--strict-mcp-config",
+             "--disable-slash-commands", "--setting-sources", "", "--system-prompt", "You are Jarvis, a concise British butler AI."],
             input=summary_prompt(sessions, cfg), capture_output=True, text=True, encoding="utf-8", timeout=90,
             cwd=hook.CACHE,  # outside any repo, so no project CLAUDE.md shapes the answer
         )
