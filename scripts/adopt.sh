@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Adds the shared workflow files to a repository on a new branch and opens a draft PR.
-# Usage: adopt.sh <owner/repo> <preset>     preset: unity | godot | unreal | rpgmaker | web | none
+# Usage: adopt.sh <owner/repo> <preset> [overlays]
+#   preset: base | unity | godot | unreal | rpgmaker | web | none
+#   overlays: optional comma-separated list (azure,cloudflare,lorevolve,claude-docs,pixijs)
 # Existing files are never overwritten; the PR lists what was skipped so it can be merged by hand.
 set -euo pipefail
 
-REPO=${1:?usage: adopt.sh <owner/repo> <preset>}
-PRESET=${2:?usage: adopt.sh <owner/repo> <preset>}
+REPO=${1:?usage: adopt.sh <owner/repo> <preset> [overlays]}
+PRESET=${2:?usage: adopt.sh <owner/repo> <preset> [overlays]}
+OVERLAYS=${3:-}
 here=$(cd "$(dirname "$0")/.." && pwd)
 [ "$PRESET" = none ] || [ -d "$here/presets/$PRESET" ] || { echo "unknown preset $PRESET" >&2; exit 2; }
 
@@ -38,24 +41,8 @@ case "$PRESET" in
     ;;
 esac
 if [ "$PRESET" != none ]; then
-  preset_settings="$here/presets/$PRESET/.claude/settings.json"
-  if [ -e .claude/settings.json ]; then
-    # Merge: mandatory plugins (true in the preset) are always forced on; other preset entries only fill gaps.
-    python - "$preset_settings" .claude/settings.json <<'PY'
-import json, sys
-preset, target = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
-plugins = target.setdefault("enabledPlugins", {})
-for name, on in preset["enabledPlugins"].items():
-    if on or name not in plugins:
-        plugins[name] = on
-with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
-    json.dump(target, f, indent=2)
-    f.write(chr(10))
-PY
-    added+=(".claude/settings.json: merged $PRESET preset")
-  else
-    place "$preset_settings" .claude/settings.json
-  fi
+  python "$here/scripts/preset_apply.py" --preset "$PRESET" --overlays "$OVERLAYS" --repo .
+  added+=(".claude/settings.json, .mcp.json & tools_loading.md: applied $PRESET preset${OVERLAYS:+ (+$OVERLAYS)}")
 fi
 for entry in .ai/tmp/ '.ai/gate-*.sh'; do
   grep -qxF "$entry" .gitignore 2>/dev/null || { echo "$entry" >> .gitignore; added+=(".gitignore: $entry"); }

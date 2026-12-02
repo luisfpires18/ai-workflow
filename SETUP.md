@@ -7,13 +7,14 @@ Run in order; check first and skip anything present. Routine installs below are 
 1. **Basics:** check `gh auth status`, `node -v`, `python --version`, `ffmpeg -version`, `codex --version`, `agy --version`, `claude --version`; install missing ("Tools"). Ask owner to complete browser logins (`gh auth login`, `codex login`, first `agy` run).
 2. **Repo:** `gh repo clone luisfpires18/ai-workflow` into a temporary folder.
 3. **Plugins:** diff `claude plugin marketplace list` and `claude plugin list` against "Plugins"; add missing marketplaces and plugins.
-4. **Standalone skills:** skip if `~/.claude/skills/<name>` exists; else install via `npx skills add`, GitHub clone, or copy from `skills/`.
-5. **MCP servers:** diff `claude mcp list` against "MCP servers". Add `unity-mcp`, `godot-playtest`, and `blender` only if installed on this PC (report skipped).
-6. **Hooks & mods:** configure "Mandatory tools", then "Mods".
-7. **Keys:** never invent or type API keys. List missing keys (Meshy, ElevenLabs) for the owner and flag any plaintext key in config files (e.g. `~/.codex/config.toml`).
-8. **Codex config:** create `~/.codex/config.toml` if missing.
-9. **Memory:** per-PC only; do not migrate (durable rules live in `OWNER.md` and `WORKFLOW.md`).
-10. **Verify:** rerun `claude plugin list`, `claude mcp list`, `ls ~/.claude/skills`; report installed, existing, skipped (+ reason), and owner steps.
+4. **Standalone skills & skill packs:** install universal skills (`code-audit`, `stop-slop`, `tech-debt-audit`) in `~/.claude/skills/`, install domain skills once, then run `python scripts/build_skill_packs.py` to move domain skills into `~/.claude/skill-packs/` (`lp-skill-packs` marketplace, default `false` in `~/.claude/settings.json`).
+5. **MCP servers:** keep only `github` in `~/.claude.json` user scope. Portable MCPs (`blender`, `meshy-mcp-server`, `tripo`, `elevenlabs`, `azure`) live in each repo's `.mcp.json` (synced via `scripts/preset_apply.py` / `scripts/sync-preset.sh`). Add `unity-mcp`, `godot`, `godot-playtest`, and `unreal-mcp` with `--scope local` inside the matching repo only.
+6. **User defaults & visibility:** keep only Core plugins `true` in `~/.claude/settings.json` (all domain plugins and skill packs `false`). Run `python scripts/tools_loading.py --repo <path> --write --audit` to generate `tools_loading.md` and confirm zero scope leaks.
+7. **Hooks & mods:** configure "Mandatory tools", then "Mods".
+8. **Keys:** never invent or type API keys. Set `MESHY_API_KEY` and `ELEVENLABS_API_KEY` as Windows User env vars (`[Environment]::SetEnvironmentVariable(...)`) so repo `.mcp.json` files reference `${MESHY_API_KEY}` / `${ELEVENLABS_API_KEY}` with zero plaintext keys. Flag any plaintext key in config files (e.g. `~/.codex/config.toml`).
+9. **Codex config:** create `~/.codex/config.toml` if missing (do not put project MCPs like `cloudflare` or `meshy-mcp-server` globally in Codex).
+10. **Memory:** per-PC only; do not migrate (durable rules live in `OWNER.md` and `WORKFLOW.md`).
+11. **Verify:** rerun `claude plugin list`, `claude mcp list`, `python scripts/tools_loading.py --repo . --audit`; report installed, existing, skipped (+ reason), and owner steps.
 
 ## Paths
 | Item | Path |

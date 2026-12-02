@@ -1,0 +1,6 @@
+{
+  "disableClaudeAiConnectors": false,
+  "allowConnectorUrls": [
+    "https://api.anthropic.com/v1/pages/mcp*"
+  ]
+}

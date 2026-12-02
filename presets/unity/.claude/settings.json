@@ -8,6 +8,11 @@
     "disciplines@awesome-gamedev-agent-skills": true,
     "workflows@awesome-gamedev-agent-skills": true,
     "router@awesome-gamedev-agent-skills": true,
+    "tripo-studio-mcp@tripo-studio": true,
+    "game-skills@lp-skill-packs": true,
+    "godot-skills@lp-skill-packs": false,
+    "frontend-skills@lp-skill-packs": false,
+    "pixijs-skills@lp-skill-packs": false,
     "taste-skill@local-desktop-app-uploads": false,
     "impeccable@local-desktop-app-uploads": false,
     "taste-skill@taste-skill": false,
@@ -29,6 +34,19 @@
     "unity-perf@anthropic-plugin-directory": true,
     "unity@anthropic-plugin-directory": true,
     "unreal-engine-skills@anthropic-plugin-directory": false,
-    "unreal-engine-skills-for-claude-code@claude-plugins-official": false
-  }
+    "unreal-engine-skills-for-claude-code@claude-plugins-official": false,
+    "microsoft-docs@claude-plugins-official": false,
+    "context7@context7-marketplace": false
+  },
+  "deniedMcpServers": [
+    { "serverUrl": "https://gmailmcp.googleapis.com/*" },
+    { "serverUrl": "https://drivemcp.googleapis.com/*" },
+    { "serverUrl": "https://calendarmcp.googleapis.com/*" },
+    { "serverUrl": "https://mcp.notion.com/*" },
+    { "serverUrl": "https://mcp.miro.com*" },
+    { "serverUrl": "https://mcp.figma.com/*" },
+    { "serverUrl": "https://mcp.cloudflare.com/*" },
+    { "serverUrl": "https://bindings.mcp.cloudflare.com/*" },
+    { "serverUrl": "https://api.anthropic.com/v1/pages/mcp*" }
+  ]
 }

@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "web-engines@awesome-gamedev-agent-skills": true,
+    "pixijs-skills@lp-skill-packs": true
+  }
+}

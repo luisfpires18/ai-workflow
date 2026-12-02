@@ -1,0 +1,17 @@
+{
+  "enabledPlugins": {
+    "microsoft-docs@claude-plugins-official": true
+  },
+  "mcpServers": {
+    "azure": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@azure/mcp@latest",
+        "server",
+        "start"
+      ]
+    }
+  }
+}
