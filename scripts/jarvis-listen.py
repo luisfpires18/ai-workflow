@@ -101,7 +101,9 @@ def summary_prompt(sessions, cfg):
     return (
         "You are Jarvis, a British butler AI. Say what is being worked on right now, one short spoken sentence "
         "per project, in the form 'At <project>, we are <doing what>.' Plain words, no markdown, no lists, "
-        "no file names or branch names unless they are the point, under 60 words total.\n\n" + "\n\n".join(blocks)
+        "no file names or branch names unless they are the point, under 60 words total. Never say issue, pull "
+        "request, milestone or round numbers or codes (like 508, M10, WA03): name the work itself in words, "
+        "e.g. 'reviewing the plan for the hall models'.\n\n" + "\n\n".join(blocks)
     )
 
 
