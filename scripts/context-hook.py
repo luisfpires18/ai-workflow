@@ -93,7 +93,7 @@ def handoff_segment_ok(seg):
     cmd = os.path.basename(args[0]).lower()
     if cmd == "git":
         i = 1
-        while i < len(args) and args[i] in ("-C", "-c"):
+        while i < len(args) and args[i] == "-C":
             i += 2
         return i < len(args) and args[i] in GIT_HANDOFF
     if cmd == "gh":
@@ -230,7 +230,10 @@ def test():
         "python -c 'open(\"src/a.ts\",\"w\").write(\"x\")'",
         "cat src/a.ts",
         "git status && python scripts/build.py",
+        "git status || python scripts/build.py",
         "git status & python scripts/build.py",
+        "(python scripts/build.py)",
+        "git -c core.pager=python status",
         "git status | cat",
         "echo x > src/a.ts",
         "git commit -m \"$(cat src/a.ts)\"",
