@@ -137,6 +137,8 @@ def listen():
             cfg = config()  # pick up jarvis.json edits without a restart
             try:
                 say(cfg["listen"]["ack_line"], cfg)
+                time.sleep(0.2)  # let the speaker's tail fade
+                drain(stream)  # the mic buffered "Yes, sir?" while it played; never transcribe Jarvis himself
                 pcm = record_until_silence(stream, np, speech_gate(ambient))
                 question = transcribe(pcm) if pcm else ""
                 log(f"heard: {question!r}")
@@ -147,8 +149,13 @@ def listen():
             except Exception as e:  # keep listening whatever one round does
                 log(f"error: {e!r}")
             model.reset()
-            while stream.read_available >= CHUNK:  # drop audio captured while Jarvis spoke
-                stream.read(CHUNK)
+            drain(stream)  # drop audio captured while Jarvis answered
+
+
+def drain(stream):
+    """Discard every chunk the input stream buffered so far."""
+    while stream.read_available >= CHUNK:
+        stream.read(CHUNK)
 
 
 # ---- self-check ------------------------------------------------------------
@@ -160,6 +167,20 @@ def test():
     assert wants_state("what are we doing", cfg)
     assert not wants_state("tell me a joke", cfg)
     assert speech_gate(10) == 40.0 and speech_gate(100) == 250.0
+
+    class FakeStream:  # drain() must empty the buffer, so the question excludes the acknowledgment
+        def __init__(self, chunks):
+            self.chunks = chunks
+
+        @property
+        def read_available(self):
+            return self.chunks * CHUNK
+
+        def read(self, n):
+            self.chunks -= 1
+    s = FakeStream(5)
+    drain(s)
+    assert s.read_available == 0
     print("ok")
 
 
