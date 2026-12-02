@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Strict handoff tool allowlist used by scripts/context-hook.py at the hard context cap."""
-import re, shlex
+import os, re, shlex
 
-HANDOFF_FILES = (".ai/handoff.md", ".ai/state.md")
-UNSAFE_SHELL = re.compile(r"[|`<>$]|(?<!&)&(?!&)")
+HANDOFF_NAMES = {"handoff.md", "state.md"}
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/@-]+$")
 PUSH_ARG = re.compile(r"^[A-Za-z0-9._/-]+(?::[A-Za-z0-9._/-]+)?$")
 MILESTONE_ENDPOINT = re.compile(r"^repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/milestones/\d+$")
@@ -113,44 +112,72 @@ def handoff_segment_ok(seg):
     return False
 
 
-def _has_unquoted_expansion(s):
-    """True if s has unclosed quotes or unquoted glob/brace/tilde/history chars (* ? [ ] { } ~ !)."""
-    q, i = None, 0
-    while i < len(s):
+def _split_handoff_segments(s):
+    """Quote-aware splitter on unquoted &&, ;, or newline; returns None on unsafe operators/expansions."""
+    segs, cur, q, i, n = [], [], None, 0, len(s)
+    while i < n:
         c = s[i]
         if q == "'":
+            cur.append(c)
             if c == "'":
                 q = None
+            i += 1
         elif q == '"':
-            if c == "\\" and i + 1 < len(s):
-                i += 1
-            elif c == '"':
+            if c in ("$", "`"):
+                return None
+            if c == "\\" and i + 1 < n:
+                cur.append(s[i:i + 2]); i += 2; continue
+            cur.append(c)
+            if c == '"':
                 q = None
+            i += 1
         else:
-            if c == "\\" and i + 1 < len(s):
-                i += 1
-            elif c in ("'", '"'):
-                q = c
-            elif c in "*?[]{}~!":
-                return True
-        i += 1
-    return q is not None
+            if c == "\\" and i + 1 < n:
+                cur.append(s[i:i + 2]); i += 2; continue
+            if c in ("'", '"'):
+                q = c; cur.append(c); i += 1
+            elif c == "&" and i + 1 < n and s[i + 1] == "&":
+                segs.append("".join(cur).strip()); cur = []; i += 2
+            elif c in (";", "\n"):
+                segs.append("".join(cur).strip()); cur = []; i += 1
+            elif c in "|`<>$&*?[]{}~!":
+                return None
+            else:
+                cur.append(c); i += 1
+    if q is not None:
+        return None
+    segs.append("".join(cur).strip())
+    return [x for x in segs if x]
 
 
 def handoff_bash_ok(command):
-    """True if every && / ; / newline segment is a safe handoff command with no pipes/redirects/expansions."""
-    if not command or not isinstance(command, str) or UNSAFE_SHELL.search(command) or _has_unquoted_expansion(command):
+    """True if every unquoted segment is a safe handoff command (multiline quoted bodies allowed)."""
+    if not command or not isinstance(command, str):
         return False
-    segments = [s.strip() for s in re.split(r"&&|;|\n", command) if s.strip()]
+    segments = _split_handoff_segments(command)
     return bool(segments) and all(handoff_segment_ok(s) for s in segments)
 
 
-def allows_handoff(tool, inp):
+def _handoff_file_ok(path, cwd=""):
+    """True only for .ai/HANDOFF.md or .ai/STATE.md inside the active repository (no suffix or .. bypass)."""
+    if not path or not isinstance(path, str):
+        return False
+    raw = path.replace("\\", "/")
+    parts = [p for p in raw.split("/") if p and p != "."]
+    if ".." in parts or len(parts) < 2 or parts[-2].lower() != ".ai" or parts[-1].lower() not in HANDOFF_NAMES:
+        return False
+    if cwd:
+        base = os.path.normcase(os.path.realpath(cwd))
+        target = os.path.normcase(os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path)))
+        return target in (os.path.join(base, ".ai", "handoff.md"), os.path.join(base, ".ai", "state.md"))
+    return True
+
+
+def allows_handoff(tool, inp, cwd=""):
     if not isinstance(inp, dict):
         return False
     if tool == "Bash":
         return handoff_bash_ok(inp.get("command", ""))
     if tool in ("Write", "Edit", "MultiEdit"):
-        p = (inp.get("file_path") or "").replace("\\", "/").lower()
-        return any(p.endswith(h) for h in HANDOFF_FILES)
+        return _handoff_file_ok(inp.get("file_path", ""), cwd)
     return False

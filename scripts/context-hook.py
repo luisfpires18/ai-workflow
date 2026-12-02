@@ -88,7 +88,7 @@ def decide(data, env):
     k, pct, event = round(n / 1000), round(100 * n / w), data.get("hook_event_name", "")
     is_task = env.get("AI_ROLE") == "task"
 
-    if hard > 0 and n >= hard and event == "PreToolUse" and not allows_handoff(data.get("tool_name", ""), data.get("tool_input")):
+    if hard > 0 and n >= hard and event == "PreToolUse" and not allows_handoff(data.get("tool_name", ""), data.get("tool_input"), data.get("cwd", "")):
         if is_task:
             err = (f"Context is {k}k ({pct}%), past the {round(hard / 1000)}k cap. Only handoff actions "
                    "(git status/add/commit/push, gh pr/issue comment, .ai/HANDOFF.md, .ai/STATE.md, session.sh release) "

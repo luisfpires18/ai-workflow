@@ -22,8 +22,11 @@ def self_test():
                 f.write(json.dumps({"type": "user", "message": {"content": "hi"}}) + "\n")
             return p
 
-        def run(path, event="PreToolUse", tool="Read", inp=None, **env):
-            return ch.decide({"transcript_path": path, "hook_event_name": event, "tool_name": tool, "tool_input": inp or {}}, env)
+        def run(path, event="PreToolUse", tool="Read", inp=None, cwd="", **env):
+            payload = {"transcript_path": path, "hook_event_name": event, "tool_name": tool, "tool_input": inp or {}}
+            if cwd:
+                payload["cwd"] = cwd
+            return ch.decide(payload, env)
 
         T, F = {"AI_ROLE": "task"}, "Continue fresh"
         # 200k window: warn 60k, stop 70k, hard 100k
@@ -36,6 +39,10 @@ def self_test():
         assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"})[0] == 2
         assert run(b2, tool="Write", inp={"file_path": "repo/.ai/HANDOFF.md"})[0] == 0
         assert run(b2, tool="Edit", inp={"file_path": "repo/.ai/STATE.md"})[0] == 0
+        assert run(b2, tool="Write", inp={"file_path": "backup.ai/STATE.md"})[0] == 2
+        assert run(b2, tool="Write", inp={"file_path": "../other/.ai/STATE.md"})[0] == 2
+        assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "STATE.md")}, cwd=d)[0] == 0
+        assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, "sub", ".ai", "STATE.md")}, cwd=d)[0] == 2
         assert run(b2, event="UserPromptSubmit")[0] == 0  # never blocks prompt so /compact works
 
         # Handoff Bash allowlist vs bypass attempts
@@ -43,8 +50,8 @@ def self_test():
             "git status",
             "git add -A && git commit -m 'wip [AIW-071]' && git push -u origin feat",
             "git worktree list && git worktree prune",
-            "gh pr comment 12 --body 'handoff (done?)'",
-            "gh api -X PATCH repos/o/r/milestones/1 -f description=x",
+            "gh pr comment 12 --body 'Done:\n- step 1\nLeft:\n- step 2'",
+            "gh api -X PATCH repos/o/r/milestones/1 -f \"description=## Run log\n- #1 done\"",
             "gh api --method=PATCH repos/o/r/milestones/4 --raw-field description=ok",
             "bash .ai/tmp/session.sh release claude-20261202-1200",
         ):

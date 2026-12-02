@@ -116,12 +116,18 @@ mkdir -p "$dir/modules"
 for f in WORKFLOW.md REVIEW.md OWNER.md; do
   gh api "repos/$SHARED/contents/$f" -H "Accept: application/vnd.github.raw" > "$dir/$f"
 done
-# Fetch only modules listed in .ai/PROJECT.md "Shared workflow modules" to avoid wasting reviewer tokens.
-mod_section=$(sed -n '/^## Shared workflow modules/,/^## /p' .ai/PROJECT.md | sed '1d;$ { /^## /d; }')
-if [ -n "$mod_section" ]; then
+# Fetch only modules explicitly declared in .ai/PROJECT.md "Shared workflow modules" (ignores words in descriptions).
+mod_names=$(sed -n '/^## Shared workflow modules/,/^## /p' .ai/PROJECT.md | sed '1d;$ { /^## /d; }' | tr -d '\r' | while IFS= read -r line; do
+  line=${line#"${line%%[![:space:]]*}"}
+  [ -z "$line" ] && continue
+  case "$line" in
+    -*) line=${line#-}; line=${line#"${line%%[![:space:]]*}"}; line=${line%%:*}; line=${line%% *}; printf '%s\n' "${line//\`/}" ;;
+    *) printf '%s\n' "$line" | tr ',' '\n' | sed 's/`//g; s/^[[:space:]]*//; s/[[:space:]]*$//' ;;
+  esac
+done)
+if [ -n "$mod_names" ]; then
   for m in $(gh api "repos/$SHARED/contents/modules" -q '.[].name' | tr -d '\r'); do
-    mod=${m%.md}
-    if printf '%s\n' "$mod_section" | grep -qE "(^|[^A-Za-z0-9_-])$mod([^A-Za-z0-9_-]|$)"; then
+    if printf '%s\n' "$mod_names" | grep -qxF "${m%.md}"; then
       gh api "repos/$SHARED/contents/modules/$m" -H "Accept: application/vnd.github.raw" > "$dir/modules/$m"
     fi
   done

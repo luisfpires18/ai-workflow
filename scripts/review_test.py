@@ -34,7 +34,7 @@ case "$1" in
               *) cat "$STUB_FIXTURE" ;;
             esac ;;
     esac ;;
-  api) case "$2" in */modules) echo media.md ;; *) echo "# stub $2" ;; esac ;;
+  api) case "$2" in */modules) printf 'blender.md\nmedia.md\n' ;; *) echo "# stub $2" ;; esac ;;
   release) exit 1 ;;
   *) exit 1 ;;
 esac
@@ -123,7 +123,7 @@ class Result:
 
 
 def run_case(phase="plan", done=0, codex="accept", agy="accept", env_extra=None, settings=None, agy_mode="explicit",
-             stale=None, real=False, keep=False):
+             stale=None, real=False, keep=False, project_md="# p\n"):
     """Runs review.sh in a fresh temporary repository and returns what happened."""
     tmp = Path(tempfile.mkdtemp(prefix="reviewtest"))
     r = Result()
@@ -149,7 +149,7 @@ def run_case(phase="plan", done=0, codex="accept", agy="accept", env_extra=None,
         repo.mkdir()
         git(repo, "init", "-q", "-b", "main")
         (repo / ".ai").mkdir()
-        (repo / ".ai" / "PROJECT.md").write_text("# p\n", encoding="utf-8")
+        (repo / ".ai" / "PROJECT.md").write_text(project_md, encoding="utf-8")
         (repo / ".gitignore").write_text(".ai/tmp/\n", encoding="utf-8")
         for name in ("review.sh", "review-gemini.sh"):
             (repo / "scripts").mkdir(exist_ok=True)
@@ -298,6 +298,9 @@ def test_cases():
     # 15a. a stale registered entry is pruned by a review run
     r = run_case(stale="entry")
     assert r.rc == 0 and "prunable" in r.worktree_before, r.worktree_before
+    # 15d. module filtering fetches only declared modules, not names mentioned in descriptions
+    r = run_case(project_md="# p\n## Shared workflow modules\n- `blender`: see media docs for captures\n")
+    assert r.rc == 0 and ".ai/tmp/review/modules/blender.md" in r.read("agy_prompt_1") and "modules/media.md" not in r.read("agy_prompt_1")
     close_out_test()
 
 
