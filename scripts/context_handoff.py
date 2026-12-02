@@ -169,7 +169,7 @@ def _handoff_file_ok(path, cwd=""):
     if cwd:
         base = os.path.normcase(os.path.realpath(cwd))
         target = os.path.normcase(os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path)))
-        return target in (os.path.join(base, ".ai", "handoff.md"), os.path.join(base, ".ai", "state.md"))
+        return os.path.dirname(target) == os.path.join(base, ".ai") and os.path.basename(target).lower() in HANDOFF_NAMES
     return True
 
 
