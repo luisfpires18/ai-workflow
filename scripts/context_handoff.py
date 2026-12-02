@@ -2,7 +2,6 @@
 """Strict handoff tool allowlist used by scripts/context-hook.py at the hard context cap."""
 import os, re, shlex
 
-HANDOFF_NAMES = {"handoff.md", "state.md"}
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/@-]+$")
 PUSH_ARG = re.compile(r"^[A-Za-z0-9._/-]+(?::[A-Za-z0-9._/-]+)?$")
 MILESTONE_ENDPOINT = re.compile(r"^repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/milestones/\d+$")
@@ -159,18 +158,17 @@ def handoff_bash_ok(command):
 
 
 def _handoff_file_ok(path, cwd=""):
-    """True only for .ai/HANDOFF.md or .ai/STATE.md inside the active repository (no suffix or .. bypass)."""
-    if not path or not isinstance(path, str):
+    """True only for .ai/HANDOFF.md or .ai/STATE.md at the verified repository root cwd."""
+    if not path or not isinstance(path, str) or not cwd or not isinstance(cwd, str):
         return False
     raw = path.replace("\\", "/")
-    parts = [p for p in raw.split("/") if p and p != "."]
-    if ".." in parts or len(parts) < 2 or parts[-2].lower() != ".ai" or parts[-1].lower() not in HANDOFF_NAMES:
+    if ".." in [p for p in raw.split("/") if p]:
         return False
-    if cwd:
-        base = os.path.normcase(os.path.realpath(cwd))
-        target = os.path.normcase(os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path)))
-        return os.path.dirname(target) == os.path.join(base, ".ai") and os.path.basename(target).lower() in HANDOFF_NAMES
-    return True
+    base = os.path.normcase(os.path.realpath(cwd))
+    target = os.path.normcase(os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path)))
+    allowed = (os.path.normcase(os.path.join(base, ".ai", "HANDOFF.md")),
+               os.path.normcase(os.path.join(base, ".ai", "STATE.md")))
+    return target in allowed
 
 
 def allows_handoff(tool, inp, cwd=""):

@@ -36,13 +36,16 @@ def self_test():
         assert "Context is 66k (33%). Commit and push WIP" in run(w2, "UserPromptSubmit", **T)[1]
         assert run(w2) == (0, "", "")
         assert F in run(s2)[1] and run(s2)[0] == 0
-        assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"})[0] == 2
-        assert run(b2, tool="Write", inp={"file_path": "repo/.ai/HANDOFF.md"})[0] == 0
-        assert run(b2, tool="Edit", inp={"file_path": "repo/.ai/STATE.md"})[0] == 0
-        assert run(b2, tool="Write", inp={"file_path": "backup.ai/STATE.md"})[0] == 2
-        assert run(b2, tool="Write", inp={"file_path": "../other/.ai/STATE.md"})[0] == 2
+        assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"}, cwd=d)[0] == 2
+        assert run(b2, tool="Write", inp={"file_path": ".ai/HANDOFF.md"}, cwd=d)[0] == 0
         assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "STATE.md")}, cwd=d)[0] == 0
+        assert run(b2, tool="Write", inp={"file_path": ".ai/HANDOFF.md"})[0] == 2  # missing cwd fails closed
+        assert run(b2, tool="Write", inp={"file_path": "repo/.ai/HANDOFF.md"})[0] == 2  # missing cwd + nested
+        assert run(b2, tool="Write", inp={"file_path": "backup.ai/STATE.md"}, cwd=d)[0] == 2
+        assert run(b2, tool="Write", inp={"file_path": "../other/.ai/STATE.md"}, cwd=d)[0] == 2
         assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, "sub", ".ai", "STATE.md")}, cwd=d)[0] == 2
+        if os.path.normcase("STATE.md") != os.path.normcase("state.md"):
+            assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "state.md")}, cwd=d)[0] == 2
         assert run(b2, event="UserPromptSubmit")[0] == 0  # never blocks prompt so /compact works
 
         # Handoff Bash allowlist vs bypass attempts
