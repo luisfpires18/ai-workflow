@@ -99,6 +99,36 @@ def main():
         pass  # a voice alert must never break a session
 
 
+HOOK_EVENTS = [("Notification", ".*"), ("PreToolUse", "AskUserQuestion"), ("Stop", ".*"), ("StopFailure", ".*")]
+
+
+def install():
+    """Per-PC setup: add the hooks to ~/.claude/settings.json and the listener to Windows startup. Safe to rerun."""
+    script = Path(__file__).resolve().as_posix()
+    cmd = f'python "{script}"'
+    settings = Path.home() / ".claude" / "settings.json"
+    data = json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else {}
+    hooks = data.setdefault("hooks", {})
+    for event, matcher in HOOK_EVENTS:
+        entries = hooks.setdefault(event, [])
+        # drop old Jarvis entries (e.g. from another clone path), then add this one
+        for e in entries:
+            e["hooks"] = [h for h in e.get("hooks", []) if "jarvis-hook.py" not in h.get("command", "")]
+        entries[:] = [e for e in entries if e["hooks"]]
+        entries.append({"matcher": matcher, "hooks": [{"type": "command", "command": cmd, "timeout": 10}]})
+    if settings.exists():
+        settings.with_suffix(".json.pre-jarvis").write_text(settings.read_text(encoding="utf-8"), encoding="utf-8")
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(f"hooks: {settings}")
+    startup = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/jarvis-listen.cmd"
+    listener = Path(__file__).with_name("jarvis-listen.py").resolve().as_posix()
+    startup.write_text(f'@echo off\r\nstart "" /min pythonw "{listener}"\r\n', encoding="utf-8")
+    print(f"startup: {startup}")
+    if not os.environ.get("ELEVENLABS_API_KEY"):
+        print("missing: ELEVENLABS_API_KEY user environment variable")
+
+
 def test():
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     cfg["events"]["permission"]["enabled"] = True
@@ -118,6 +148,8 @@ def test():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--test"]:
         test()
+    elif sys.argv[1:2] == ["--install"]:
+        install()
     elif sys.argv[1:2] == ["--speak"]:
         speak(sys.argv[2])
     else:

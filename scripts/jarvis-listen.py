@@ -236,6 +236,8 @@ def listen():
     from openwakeword.model import Model
 
     cfg = config()
+    import openwakeword.utils
+    openwakeword.utils.download_models(["hey_jarvis"])  # no-op once present; a fresh PC has no model yet
     model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
     log("listening")
     ambient = 50.0
