@@ -9,8 +9,8 @@ burn cache-read quota):
 - Interactive / master: fresh-session hint at min(140k, 35% of window).
 - Hard brake (PreToolUse only): blocks non-handoff tools at min(180k, 50% of window), allowing only
   writes to .ai/HANDOFF.md or .ai/STATE.md and safe handoff Bash commands (git status/diff/add/
-  commit/push/worktree, gh pr/issue comment/view, gh api milestones PATCH, session.sh release) so
-  handoff always succeeds without bypassing the cap.
+  commit/push/worktree list|prune, gh pr/issue comment|view, gh api milestone PATCH, session.sh
+  release) so handoff always succeeds without bypassing the cap.
 Overrides: AI_CONTEXT_WARN, AI_CONTEXT_STOP, AI_CONTEXT_HARD (0 disables hard block),
 AI_CONTEXT_WARN_PCT, AI_CONTEXT_STOP_PCT, AI_CONTEXT_HARD_PCT, AI_CONTEXT_WINDOW. Fail open.
 Self-check: python scripts/context-hook.py --test
@@ -22,7 +22,7 @@ DEFAULTS = {"AI_CONTEXT_WARN": (110000, 30), "AI_CONTEXT_STOP": (140000, 35), "A
 HANDOFF_FILES = (".ai/handoff.md", ".ai/state.md")
 UNSAFE_SHELL = re.compile(r"[|`<>]|\$\(|(?<!&)&(?!&)")
 GIT_HANDOFF = {"status", "diff", "add", "commit", "push", "worktree", "rev-parse"}
-GIT_PUSH_BLOCKED = {"--delete", "-d", "--force", "-f", "--force-with-lease", "--mirror", "--prune"}
+GIT_PUSH_FLAGS = {"-u", "--set-upstream", "-q", "--quiet"}
 GH_PR_ISSUE = {"comment", "view"}
 MILESTONE_ENDPOINT = re.compile(r"^repos/[^/\s]+/[^/\s]+/milestones/\d+$")
 
@@ -78,45 +78,73 @@ def limit(name, w, env):
     return min(cap, pct * w // 100)
 
 
+def _gh_milestone_patch_ok(rest):
+    """True only when gh api has exactly one method flag (PATCH) and targets a milestone endpoint."""
+    methods, endpoints, i = [], [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a in ("-X", "--method"):
+            if i + 1 >= len(rest):
+                return False
+            methods.append(rest[i + 1].upper())
+            i += 2
+        elif a.upper().startswith("--METHOD="):
+            methods.append(a.split("=", 1)[1].upper())
+            i += 1
+        elif a.startswith("-X") and len(a) > 2:
+            methods.append(a[2:].upper())
+            i += 1
+        elif a in ("-f", "-F", "--field", "--raw-field"):
+            if i + 1 >= len(rest):
+                return False
+            i += 2
+        elif a.startswith(("--field=", "--raw-field=", "-f", "-F")):
+            i += 1
+        elif a.startswith("-"):
+            return False
+        else:
+            endpoints.append(a)
+            i += 1
+    return methods == ["PATCH"] and len(endpoints) == 1 and bool(MILESTONE_ENDPOINT.match(endpoints[0]))
+
+
+def _git_handoff_ok(args):
+    i = 1
+    while i < len(args) and args[i] == "-C":
+        i += 2
+    if i >= len(args) or args[i] not in GIT_HANDOFF:
+        return False
+    sub, rest = args[i], args[i + 1:]
+    if sub == "push":
+        for a in rest:
+            if a.startswith("-"):
+                if a not in GIT_PUSH_FLAGS:
+                    return False
+            elif a.startswith(("+", ":")):
+                return False
+    if sub == "worktree":
+        return bool(rest) and rest[0] in ("list", "prune")
+    return True
+
+
 def handoff_segment_ok(seg):
     """True only for a single safe handoff command (git/gh handoff or session.sh release)."""
     try:
         args = shlex.split(seg)
     except ValueError:
         return False
-    if not args:
-        return True
-    # Drop leading VAR=val env assignments (e.g. AI_SESSION=...)
     while args and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", args[0]):
         args = args[1:]
     if not args:
         return False
     cmd = os.path.basename(args[0]).lower()
     if cmd == "git":
-        i = 1
-        while i < len(args) and args[i] == "-C":
-            i += 2
-        if i >= len(args) or args[i] not in GIT_HANDOFF:
-            return False
-        sub, rest = args[i], args[i + 1:]
-        if sub == "push":
-            if any(a in GIT_PUSH_BLOCKED or a.startswith("--force-with-lease=") or a.startswith(":") for a in rest):
-                return False
-        if sub == "worktree":
-            return bool(rest) and rest[0] in ("list", "prune")
-        return True
+        return _git_handoff_ok(args)
     if cmd == "gh":
         if len(args) >= 3 and args[1] in ("pr", "issue") and args[2] in GH_PR_ISSUE:
             return True
         if len(args) >= 4 and args[1] == "api":
-            rest = args[2:]
-            is_patch = any(
-                (rest[i] in ("-X", "--method") and i + 1 < len(rest) and rest[i + 1].upper() == "PATCH")
-                or rest[i].upper() == "--METHOD=PATCH"
-                for i in range(len(rest))
-            )
-            has_ms = any(MILESTONE_ENDPOINT.match(a) for a in rest)
-            return is_patch and has_ms
+            return _gh_milestone_patch_ok(args[2:])
         return False
     if cmd == "bash" and len(args) >= 3 and args[1].replace("\\", "/").endswith("session.sh") and args[2] == "release":
         return True
@@ -152,9 +180,7 @@ def decide(data, env):
         return 0, "", ""
     n, model = r
     w = window(model, n, env)
-    warn = limit("AI_CONTEXT_WARN", w, env)
-    stop = limit("AI_CONTEXT_STOP", w, env)
-    hard = limit("AI_CONTEXT_HARD", w, env)
+    warn, stop, hard = limit("AI_CONTEXT_WARN", w, env), limit("AI_CONTEXT_STOP", w, env), limit("AI_CONTEXT_HARD", w, env)
     k, pct, event = round(n / 1000), round(100 * n / w), data.get("hook_event_name", "")
     is_task = env.get("AI_ROLE") == "task"
 
@@ -195,92 +221,9 @@ def main():
     return code
 
 
-def test():
-    import tempfile
-    d = tempfile.mkdtemp()
-
-    def fixture(name, total, model="claude-sonnet-4-5", side=None):
-        p = os.path.join(d, name)
-        with open(p, "w") as f:
-            f.write(json.dumps({"type": "assistant", "message": {"model": model, "usage": {"input_tokens": 1}}}) + "\n")
-            f.write(json.dumps({"type": "assistant", "message": {"model": model, "usage": {
-                "input_tokens": 2, "cache_read_input_tokens": total - 12, "cache_creation_input_tokens": 10}}}) + "\n")
-            if side:
-                f.write(json.dumps({"type": "assistant", "isSidechain": True, "message": {"model": model, "usage": {"input_tokens": side}}}) + "\n")
-            f.write(json.dumps({"type": "user", "message": {"content": "hi"}}) + "\n")
-        return p
-
-    def run(path, event="PreToolUse", tool="Read", inp=None, **env):
-        return decide({"transcript_path": path, "hook_event_name": event, "tool_name": tool, "tool_input": inp or {}}, env)
-
-    T, F = {"AI_ROLE": "task"}, "Continue fresh"
-    # 200k window: warn 60k, stop 70k, hard 100k
-    lo, w2, s2, b2 = fixture("lo", 50000), fixture("w2", 66000), fixture("s2", 75000, side=190000), fixture("b2", 105000)
-    assert context_size(s2) == (75000, "claude-sonnet-4-5")
-    assert run(lo, "UserPromptSubmit", **T) == (0, "", "")
-    assert "Context is 66k (33%). Commit and push WIP" in run(w2, "UserPromptSubmit", **T)[1]
-    assert run(w2) == (0, "", "")
-    assert F in run(s2)[1] and run(s2)[0] == 0
-    assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"})[0] == 2
-    assert run(b2, tool="Write", inp={"file_path": "repo/.ai/HANDOFF.md"})[0] == 0
-    assert run(b2, tool="Edit", inp={"file_path": "repo/.ai/STATE.md"})[0] == 0
-    assert run(b2, event="UserPromptSubmit")[0] == 0  # never blocks prompt so /compact works
-
-    # Handoff Bash allowlist vs bypass attempts
-    for ok_cmd in (
-        "git status",
-        "git add -A && git commit -m 'wip' && git push",
-        "gh pr comment 12 --body 'handoff'",
-        "gh api -X PATCH repos/o/r/milestones/1 -f description=x",
-        "bash .ai/tmp/session.sh release claude-20261202-1200",
-    ):
-        assert run(b2, tool="Bash", inp={"command": ok_cmd})[0] == 0, ok_cmd
-    for bad_cmd in (
-        "python -c 'open(\"src/a.ts\",\"w\").write(\"x\")'",
-        "cat src/a.ts",
-        "git status && python scripts/build.py",
-        "git status || python scripts/build.py",
-        "git status & python scripts/build.py",
-        "(python scripts/build.py)",
-        "git -c core.pager=python status",
-        "git branch -D feat",
-        "git push --delete origin feat",
-        "git push -d origin feat",
-        "git push origin :feat",
-        "git push --force origin feat",
-        "git worktree remove --force ../wt",
-        "git status | cat",
-        "echo x > src/a.ts",
-        "git commit -m \"$(cat src/a.ts)\"",
-        "gh pr merge 12",
-        "gh api -X DELETE repos/o/r/milestones/1",
-        "gh api repos/o/r/milestones/1",
-        "gh api -X PATCH repos/o/r/issues/1 -f body=x",
-        "bash .ai/tmp/session.sh claim x",
-    ):
-        assert run(b2, tool="Bash", inp={"command": bad_cmd})[0] == 2, bad_cmd
-
-    # 1M window: absolute caps win (warn 110k, stop 140k, hard 180k)
-    ok1 = fixture("ok1", 100000, model="claude-opus-5-5")
-    w1 = fixture("w1", 120000, model="claude-sonnet-5-5")
-    s1 = fixture("s1", 150000, model="claude-sonnet-4-5[1m]")
-    h1 = fixture("h1", 190000, model="claude-opus-5-5")
-    assert run(ok1, **T) == (0, "", "") and run(ok1) == (0, "", "")
-    assert "Context is 120k (12%)" in run(w1, **T)[1] and run(w1) == (0, "", "")
-    assert F in run(s1)[1] and run(s1)[0] == 0
-    assert run(h1, tool="Read", **T)[0] == 2 and run(h1, tool="Bash", inp={"command": "git push"}, **T)[0] == 0
-    assert run(h1, tool="Read", AI_CONTEXT_HARD="0", **T)[0] == 0
-
-    # explicit overrides: pct and absolute (absolute wins)
-    assert run(w1, AI_CONTEXT_WARN_PCT="20", **T) == (0, "", "")
-    assert run(h1, AI_CONTEXT_STOP_PCT="30", AI_CONTEXT_HARD="0") == (0, "", "")
-    assert run(w1, AI_CONTEXT_WARN="400000", AI_CONTEXT_WARN_PCT="1", **T) == (0, "", "")
-    assert run(os.path.join(d, "missing.jsonl")) == (0, "", "")
-    print("ok")
-
-
 if __name__ == "__main__":
     if sys.argv[1:] == ["--test"]:
-        test()
-    else:
-        sys.exit(main())
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from context_hook_test import self_test
+        sys.exit(self_test())
+    sys.exit(main())
