@@ -7,7 +7,7 @@ Shared workflow for all `luisfpires18` repos: the owner writes Issues, Claude Co
 | `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/` | Shared rules (`modules/` opt-in via `.ai/PROJECT.md`; `blender` + `assets` mandatory for games) |
 | `SETUP.md`, `SKILLS.md` | Machine setup and tool inventory |
 | `ROADMAP.md`, `CHATGPT-PROJECT.md` | ChatGPT prompts for project roadmaps and workflow brainstorming |
-| `scripts/` (orchestration & gates) | `milestone-loop.py`, `issue-lint.py`, `gate.py`, `review.sh`, `review-gemini.sh`, `investigate-gemini.sh`, `delegate-codex.sh`, `session.sh`, `roadmap.py` |
+| `scripts/` (orchestration & gates) | `milestone-loop.py`, `issue-lint.py`, `gate.py`, `review.sh`, `review-gemini.sh`, `review-fallback.sh`, `investigate-gemini.sh`, `delegate-codex.sh`, `session.sh`, `roadmap.py` |
 | `scripts/` (hooks, setup & voice) | `file-size-hook.py`, `ui-rules-hook.py`, `context-hook.py`, `agent-model-hook.py`, `adopt.sh`, `sync-preset.sh`, `blender.sh`, `jarvis-*.py` |
 | `presets/` | Per-engine `.claude/settings.json` |
 | `templates/` | Shared Issue/PR/`MILESTONE.md` templates (mirrored to `luisfpires18/.github`) and `adopt.sh` starters ([templates/README.md](templates/README.md)) |

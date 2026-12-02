@@ -57,7 +57,9 @@ if [ -f .ai/tmp/session.lock ] && [ -n "${AI_SESSION:-}" ] && [ "$(cut -d' ' -f1
   die "this folder is held by session $(cut -d' ' -f1 .ai/tmp/session.lock); see scripts/session.sh"
 fi
 command -v gh >/dev/null || die "gh not found"
-command -v codex >/dev/null || die "codex not found"
+codex_avail=1
+command -v codex >/dev/null || codex_avail=0
+[ "$codex_avail" = 1 ] || [ "${REVIEW_FALLBACK:-1}" != 0 ] || die "codex not found"
 [ -f .ai/PROJECT.md ] || die "run from the repository root (.ai/PROJECT.md missing)"
 
 head=$(gh pr view "$PR" --json headRefName -q .headRefName)
@@ -86,7 +88,7 @@ plan_only=0
 phase=code
 [ "$plan_only" = 1 ] && phase=plan
 PHASE_TAG="<!-- phase: $phase -->"
-done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select(startswith(\"$MARK\") and contains(\"$PHASE_TAG\"))] | length")
+done_rounds=$(gh pr view "$PR" --json comments -q "[.comments[].body | select((startswith(\"$MARK\") or startswith(\"<!-- fallback-review: gemini -->\") or startswith(\"<!-- fallback-review: claude -->\")) and contains(\"$PHASE_TAG\"))] | length")
 round=$((done_rounds + 1))
 if [ "$round" -gt "$CAP" ]; then
   echo "CAP REACHED: $done_rounds Codex $phase reviews already on PR #$PR. Run the final Claude review (REVIEW.md \"At the cap\")."
@@ -211,6 +213,22 @@ REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 EOF
 )
 
+# Load provider fallback chain (Codex -> Gemini -> Claude). Adopting repos fetch it into .ai/tmp/ like review-gemini.sh.
+fb_helper="$(dirname "$0")/review-fallback.sh"
+if [ "$(basename "$(dirname "$0")")" != scripts ]; then
+  fb_helper=.ai/tmp/review-fallback.sh
+  gh api "repos/$SHARED/contents/scripts/review-fallback.sh" -H "Accept: application/vnd.github.raw" > "$fb_helper" 2>/dev/null || rm -f "$fb_helper"
+fi
+[ -f "$fb_helper" ] && . "$fb_helper"
+codex_skip=""
+if [ "$codex_avail" = 0 ]; then codex_skip="codex not found"
+elif declare -F codex_week_exhausted >/dev/null && codex_week_exhausted; then codex_skip="codex weekly usage >=97%"
+fi
+if [ -n "$codex_skip" ] && [ "${REVIEW_FALLBACK:-1}" != 0 ] && declare -F fallback_review >/dev/null; then
+  fallback_review "$codex_skip" || true
+  exit "$FB_EXIT"
+fi
+
 # Gemini starts in parallel. Adopting repos run this file as .ai/tmp/review.sh and fetch the helper from $SHARED each time.
 gemini_pid=
 if [ "$gemini_run" = 1 ]; then
@@ -230,12 +248,16 @@ fi
 gemini_finish() {
   if [ -n "$gemini_pid" ]; then
     wait "$gemini_pid" || true
+    gemini_pid=
     gemini_note=$(cat "$dir/gemini.status" 2>/dev/null || echo "SKIPPED (no result)")
     if [ "$1" = 1 ] && [ -f "$dir/gemini-comment.md" ]; then
       gh pr comment "$PR" -F "$dir/gemini-comment.md" >/dev/null || gemini_note="SKIPPED (posting failed; comment in $dir/gemini-comment.md)"
+    elif [ "$1" = 0 ] && declare -F gemini_cleanup >/dev/null; then
+      gemini_cleanup
     fi
   fi
-  echo "GEMINI: $gemini_note"
+  [ "$1" = 1 ] && echo "GEMINI: $gemini_note"
+  return 0
 }
 out="$dir/codex-review.md"
 # Windows shells default to the ANSI codepage; make Python and other tools Codex runs decode UTF-8.
@@ -259,5 +281,10 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   echo "review.sh: attempt $attempt produced no verdict; log in $dir/codex-run-$attempt.log" >&2
 done
 gemini_finish 0
+if [ "${REVIEW_FALLBACK:-1}" != 0 ] && declare -F fallback_review >/dev/null; then
+  fallback_review "Codex failed $ATTEMPTS attempts" || true
+  exit "$FB_EXIT"
+fi
+echo "GEMINI: $gemini_note"
 echo "FAILED: $ATTEMPTS Codex runs without a verdict. Report the logs in $dir to the owner; this does not count as a review."
 exit 30

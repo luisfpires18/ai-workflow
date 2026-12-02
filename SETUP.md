@@ -93,6 +93,7 @@ rtk init --show
 for s in file-size-hook ui-rules-hook context-hook agent-model-hook jarvis-hook jarvis-listen jarvis-summary milestone-loop; do
   python <ai-workflow>/scripts/$s.py --test
 done
+python <ai-workflow>/scripts/review_fallback_test.py
 python <ai-workflow>/scripts/investigate_gemini_test.py
 python <ai-workflow>/scripts/delegate_codex_test.py
 ```

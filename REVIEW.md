@@ -1,9 +1,9 @@
 # Reviews
 
-Run after publishing your report when `WORKFLOW.md` "Review" requires Codex. Codex is the sole acceptance authority; Claude never writes or edits a verdict. Fable never substitutes for mandatory Codex code review when Codex implemented an overflow task (the 12-round cap exception below is the only final Claude review). Gemini runs read-only advisory plan reviews (below) and optional pre-plan investigation (`scripts/investigate-gemini.sh`); headless `agy` editing stays disabled.
+Run after publishing your report when `WORKFLOW.md` "Review" requires an independent review. Primary reviewer is Codex; if Codex is unavailable, unsubscribed, `>=97%` weekly, or fails all attempts, `scripts/review.sh` + `scripts/review-fallback.sh` automatically follow **`Codex -> Gemini -> Claude`** (below). Under normal Codex availability, Fable never substitutes for mandatory Codex code review when Codex implemented an overflow task. Gemini runs read-only advisory plan reviews, pre-plan investigation (`scripts/investigate-gemini.sh`), and Backup 1 fallback reviews; headless `agy` editing stays disabled (`#87` NO-GO).
 
-- **Cap:** 12 Codex reviews per phase (`plan` and `code` count separately; counter and model ladder restart at first code push).
-- **Ladder:** rounds 1-3 `gpt-6-luna` low; 4-9 `gpt-6.1-terra` low; 10-12 `gpt-6.2-sol` medium.
+- **Cap:** 12 reviews per phase (`plan` and `code` count separately; counter counts `<!-- codex-review -->`, `<!-- fallback-review: gemini -->`, and `<!-- fallback-review: claude -->`; counter and model ladder restart at first code push).
+- **Ladder (preserved):** rounds 1-3 `gpt-6-luna` low; 4-9 `gpt-6.1-terra` low; 10-12 `gpt-6.2-sol` medium; after round 12 (`exit 20`), one final read-only Claude review (`fable`, else `opus`).
 
 ## Run
 From repo root on the PR's pushed head branch (`.ai/tmp/` must be gitignored):
@@ -55,7 +55,11 @@ REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 - Only runs with a valid verdict block count toward the cap.
 - Failed runs (crash, timeout, invalid output) do not count and are not posted. Script retries 3 times, then exits `30`; fix Claude-side causes and rerun, else report `.ai/tmp/review/` logs to owner.
 - Same finding (same issue + location) unresolved after 2 consecutive rounds -> stop and escalate to owner.
-- Codex unavailable -> retry, then pause (`WORKFLOW.md` "Codex limit pause"). Never skip a required review or review in Codex's place (except final cap review).
+- **Provider fallback chain (`scripts/review-fallback.sh`, `Codex -> Gemini -> Claude`):**
+  1. **Primary — Codex:** runs whenever `codex` is installed and weekly usage is `<97%` (with future `resets_at`).
+  2. **Backup 1 — Gemini (`agy --mode plan`):** takes over as acting reviewer for both plan and code phases (`<!-- fallback-review: gemini -->`) when Codex is missing, `>=97%` weekly, or fails all 3 attempts. Runs read-only in a detached worktree (`useG1Credits` false, `agy usage` `>=1%`), skips duplicate advisory Gemini comments, and exits `0`/`10`/`11`.
+  3. **Backup 2 — Claude (`fable`, fallback `opus`):** runs read-only (`--permission-mode plan --tools Read,Glob,Grep`) over `.ai/tmp/review/` (`<!-- fallback-review: claude -->`) only when both Codex and Gemini are unavailable or fail. **Merge rule:** Low/Medium risk may merge on `ACCEPTED`; **High-risk tasks (auth, payments, saves, networking, security, migrations) must pause for owner approval.**
+  - Exits `30` only if all three providers fail (or `REVIEW_FALLBACK=0` disables fallback). Never skip a required review.
 
 ## At the cap (exit 20)
 Run one final read-only subagent review (`fable` low effort, else `opus` thinking hard) over `.ai/tmp/review/` using the same criteria, ending with the verdict block (`ROUND: final`). Post unchanged as `## Final Claude review (<model>)`.

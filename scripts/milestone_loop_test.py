@@ -191,11 +191,18 @@ def self_test():
         again.desc = fake.desc
         assert go(again) == 0 and not again.claude_calls
 
-        # 97% weekly Codex usage pauses before any session
-        fake = Fake(sessions=[merge], week=97)
-        assert go(fake) == 0 and not fake.claude_calls
-        assert fake.log() == ["#1 paused Codex week 97%, resets 2026-12-01T00:00:00Z (0 tok)"], fake.log()
-        assert go(Fake({1: "open", 2: "closed", 3: "closed"}, [merge], week=96)) == 0
+        # >=97% weekly Codex usage continues via fallback chain by default; MILESTONE_STRICT_CODEX=1 pauses
+        fake = Fake({1: "open", 2: "closed", 3: "closed"}, [merge], week=97)
+        os.environ.pop("MILESTONE_STRICT_CODEX", None)
+        assert go(fake) == 0 and fake.states[1] == "closed" and fake.log() == ["#1 done PR #11 merged (125 tok)"], fake.log()
+        os.environ["MILESTONE_STRICT_CODEX"] = "1"
+        try:
+            fake = Fake(sessions=[merge], week=97)
+            assert go(fake) == 0 and not fake.claude_calls
+            assert fake.log() == ["#1 paused Codex week 97%, resets 2026-12-01T00:00:00Z (0 tok)"], fake.log()
+            assert go(Fake({1: "open", 2: "closed", 3: "closed"}, [merge], week=96)) == 0
+        finally:
+            os.environ.pop("MILESTONE_STRICT_CODEX", None)
 
         # malformed claude JSON is no progress, not a crash
         fake = Fake({1: "open", 2: "closed", 3: "closed"}, [garbage, merge])

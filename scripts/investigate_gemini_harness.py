@@ -46,6 +46,21 @@ esac
 '''
 
 
+FAKE_CODEX = r'''#!/usr/bin/env bash
+L=$STUB_LOG
+n=$(( $(cat "$L/codex_n_${STUB_TAG:-0}" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$L/codex_n_${STUB_TAG:-0}"
+pwd > "$L/codex_cwd_${STUB_TAG:-0}"
+out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+case "${CODEX_INV_MODE:-ok}" in
+  ok) printf '## Codex fallback brief\n- src/app.py\n' > "$out" ;;
+  big) for i in $(seq 1 120); do echo "- codex line $i"; done > "$out" ;;
+  write-wt) echo bad > codex_wt_dirty.txt; printf 'brief\n' > "$out" ;;
+  fail) echo "codex error" >&2; exit 1 ;;
+esac
+'''
+
+
 def posix(path): return Path(path).as_posix()
 
 
@@ -75,13 +90,25 @@ def git(repo, *args):
 
 
 def make_env(tmp, repo, agy_path=None, usage="ok", mode="ok", response="## Findings\n- src/app.py\n",
-             settings=None, localapp_agy=False, tag="0", extra=None):
-    log, home, la = tmp / "log", tmp / "home", tmp / "localapp"
-    for d in (log, home, la): d.mkdir(exist_ok=True)
-    (log / f"agy_n_{tag}").unlink(missing_ok=True)
+             settings=None, localapp_agy=False, tag="0", extra=None, codex_mode="ok", codex_rollout=None):
+    import time
+    log, home, la, stubs, chome = tmp / "log", tmp / "home", tmp / "localapp", tmp / "stubs", tmp / f"chome_{tag}"
+    rmtree(chome)
+    for d in (log, home, la, stubs, chome / "sessions"): d.mkdir(parents=True, exist_ok=True)
+    for f in (log / f"agy_n_{tag}", log / f"codex_n_{tag}"): f.unlink(missing_ok=True)
     agy = tmp / "agy"
     write_exec(agy, FAKE_AGY)
+    write_exec(stubs / "codex", FAKE_CODEX)
     if localapp_agy: write_exec(la / "agy" / "bin" / "agy", FAKE_AGY)
+    if codex_rollout:
+        sdir = chome / "sessions" / "2026/12/02"; sdir.mkdir(parents=True, exist_ok=True)
+        now = int(time.time())
+        rec = {"payload": {"rate_limits": {
+            "primary": {"used_percent": float(codex_rollout.get("h5", 10)), "resets_at": now + codex_rollout.get("p_delta", 3600)},
+            "secondary": {"used_percent": float(codex_rollout.get("week", 20)), "resets_at": now + codex_rollout.get("s_delta", 86400)},
+        }}}
+        rf = sdir / "rollout-2026-12-02.jsonl"; rf.write_text(json.dumps(rec) + "\n", encoding="utf-8")
+        ts = time.time() - codex_rollout.get("age_s", 10); os.utime(rf, (ts, ts))
     aj = tmp / f"agy_{tag}.json"
     aj.write_text(json.dumps({"status": "success", "response": response, "usage": {"tokens": 42}}), encoding="utf-8")
     sf = home / ".gemini" / "antigravity-cli" / "settings.json"
@@ -90,11 +117,12 @@ def make_env(tmp, repo, agy_path=None, usage="ok", mode="ok", response="## Findi
         sf.write_text(settings, encoding="utf-8")
     else:
         sf.unlink(missing_ok=True)
-    env = {k: v for k, v in os.environ.items() if not (k.startswith("GEMINI_") or k == "AGY")}
+    env = {k: v for k, v in os.environ.items() if not (k.startswith(("GEMINI_", "INVESTIGATE_")) or k == "AGY")}
     keep_path = [e for e in os.environ.get("PATH", "").split(os.pathsep)
-                 if not any(os.path.exists(os.path.join(e, n)) for n in ("agy", "agy.exe"))]
-    env.update(PATH=os.pathsep.join(keep_path), HOME=posix(home), USERPROFILE=str(home), LOCALAPPDATA=str(la),
-               STUB_LOG=posix(log), STUB_REPO=posix(repo), STUB_USAGE=usage, STUB_TAG=tag, AGY_MODE=mode, AGY_JSON=posix(aj))
+                 if not any(os.path.exists(os.path.join(e, n)) for n in ("agy", "agy.exe", "codex", "codex.exe", "codex.cmd"))]
+    env.update(PATH=os.pathsep.join([str(stubs)] + keep_path), HOME=posix(home), USERPROFILE=str(home), LOCALAPPDATA=str(la),
+               STUB_LOG=posix(log), STUB_REPO=posix(repo), STUB_USAGE=usage, STUB_TAG=tag, AGY_MODE=mode, AGY_JSON=posix(aj),
+               CODEX_INV_MODE=codex_mode, CODEX_HOME=posix(chome))
     if agy_path is not None: env["AGY"] = agy_path
     elif not localapp_agy: env["AGY"] = posix(agy)
     env.update(extra or {})
@@ -109,7 +137,8 @@ def make_repo(tmp):
     (repo / "src").mkdir()
     (repo / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
     (repo / "scripts").mkdir()
-    shutil.copy(ROOT / "scripts" / "investigate-gemini.sh", repo / "scripts" / "investigate-gemini.sh")
+    for name in ("investigate-gemini.sh", "review.sh"):
+        shutil.copy(ROOT / "scripts" / name, repo / "scripts" / name)
     git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "init")
     return repo
 

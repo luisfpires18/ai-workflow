@@ -3,8 +3,8 @@
 ## Roles
 - **Owner:** writes Issues, approves plans and production releases, holds explicit owner-only decisions.
 - **Claude Code:** master orchestrator (`sonnet`), plans (`fable` > `opus`), implements (`sonnet` > `opus`), delegates mechanical/external CLI work (`haiku`), tests, reports, runs reviews, merges on ACCEPTED.
-- **Codex CLI:** read-only reviewer (sole acceptance authority); optional Haiku-supervised worker for eligible low-risk/docs tasks at >=85% Claude weekly usage (`scripts/delegate-codex.sh`, never when mandatory Codex code review applies).
-- **Gemini (`agy`):** strictly read-only (`--mode plan`) for optional pre-plan repository investigation (`scripts/investigate-gemini.sh`) and round-1 advisory plan review (`REVIEW.md`); never edits, accepts, or blocks.
+- **Codex CLI:** primary read-only reviewer (acceptance authority; fallback chain: `Codex -> Gemini -> Claude`, `REVIEW.md`) and optional Haiku-supervised worker for eligible low-risk/docs tasks at >=85% Claude weekly usage (`scripts/delegate-codex.sh`, never when mandatory Codex code review applies).
+- **Gemini (`agy`):** strictly read-only (`--mode plan`) for optional pre-plan repository investigation (`scripts/investigate-gemini.sh`, fallback chain: `Gemini -> Codex -> Claude`), round-1 advisory plan review, and Backup 1 acting reviewer when Codex is unavailable (`REVIEW.md`); headless editing stays disabled (`#87` NO-GO).
 - **Boundary (`ai-toolkits`):** `ai-workflow` owns orchestration, model selection, external CLI delegation, context caps, and reviews. `luisfpires18/ai-toolkits` owns asset, image, audio, and media production separately; Claude overflow never changes asset providers or authorizes paid calls.
 
 ChatGPT or Claude may create Issues from the template only (`ROADMAP.md`, `scripts/roadmap.py`). No free-form Issues.
@@ -49,7 +49,7 @@ Start authorization carries across sessions; verdicts neither grant nor revoke i
 ## Plan
 Required for Standard tasks and Large children.
 1. Run `python .ai/tmp/issue-lint.py <issue>`; on `LINT: FAIL`, ask for missing fields.
-2. **Optional pre-plan investigation (large or unfamiliar areas only):** run `bash scripts/investigate-gemini.sh <task-id> <prompt-or-issue-file> [focus-dir]` (or `.ai/tmp/investigate-gemini.sh`) before planning. Writes a task-specific `<=80-line` brief at `.ai/tmp/brief-<task-id>.md` in a detached read-only worktree (`useG1Credits` false). Skip on localized fixes. Must finish before Fable starts; on `INVESTIGATE: SKIPPED`, continue cleanly with native Claude without treating it as a completed investigation.
+2. **Optional pre-plan investigation (large or unfamiliar areas only; chain `Gemini -> Codex -> Claude`):** run `bash scripts/investigate-gemini.sh <task-id> <prompt-or-issue-file> [focus-dir]` (or `.ai/tmp/investigate-gemini.sh`) before planning. Tries Gemini (`agy --mode plan`, `useG1Credits` false), then read-only Codex (`gpt-6.1-terra`, gated `<80%` week & `<85%` 5h & `<=2h` fresh to protect review quota) inside a detached worktree, writing a task-specific `<=80-line` brief at `.ai/tmp/brief-<task-id>.md`. Skip on localized fixes. Must finish before Fable starts; on `INVESTIGATE: SKIPPED` (Claude fallback), continue cleanly with native Claude without treating it as a completed investigation.
 3. Dispatch a planning subagent (`fable`, else `opus` if unavailable; never plan in the main session). Pass `.ai/tmp/brief-<task-id>.md` if present to avoid unnecessary exploration; Fable may still read files to verify assumptions.
 4. Open a draft PR with one empty commit (`git commit --allow-empty`). PR body holds the plan: files to touch, reused components/helpers, verification command, deferred owner checks.
 5. **Settle open choices without the owner:** take facts (commands, paths, versions) from the repo and pick sensible defaults for the rest, recording each choice and reason. Resolve `<command: ...>` placeholders from the repo and cite the source file. Escalate to the owner only for the owner-needed list.
@@ -116,7 +116,7 @@ Milestones are GitHub Milestones (never Issues); description holds Outcome, Out 
 - **Full suite & build:** once after last task merges (also midway for 8+ tasks); post all results.
 - **Close-out (no final task Issue):** once all Tasks are closed, run full check + `.ai/PROJECT.md` "Milestone checks". Each defect becomes a fix Issue added to `## Tasks` (auto-authorized); repeat until clean (max 3 rounds).
 - **Done:** when no startable task remains, append `## Run summary` (done, blocked + why, TBD decisions, owner check checklist), report in chat, stop. Closing Milestone or starting next needs owner.
-- **Codex limit pause:** at >=97% weekly usage, start no new task (finish current if review passed). Post pause note with reset time, schedule one-time wake-up (e.g. `CronCreate`), resume. Trust the clock after reset (usage refreshes on next run).
+- **Codex limit fallback (replaces mandatory 97% pause):** at >=97% weekly Codex usage (or when Codex is unavailable/unsubscribed), `scripts/review.sh` and `scripts/milestone-loop.py` automatically continue through the `Codex -> Gemini -> Claude` review fallback chain (`REVIEW.md`) instead of pausing. Set `MILESTONE_STRICT_CODEX=1` only if you want `milestone-loop.py` to pause at >=97% Codex weekly and wait for reset. Pause only if all review providers fail (`exit 30`).
 
 ## Kinds
 - **Games:** 1 job/folder; silent runs (`OWNER.md`); validate with ai-toolkits; `modules/blender.md` and `modules/assets.md` mandatory; renders = evidence; feel/fun checks at milestone end.
@@ -156,8 +156,12 @@ Then stop unless a milestone run is active. `scripts/sync-preset.sh` PRs skip ST
 Milestones: GitHub Milestones | Tasks: Issues `[<PREFIX>-<NNN>] <outcome>` | Plans: plan PR body | Reports/evidence/reviews: PRs | Run state: Milestone `## Run log` | Handoffs: PR comments | Current state: `.ai/STATE.md` | Lasting decisions: linked Issues or decisions doc | Project facts/commands: `.ai/PROJECT.md`.
 
 ## Ask Terra
-Before stopping for an owner decision on scope, design, or options, ask Codex Terra:
+Before stopping for an owner decision on scope, design, or options, use the `Codex -> Gemini -> Claude` read-only chain:
+1. **Codex Terra:**
 ```bash
 timeout 900 codex exec -m gpt-6.1-terra -c model_reasoning_effort="low" -s read-only "<question, options, relevant files>" < /dev/null
 ```
-Keep `timeout` and `< /dev/null` (prevents hangs). Use `medium` effort only for large scope. Timeout (exit 124) gets 1 retry; after a second timeout, pick a sensible default, record it as unanswered by Terra, and continue. Record answer and reason on PR/Issue. Escalate to owner only per `OWNER.md`.
+2. **Gemini fallback** (if Codex is missing, `>=97%` weekly, or fails/times out): run read-only `agy --mode plan` in a detached worktree (`useG1Credits` false, `agy usage` `>0%`).
+3. **Claude fallback** (if both Codex and Gemini fail): run a fresh read-only `fable` (else `opus`) subagent, or pick a sensible default and record it as unanswered by Terra/Gemini.
+
+Keep `timeout` and `< /dev/null` (prevents hangs). Use `medium` effort only for large scope. Timeout (exit 124) gets 1 retry before falling back. Record provider, answer, and reason on PR/Issue. Escalate to owner only per `OWNER.md`.
