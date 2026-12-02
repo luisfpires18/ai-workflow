@@ -188,6 +188,7 @@ def wants_state(text, cfg):
 def answer(question, cfg):
     lc = cfg["listen"]
     if wants_state(question, cfg):
+        say(lc["gather_line"], cfg)  # covers the 5-10 s the summary takes
         say(build_summary(cfg), cfg, keep=False)
     else:
         say(lc["unknown_line"], cfg)
