@@ -88,12 +88,14 @@ On at session start, no manual step.
 | UI rules hook | same clone | second command in that entry: `python "D:/Workspace/ai-workflow/scripts/ui-rules-hook.py"` |
 | Milestone loop | same clone; needs `gh`, `claude` and, per repository, `.ai/checks.sh` | by hand, from the repository root on its clean integration branch: `python "D:/Workspace/ai-workflow/scripts/milestone-loop.py" "M<n>: <title>"` (test: `--test`, no network) |
 | Context hook | same clone | PreToolUse, matcher `.*`, and UserPromptSubmit: `python "D:/Workspace/ai-workflow/scripts/context-hook.py"` (never blocks; `AI_ROLE=task` hands off at 30% of the model window, any other chat moves to a fresh session at 35%; `AI_CONTEXT_WARN_PCT`, `AI_CONTEXT_STOP_PCT`, `AI_CONTEXT_WINDOW` tune it, `AI_CONTEXT_WARN` and `AI_CONTEXT_STOP` set absolute tokens) |
+| Jarvis voice hook (Windows) | same clone; `ELEVENLABS_API_KEY` as a user environment variable (never in this repository) | `python "D:/Workspace/ai-workflow/scripts/jarvis-hook.py"` on `Notification` (matcher `.*`), `PreToolUse` (matcher `AskUserQuestion`), `Stop` and `StopFailure`. What it says and when: `scripts/jarvis.json` (per-event `enabled` and `line`, per-folder `name` or `mute`, `cooldown_seconds`). Audio cache: `%LOCALAPPDATA%\jarvis-voice` |
 
 ```bash
 rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK hooks configured
 python D:/Workspace/ai-workflow/scripts/file-size-hook.py --test   # expect: ok
 python D:/Workspace/ai-workflow/scripts/ui-rules-hook.py --test     # expect: ok
 python D:/Workspace/ai-workflow/scripts/context-hook.py --test      # expect: ok
+python D:/Workspace/ai-workflow/scripts/jarvis-hook.py --test       # expect: ok
 ```
 Then confirm the Caveman and Ponytail banners in a new session.
 

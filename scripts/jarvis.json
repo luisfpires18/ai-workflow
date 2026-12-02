@@ -1,0 +1,15 @@
+{
+  "voice_id": "onwK4e9ZLuTAKqWW03F9",
+  "model": "eleven_flash_v2_5",
+  "cooldown_seconds": 20,
+  "events": {
+    "permission": { "enabled": true,  "line": "Sir, {project} needs your permission." },
+    "question":   { "enabled": true,  "line": "Sir, I need your answer at {project}." },
+    "idle":       { "enabled": false, "line": "Sir, {project} is still waiting." },
+    "done":       { "enabled": false, "line": "Sir, {project} is done." },
+    "error":      { "enabled": false, "line": "Sir, {project} hit a problem." }
+  },
+  "projects": {
+    "woo-runeforge": { "name": "Runeforge" }
+  }
+}
