@@ -23,7 +23,7 @@ Disabled everywhere by default (and recommended uninstalled): `gamedev`, `playwr
 ## Repository mapping
 | Preset | Overlays | Repositories |
 |---|---|---|
-| `base` | `claude-docs` | `ai-workflow`, `ai-toolkits` |
+| `base` | `claude-docs` | `ai-workflow`, `ai-toolkit` |
 | `base` | — | `BlizzardAPI`, `RiotAPI`, `ryanair_api`, `queue-simulator`, `lp-config`, `lp-fitness`, `lp-work` |
 | `unity` | — | `woo-rts`, `woo-runeforge` |
 | `godot` | — | `woo-arsenal`, `woo-unwielded` |

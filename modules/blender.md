@@ -6,7 +6,7 @@ Mandatory for 3D work in game repos; optional elsewhere. Game `.ai/PROJECT.md` "
 Restart Blender via CLI instead of asking the owner: `tasklist | findstr /i blender`, `taskkill /PID <pid> /F`, relaunch the same executable, retry MCP. If it still fails, use `scripts/blender.sh` only and report it.
 
 ## Script builds, MCP inspects
-- **`scripts/blender.sh`:** headless, reproducible, CI-safe; wraps the pinned toolkit script (below). Use for building, batch export, validation, and reruns. Shared helpers live in `luisfpires18/ai-toolkits` (`asset/README.md`).
+- **`scripts/blender.sh`:** headless, reproducible, CI-safe; wraps the pinned toolkit script (below). Use for building, batch export, validation, and reruns. Shared helpers live in `luisfpires18/ai-toolkit` (`asset/README.md`).
 - **`blender` MCP** (ahujasid add-on, `localhost:9876`): live viewport inspection and debugging only (state is not recorded).
 
 ## Pinned toolkit copies
@@ -21,7 +21,7 @@ Commit each package tag in a `.ref` file, fetch into an ignored folder, never tr
 ```bash
 ref=$(cat Tools/blender-toolkit.ref); dest=Tools/.blender-toolkit
 rm -rf "$dest" && mkdir -p "$dest"
-gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/asset/*' '*/common/*' '*/scripts/blender.sh'
+gh api "repos/luisfpires18/ai-toolkit/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/asset/*' '*/common/*' '*/scripts/blender.sh'
 echo "$ref" > "$dest/asset/REF"
 ```
 

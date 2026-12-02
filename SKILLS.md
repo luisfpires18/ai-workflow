@@ -22,7 +22,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Caveman | v4.1.0, on | Keep | [repo](https://github.com/JuliusBrussee/caveman) | Signals: Apache-2.0. Session hook; terse replies. |
 | RTK | v1.2.0, Bash hook | Keep, mandatory | [repo](https://github.com/rtk-ai/rtk) | Signals: Apache-2.0, telemetry off. Output compression (`rtk gain`). |
 | Context Mode | v2.1.7, on | Keep if justified | [repo](https://github.com/mksglu/context-mode) | Caution: many hooks, source-available. Indexes tool output locally. |
-| `ai-toolkits` mods (11: 9 token-saving + `model-selector` + `prompt-master`) | On | Keep, mandatory | `luisfpires18/ai-toolkits` | Local, reviewed. Separate production/toolkit layer (asset/image/audio/media + desktop mods), independent of `ai-workflow` overflow routing. |
+| `ai-toolkits` mods (11: 9 token-saving + `model-selector` + `prompt-master`) | On | Keep, mandatory | `luisfpires18/ai-toolkit` | Local, reviewed. Separate production/toolkit layer (asset/image/audio/media + desktop mods), independent of `ai-workflow` overflow routing. |
 | Agent Skills standard | In use | — | [spec](https://agentskills.io) | Open standard (`npx skills`). |
 | Graphify | CLI | Optional | [repo](https://github.com/Graphify-Labs/graphify) | Signals: Apache-2.0. Codebase knowledge graph. |
 | Headroom | CLI (`~/.local/headroom-venv`) | Optional (`headroom wrap claude`) | [repo](https://github.com/headroomlabs-ai/headroom) | Caution: proxies all API traffic locally. |
@@ -82,7 +82,7 @@ Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/sca
 | Meshy MCP | Connected | Keep | [site](https://www.meshy.ai) | Official. Spends credits. |
 | Tripo Studio MCP (`tripo`) + skill | Added (`claude mcp login tripo`) | Keep | [guide](https://www.tripo3d.ai/help/mcp/getting-started-with-tripo-studio-mcp) | Official, OAuth, spends Studio credits. Skill `tripo-studio-mcp@tripo-studio` (docs only, no licence file). |
 | ElevenLabs skills (4) | Installed | Keep | [repo](https://github.com/elevenlabs/skills) | Official: MIT. Prompts sent to ElevenLabs. |
-| Audio & image toolkits (`audio-v0.2.0`, `image-v0.2.0`) | Pinned per repo | Keep | `luisfpires18/ai-toolkits` | No plugin/MCP; audio reads `ELEVENLABS_API_KEY`. |
+| Audio & image toolkits (`audio-v0.2.0`, `image-v0.2.0`) | Pinned per repo | Keep | `luisfpires18/ai-toolkit` | No plugin/MCP; audio reads `ELEVENLABS_API_KEY`. |
 
 ## Accounts & connectors
 | Name | State | Decision | Notes |

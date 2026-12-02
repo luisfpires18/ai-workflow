@@ -11,7 +11,7 @@ asset_provider: <meshy|tripo|polyhaven; delete if no 3D assets>
 audio_provider: <elevenlabs|lyria or {music, sfx, voice, ambience}; delete if no audio>
 image_provider: <openai|gemini|import; delete if no 2D art>
 commercial: <true for commercial/Weapons of Order games; false otherwise; default true>
-licence_routes: <provider routes from ai-toolkits common/licences.json, e.g. elevenlabs/api/creator, meshy/pro>
+licence_routes: <provider routes from ai-toolkit common/licences.json, e.g. elevenlabs/api/creator, meshy/pro>
 
 ## Shared workflow modules
 <from luisfpires18/ai-workflow/modules, e.g. media, lorevolve-canon; or "None">
