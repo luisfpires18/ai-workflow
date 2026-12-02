@@ -1,6 +1,6 @@
 # ai-workflow
 
-Shared workflow for all `luisfpires18` repos: the owner writes Issues, Claude Code (`sonnet` master, `fable` > `opus` planning, `sonnet`/`opus` implementation, `haiku` mechanical & external CLI supervision) drives delivery, Gemini (`agy`, read-only `--mode plan`) runs optional pre-plan investigation and advisory round-1 plan review, Codex reviews read-only (sole acceptance authority) and handles eligible low-risk/docs overflow work at >=85% Claude weekly usage, and Claude merges on ACCEPTED. Production asset/audio/image/media pipelines live separately in `luisfpires18/ai-toolkits`. Change a rule here once; every repo reads it next session.
+Shared workflow for all `luisfpires18` repos: the owner writes Issues, Claude Code (`sonnet` master, `fable` > `opus` planning, `sonnet`/`opus` implementation, `haiku` mechanical & external CLI supervision) drives delivery, Gemini (`agy`, read-only `--mode plan`) runs optional pre-plan investigation and advisory round-1 plan review, Codex reviews read-only (sole acceptance authority) and handles eligible low-risk/docs overflow work at >=85% Claude weekly usage, and Claude merges on ACCEPTED. Production asset/audio/image/media pipelines live separately in `luisfpires18/ai-toolkit`. Change a rule here once; every repo reads it next session.
 
 | Path | Purpose |
 |---|---|
@@ -11,7 +11,7 @@ Shared workflow for all `luisfpires18` repos: the owner writes Issues, Claude Co
 | `scripts/` (hooks, setup & voice) | `file-size-hook.py`, `ui-rules-hook.py`, `context-hook.py`, `agent-model-hook.py`, `adopt.sh`, `sync-preset.sh`, `blender.sh`, `jarvis-*.py` |
 | `presets/` | Per-engine `.claude/settings.json` + `.mcp.json`, `base/`, and composable `overlays/` ([presets/README.md](presets/README.md)) |
 | `templates/` | Shared Issue/PR/`MILESTONE.md` templates (mirrored to `luisfpires18/.github`) and `adopt.sh` starters ([templates/README.md](templates/README.md)) |
-| `skills/` | Vendored skills, packed per preset by `scripts/build_skill_packs.py` (sources: `SKILLS.md`; desktop mods: `luisfpires18/ai-toolkits`) |
+| `skills/` | Vendored skills, packed per preset by `scripts/build_skill_packs.py` (sources: `SKILLS.md`; desktop mods: `luisfpires18/ai-toolkit`) |
 
 ## Adopt in a repository
 ```bash

@@ -8,7 +8,7 @@ Roadmap: GitHub Milestones for multi-task work; small owner-directed changes in 
 Task prefix: `AIW` (titles: `[AIW-NNN] <outcome>`)
 
 ## Shared workflow modules
-- `blender`: for `scripts/blender.sh` (toolkit lives in `luisfpires18/ai-toolkits`, package `asset`).
+- `blender`: for `scripts/blender.sh` (toolkit lives in `luisfpires18/ai-toolkit`, package `asset`).
 
 ## Skills
 - Core: `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `code-audit`, built-in `loop`. Optional: `tech-debt-audit`.
@@ -31,4 +31,4 @@ Task prefix: `AIW` (titles: `[AIW-NNN] <outcome>`)
 - `WORKFLOW.md`, `REVIEW.md`, `OWNER.md`, `modules/`: shared rules
 - `SETUP.md`, `SKILLS.md`, `presets/README.md`: machine setup, tool inventory, presets
 - `ROADMAP.md`, `CHATGPT-PROJECT.md`, `templates/README.md`: ChatGPT prompts and templates
-- `luisfpires18/ai-toolkits` (`asset/README.md`): external asset/audio/image toolkits
+- `luisfpires18/ai-toolkit` (`asset/README.md`): external asset/audio/image toolkits

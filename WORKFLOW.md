@@ -5,7 +5,7 @@
 - **Claude Code:** master orchestrator (`sonnet`), plans (`fable` > `opus`), implements (`sonnet` > `opus`), delegates mechanical/external CLI work (`haiku`), tests, reports, runs reviews, merges on ACCEPTED.
 - **Codex CLI:** primary read-only reviewer (acceptance authority; fallback chain: `Codex -> Gemini -> Claude`, `REVIEW.md`) and optional Haiku-supervised worker for eligible low-risk/docs tasks at >=85% Claude weekly usage (`scripts/delegate-codex.sh`, never when mandatory Codex code review applies).
 - **Gemini (`agy`):** strictly read-only (`--mode plan`) for optional pre-plan repository investigation (`scripts/investigate-gemini.sh`, fallback chain: `Gemini -> Codex -> Claude`), round-1 advisory plan review, and Backup 1 acting reviewer when Codex is unavailable (`REVIEW.md`); headless editing stays disabled (`#87` NO-GO).
-- **Boundary (`ai-toolkits`):** `ai-workflow` owns orchestration, model selection, external CLI delegation, context caps, and reviews. `luisfpires18/ai-toolkits` owns asset, image, audio, and media production separately; Claude overflow never changes asset providers or authorizes paid calls.
+- **Boundary (`ai-toolkit`):** `ai-workflow` owns orchestration, model selection, external CLI delegation, context caps, and reviews. `luisfpires18/ai-toolkit` owns asset, image, audio, and media production separately; Claude overflow never changes asset providers or authorizes paid calls.
 
 ChatGPT or Claude may create Issues from the template only (`ROADMAP.md`, `scripts/roadmap.py`). No free-form Issues.
 
@@ -119,7 +119,7 @@ Milestones are GitHub Milestones (never Issues); description holds Outcome, Out 
 - **Codex limit fallback (replaces mandatory 97% pause):** at >=97% weekly Codex usage (or when Codex is unavailable/unsubscribed), `scripts/review.sh` and `scripts/milestone-loop.py` automatically continue through the `Codex -> Gemini -> Claude` review fallback chain (`REVIEW.md`) instead of pausing. Set `MILESTONE_STRICT_CODEX=1` only if you want `milestone-loop.py` to pause at >=97% Codex weekly and wait for reset. Pause only if all review providers fail (`exit 30`).
 
 ## Kinds
-- **Games:** 1 job/folder; silent runs (`OWNER.md`); validate with ai-toolkits; `modules/blender.md` and `modules/assets.md` mandatory; renders = evidence; feel/fun checks at milestone end.
+- **Games:** 1 job/folder; silent runs (`OWNER.md`); validate with ai-toolkit; `modules/blender.md` and `modules/assets.md` mandatory; renders = evidence; feel/fun checks at milestone end.
 - **Web:** 2-3 parallel tasks in worktrees; Playwright screenshots = evidence; dev deploy automatic.
 - **Backend:** contract check + migration dry run in gate; Codex always reviews data/auth; 1 job per schema.
 - **Other:** mostly Small; CI self-tests.

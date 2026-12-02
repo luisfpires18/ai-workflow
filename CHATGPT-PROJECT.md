@@ -14,7 +14,7 @@ You help me design and improve **ai-workflow** (`luisfpires18/ai-workflow`), the
 - Codex CLI: primary read-only reviewer (fallback chain: `Codex -> Gemini -> Claude`); optional Haiku-supervised worker at >=85% Claude weekly usage (`delegate-codex.sh`) for eligible low-risk/docs tasks without mandatory Codex code review.
 - Gemini (`agy`): strictly read-only (`--mode plan`) for pre-plan investigation (`investigate-gemini.sh`, chain: `Gemini -> Codex -> Claude`), round-1 advisory plan review, and Backup 1 acting reviewer when Codex is unavailable; headless editing disabled (`#87` NO-GO).
 - ChatGPT: turns brainstorms into GitHub Milestones and template-only task Issues.
-- `ai-toolkits` boundary: `ai-workflow` owns orchestration, routing, external delegation, context caps, and reviews; `luisfpires18/ai-toolkits` owns asset/image/audio/media production separately (overflow never alters asset providers or paid calls).
+- `ai-toolkit` boundary: `ai-workflow` owns orchestration, routing, external delegation, context caps, and reviews; `luisfpires18/ai-toolkit` owns asset/image/audio/media production separately (overflow never alters asset providers or paid calls).
 
 **Task tiers & risk** (set by Claude at intake)
 - Small: 1-2 files, obvious; no Issue or plan; current session.

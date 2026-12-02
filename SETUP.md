@@ -140,10 +140,10 @@ claude mcp add-json --scope project elevenlabs '{"type":"stdio","command":"uvx",
 2. Inside each game repo: `claude mcp add --scope project blender -- uvx mcp-for-blender` (needs `uv`: `winget install --id=astral-sh.uv -e`).
 3. `uvx mcp-for-blender install-addon`, enable "MCP for Blender" in Preferences > Add-ons (3D viewport `N` tab). Do not enable the official Blender Lab MCP add-on (same port 9876).
 
-## Desktop mods (`luisfpires18/ai-toolkits`)
+## Desktop mods (`luisfpires18/ai-toolkit`)
 Mandatory:
 ```bash
-claude plugin marketplace add luisfpires18/ai-toolkits
+claude plugin marketplace add luisfpires18/ai-toolkit
 for m in input-router effort-optimizer model-router cache-clock handoff research-router efficient-browser-use mods savings-proof model-selector prompt-master; do claude plugin install $m@ai-toolkits; done
 ```
 Update via `claude plugin marketplace update ai-toolkits`. Verify all enabled in `claude plugin list` and Prompt Master button visible.
