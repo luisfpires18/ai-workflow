@@ -23,9 +23,11 @@ HANDOFF_FILES = (".ai/handoff.md", ".ai/state.md")
 UNSAFE_SHELL = re.compile(r"[|`<>$]|(?<!&)&(?!&)")
 GIT_HANDOFF = {"status", "diff", "add", "commit", "push", "worktree", "rev-parse"}
 GIT_PUSH_FLAGS = {"-u", "--set-upstream", "-q", "--quiet"}
+PUSH_ARG = re.compile(r"^[A-Za-z0-9._/-]+(?::[A-Za-z0-9._/-]+)?$")
 GH_PR_ISSUE = {"comment", "view"}
-MILESTONE_ENDPOINT = re.compile(r"^repos/[^/\s]+/[^/\s]+/milestones/\d+$")
+MILESTONE_ENDPOINT = re.compile(r"^repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/milestones/\d+$")
 SESSION_SCRIPTS = {".ai/tmp/session.sh", "scripts/session.sh"}
+SESSION_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def tokens(line):
@@ -121,24 +123,24 @@ def _git_handoff_ok(args):
             if a.startswith("-"):
                 if a not in GIT_PUSH_FLAGS:
                     return False
-            elif a.startswith(("+", ":")):
+            elif not PUSH_ARG.match(a):
                 return False
     if sub == "worktree":
-        return bool(rest) and rest[0] in ("list", "prune")
+        return len(rest) == 1 and rest[0] in ("list", "prune")
     return True
 
 
 def handoff_segment_ok(seg):
-    """True only for a single safe handoff command (git/gh handoff or session.sh release)."""
+    """True only for a single safe handoff command (bare git/gh or allowlisted session.sh release)."""
     try:
         args = shlex.split(seg)
     except ValueError:
         return False
-    while args and args[0].startswith("AI_SESSION="):
+    while args and args[0].startswith("AI_SESSION=") and SESSION_ID.match(args[0].split("=", 1)[1]):
         args = args[1:]
     if not args:
         return False
-    cmd = os.path.basename(args[0]).lower()
+    cmd = args[0]
     if cmd == "git":
         return _git_handoff_ok(args)
     if cmd == "gh":
@@ -147,7 +149,7 @@ def handoff_segment_ok(seg):
         if len(args) >= 4 and args[1] == "api":
             return _gh_milestone_patch_ok(args[2:])
         return False
-    if cmd == "bash" and len(args) == 4 and args[1].replace("\\", "/") in SESSION_SCRIPTS and args[2] == "release":
+    if cmd == "bash" and len(args) == 4 and args[1].replace("\\", "/") in SESSION_SCRIPTS and args[2] == "release" and SESSION_ID.match(args[3]):
         return True
     return False
 
