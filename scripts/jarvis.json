@@ -1,0 +1,61 @@
+{
+  "voice_id": "6WwXjDDEMyNmFG95zycZ",
+  "model": "eleven_flash_v2_5",
+  "cooldown_seconds": 20,
+  "events": {
+    "permission": {
+      "enabled": true,
+      "line": "Sir, {project} needs your permission."
+    },
+    "question": {
+      "enabled": true,
+      "line": "Sir, I need your answer at {project}."
+    },
+    "idle": {
+      "enabled": false,
+      "line": "Sir, {project} is still waiting."
+    },
+    "done": {
+      "enabled": false,
+      "line": "Sir, {project} is done."
+    },
+    "error": {
+      "enabled": false,
+      "line": "Sir, {project} hit a problem."
+    }
+  },
+  "projects": {
+    "woo-runeforge": {
+      "name": "Runeforge"
+    },
+    "woo-rts": {
+      "name": "the Real Time Strategy game"
+    },
+    "lorevolve": {
+      "name": "LorEvolve"
+    },
+    "ai-workflow": {
+      "name": "the AI workflow"
+    }
+  },
+  "listen": {
+    "enabled": true,
+    "wake_threshold": 0.5,
+    "window_hours": 2,
+    "summary_model": "haiku",
+    "ack_line": "Yes, sir?",
+    "gather_line": "Let me gather some context, sir.",
+    "missed_line": "Sorry, sir, I didn't catch that.",
+    "unknown_line": "Sir, I only report status for now.",
+    "nothing_line": "Sir, nothing is in progress right now.",
+    "state_words": [
+      "state",
+      "status",
+      "doing",
+      "update",
+      "summary",
+      "progress",
+      "going on"
+    ]
+  }
+}

@@ -15,6 +15,12 @@ jobs:
         run: python3 scripts/ui-rules-hook.py --test
       - name: Context hook self-check
         run: python3 scripts/context-hook.py --test
+      - name: Jarvis hook self-check
+        run: python3 scripts/jarvis-hook.py --test
+      - name: Jarvis listener self-check
+        run: python3 scripts/jarvis-listen.py --test
+      - name: Jarvis summary self-check
+        run: python3 scripts/jarvis-summary.py --test
       - name: Agent model hook self-check
         run: python3 scripts/agent-model-hook.py --test
         working-directory: .

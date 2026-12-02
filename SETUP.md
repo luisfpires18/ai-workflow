@@ -88,6 +88,7 @@ On at session start, no manual step.
 | UI rules hook | same clone | second command in that entry: `python "D:/Workspace/ai-workflow/scripts/ui-rules-hook.py"` |
 | Milestone loop | same clone; needs `gh`, `claude` and, per repository, `.ai/checks.sh` | by hand, from the repository root on its clean integration branch: `python "D:/Workspace/ai-workflow/scripts/milestone-loop.py" "M<n>: <title>"` (test: `--test`, no network) |
 | Context hook | same clone | PreToolUse, matcher `.*`, and UserPromptSubmit: `python "D:/Workspace/ai-workflow/scripts/context-hook.py"` (never blocks; `AI_ROLE=task` hands off at 30% of the model window, any other chat moves to a fresh session at 35%; `AI_CONTEXT_WARN_PCT`, `AI_CONTEXT_STOP_PCT`, `AI_CONTEXT_WINDOW` tune it, `AI_CONTEXT_WARN` and `AI_CONTEXT_STOP` set absolute tokens) |
+| Jarvis voice (Windows) | same clone; `ELEVENLABS_API_KEY` user environment variable (never in this repository); `pip install openwakeword sounddevice numpy`; `claude auth login` (the CLI sign-in is separate from the desktop app; without it summaries fall back to session titles) | One command per PC: `python "D:/Workspace/ai-workflow/scripts/jarvis-hook.py" --install`. It adds the hooks (`Notification`, `PreToolUse` on `AskUserQuestion`, `Stop`, `StopFailure`) to `~/.claude/settings.json` with this clone's path (backup: `settings.json.pre-jarvis`) and puts `jarvis-listen.cmd` in `shell:startup`. Rerun after moving the clone. Alerts speak when a session needs permission or asks a question; "Hey Jarvis, what is the current state?" speaks one sentence per project active in the last 2 hours. Uses the Windows default mic and speakers. Everything it says: `scripts/jarvis.json`. Log and audio cache: `%LOCALAPPDATA%\jarvis-voice` |
 | Agent model hook | same clone | PreToolUse, matcher `Agent\|Task`: `python "D:/Workspace/ai-workflow/scripts/agent-model-hook.py"` (blocks a `general-purpose` subagent call with no `model`) |
 
 ```bash
@@ -95,6 +96,9 @@ rtk init --show                  # expect: [ok] Hook ... [ok] settings.json: RTK
 python D:/Workspace/ai-workflow/scripts/file-size-hook.py --test   # expect: ok
 python D:/Workspace/ai-workflow/scripts/ui-rules-hook.py --test     # expect: ok
 python D:/Workspace/ai-workflow/scripts/context-hook.py --test      # expect: ok
+python D:/Workspace/ai-workflow/scripts/jarvis-hook.py --test       # expect: ok
+python D:/Workspace/ai-workflow/scripts/jarvis-listen.py --test     # expect: ok
+python D:/Workspace/ai-workflow/scripts/jarvis-summary.py --test    # expect: ok
 python D:/Workspace/ai-workflow/scripts/agent-model-hook.py --test  # expect: ok
 ```
 Then confirm the Caveman and Ponytail banners in a new session.
