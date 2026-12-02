@@ -53,7 +53,7 @@ trap cleanup EXIT
 
 tree_state() {
   git status --porcelain
-  { git diff; git ls-files -o --exclude-standard -z | xargs -0 -r cat 2>/dev/null; } | md5sum
+  { git diff; git diff --cached; git ls-files -o --exclude-standard -z | xargs -0 -r cat 2>/dev/null; } | md5sum
 }
 
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || skip "not inside a git repository"
