@@ -116,6 +116,26 @@ body:
     attributes:
       label: Hints
       description: Optional. Where to look first, helpers to reuse, similar past PRs.
+  - type: input
+    id: asset-provider
+    attributes:
+      label: Asset provider
+      description: Optional. meshy, tripo or polyhaven, for a 3D asset task only. Wins over the Milestone and .ai/PROJECT.md.
+  - type: input
+    id: audio-provider
+    attributes:
+      label: Audio provider
+      description: Optional. elevenlabs or lyria, or a map per category (music, sfx, voice, ambience), for an audio task only. Wins over the Milestone and .ai/PROJECT.md.
+  - type: input
+    id: image-provider
+    attributes:
+      label: Image provider
+      description: Optional. openai, gemini or import, for a 2D image task only. Wins over the Milestone and .ai/PROJECT.md.
+  - type: input
+    id: budget
+    attributes:
+      label: Budget
+      description: 'Optional. The owner''s approved spend for this task, e.g. {"approved": "2026-12-01", "credits": 5000} or "eur". No paid call without it or a Milestone budget.'
   - type: textarea
     id: questions
     attributes:

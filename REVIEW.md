@@ -31,7 +31,7 @@ A draft PR with no file changes is a plan; the PR body is the plan. Judge it aga
 - **When:** plan phase, round 1, or a rerun with `GEMINI_RERUN=1` when the plan's approach changes (a different design or file set). Fixes for single findings do not trigger a rerun. Never on code reviews. `GEMINI_REVIEW=0` turns it off.
 - **How:** `agy` (Antigravity CLI, Google AI Pro subscription; never API billing) in a disposable detached worktree under `.ai/tmp/`, removed after every run. This isolates and detects changes; it does not enforce read-only. Input excludes every earlier reviewer comment and consolidation comment. Timeout `GEMINI_TIMEOUT` (900 s). The helper is `scripts/review-gemini.sh`, which `review.sh` sources (adopting repos: fetched next to `review.sh`).
 - **Never blocks:** a missing agy, no sign-in, a timeout, quota, `useG1Credits` true, a command permission denial, a modified worktree or no verdict all mean Codex alone, with no owner message. Never turn on `useG1Credits`, edit agy's `settings.json` permissions or run agy with `--dangerously-skip-permissions` to make it run. Gemini is told to read files only (file-reading tool, listed paths), which needs no permission.
-- **Consolidation:** when a Gemini comment exists, a fresh planning subagent posts one comment in this format:
+- **Consolidation:** when a Gemini comment exists, a fresh planning subagent (Agent tool `model: "fable"`, else `"opus"`) posts one comment in this format:
   ```text
   <!-- review-consolidation -->
   ## Plan review consolidation, round <n>
@@ -59,7 +59,7 @@ REQUIRED CHANGES: <numbered, actionable, in-scope corrections, or "None">
 - Never review in Codex's place, except the final review at the cap, and never edit Codex's verdict.
 
 ## At the cap
-Exit `20` means Codex reached the cap for this phase without ACCEPTED. Claude then runs one final read-only review in a subagent: model `fable` at low effort, or `opus` when Fable is unavailable, told to think hard before its verdict. It reads the same `.ai/tmp/review/` files with the same review items and ends with the verdict block, `ROUND: final`. Claude posts that text unchanged as a PR comment headed `## Final Claude review (<model>)`.
+Exit `20` means Codex reached the cap for this phase without ACCEPTED. Claude then runs one final read-only review in a subagent: Agent tool `model: "fable"` at low effort, or `opus` when Fable is unavailable, told to think hard before its verdict. It reads the same `.ai/tmp/review/` files with the same review items and ends with the verdict block, `ROUND: final`. Claude posts that text unchanged as a PR comment headed `## Final Claude review (<model>)`.
 
 The final verdict stands in for Codex's in this phase. ACCEPTED continues as a Codex ACCEPTED would. NEED CHANGES or DECLINED stops the task: report the full review history to the owner (in a milestone run, mark it stuck and move on). The final review runs once per phase and never counts as a Codex round.
 

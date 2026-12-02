@@ -30,7 +30,9 @@ TASK_LINE = re.compile(r"^\d+\.\s+#(\d+)\s+(.*?)\s*\(depends on:\s*(.*?)\)\s*$")
 # shortcut: drops env vars by name only (PROD, PRODUCTION, LIVE); upgrade to an allowlist if a repo keeps other secrets in env.
 PROD_ENV = re.compile(r"PROD|LIVE", re.I)
 PROMPT = ("Continue #{n} from its latest handoff comment, or start it if it has none. "
-          "Follow the shared workflow (WORKFLOW.md, REVIEW.md, OWNER.md). End with the PR merged "
+          "Follow the shared workflow (WORKFLOW.md, REVIEW.md, OWNER.md). Run each step as a subagent with the model "
+          "WORKFLOW.md names, passed as the Agent tool's model: plans, plan revisions, review consolidation and the "
+          "final cap review on fable (opus if Fable is unavailable). End with the PR merged "
           "after Codex ACCEPTED, or with a handoff comment on #{n} saying what is done and what is next.")
 CLOSEOUT = ("Every task of Milestone {t!r} is closed. Run the milestone close-out in WORKFLOW.md \"Milestone run\": "
             "full check and the Milestone checks in .ai/PROJECT.md. For each defect, create a fix Issue from the "
@@ -132,7 +134,7 @@ def session(run, prompt):
     """(claude JSON or None if malformed, tokens, cost in USD)."""
     env = {k: v for k, v in os.environ.items() if not PROD_ENV.search(k)}
     env["AI_ROLE"] = "task"
-    _, out = run(["claude", "-p", prompt, "--permission-mode", "bypassPermissions",
+    _, out = run(["claude", "-p", prompt, "--model", "opus", "--permission-mode", "bypassPermissions",
                   "--output-format", "json"], env=env)
     try:
         data = json.loads(out)

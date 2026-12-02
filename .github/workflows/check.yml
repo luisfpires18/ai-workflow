@@ -21,12 +21,16 @@ jobs:
         run: python3 scripts/jarvis-listen.py --test
       - name: Jarvis summary self-check
         run: python3 scripts/jarvis-summary.py --test
+      - name: Agent model hook self-check
+        run: python3 scripts/agent-model-hook.py --test
         working-directory: .
       - name: Milestone loop, issue lint and gate self-checks
         run: |
           python3 scripts/milestone-loop.py --test
           python3 scripts/issue-lint.py --test
           python3 scripts/gate.py --test
+      - name: Review script self-check
+        run: python3 scripts/review_test.py
       - name: Issue form and workflows are valid YAML
         run: python3 -c "import sys,yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" templates/github/ISSUE_TEMPLATE/*.yml .github/workflows/*.yml
       - name: adopt.sh copies no shared template (templates/README.md)
