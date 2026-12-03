@@ -15,7 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import milestone_launch as la
-from milestone_loop_test import AUTH, OK, Fake, go, merge, ml, push
+from milestone_loop_fakes import AUTH, OK, Fake, go, merge, ml, push
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 DONE_1 = {1: "open", 2: "closed", 3: "closed"}
