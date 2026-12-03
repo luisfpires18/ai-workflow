@@ -11,7 +11,8 @@ so a branch can't change the checks it is judged by or point the gate at other o
 The copy runs from a temp file in .ai/, so a script that finds the root from its own path stays in the repository.
 Fails when the branch lacks the base's last `.ai/checks.sh` commit (cut from a stale base: rebase onto it).
 Fails when the branch modifies, renames or deletes a protected path; adding new files is fine. Prints `GATE: PASS` or
-`GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log. Exit 0 on PASS, 1 on FAIL.
+`GATE: FAIL: <reason>`, writes the full log to .ai/tmp/gate.log (latest attempt) and keeps every attempt as
+.ai/tmp/gate-history/<UTC time>-<head sha>-<PASS|FAIL>.log. Exit 0 on PASS, 1 on FAIL.
 """
 
 import os
@@ -20,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 PROTECTED = (".ai/checks.sh", ".ai/PROJECT.md", ".claude/settings.json", ".github/workflows/")
@@ -123,6 +125,21 @@ def gate(root, base, run=run):
     return "GATE: PASS", log
 
 
+def write_logs(root, log, verdict):
+    """Latest log plus one file per attempt, so a later run never overwrites the only record of an earlier one."""
+    text = "\n".join(log + [verdict]) + "\n"
+    out = Path(root) / ".ai/tmp/gate.log"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    code, sha = run(["git", "rev-parse", "--short=12", "HEAD"], root)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    hist = out.parent / "gate-history"
+    hist.mkdir(exist_ok=True)
+    name = f"{stamp}-{sha.strip() if code == 0 else 'nohead'}-{'PASS' if verdict == 'GATE: PASS' else 'FAIL'}.log"
+    (hist / name).write_text(text, encoding="utf-8")
+    return hist / name
+
+
 def main(argv):
     if argv == ["--test"]:
         return self_test()
@@ -136,9 +153,7 @@ def main(argv):
               "(origin unreachable, or the line is missing)")
         return 1
     verdict, log = gate(root, base)
-    out = root / ".ai/tmp/gate.log"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(log + [verdict]) + "\n", encoding="utf-8")
+    write_logs(root, log, verdict)
     print(verdict)
     return 0 if verdict == "GATE: PASS" else 1
 
@@ -252,6 +267,10 @@ def self_test():
     assert gate(root, "dev", fake(has_checks=False)[0])[0] == "GATE: FAIL: no .ai/checks.sh on origin/dev"
     assert gate(root, "dev", fake(stale=True)[0])[0].startswith("GATE: FAIL: stale base:")
     assert not list((root / ".ai").glob("gate-*.sh"))
+    two = [write_logs(root, ["a"], "GATE: FAIL: x"), write_logs(root, ["b"], "GATE: PASS")]
+    assert two[0] != two[1] and two[0].name.endswith("-FAIL.log") and two[1].name.endswith("-PASS.log")
+    assert two[0].read_text(encoding="utf-8").startswith("a\n")
+    assert (root / ".ai/tmp/gate.log").read_text(encoding="utf-8").startswith("b\n")
     redirect_test()
     tmp.cleanup()
     print("gate: self-test passed")
