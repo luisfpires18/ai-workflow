@@ -14,7 +14,8 @@ to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress
 A failed Desktop registration stops the run after logging: the next run
 retries it before any other work. A close-out without a valid result holds the Milestone until its Run log line is deleted. If it can never succeed, register by hand and delete its Run log line.
 --accept-unverified-boundary: owner only; without it a real run refuses (owner-only boundary NOT VERIFIED).
---detach: preflight here, then continue in the background (log .ai/tmp/milestone-loop.log). --dry-run changes nothing.
+--detach: preflight here, then hand the folder lock to the background runner as `<AI_SESSION>-runner` (log .ai/tmp/milestone-loop.log).
+A second runner in the same folder refuses while the first lives (.ai/tmp/milestone-runner). --dry-run changes nothing.
 When every task is closed, a close-out session verifies the milestone and may add fix tasks (max 3 close-outs).
 Exit 0 when done or paused, 2 when it refuses to run or stops on a failure.
 """
@@ -27,11 +28,12 @@ import subprocess
 import sys
 from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from milestone_closeout import HOLD, close_out, held  # noqa: E402
-from milestone_launch import (BOUNDARY, GATE, LOCK, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
-                              log_tail, pend, probe, release, reregister,
+from milestone_launch import (BOUNDARY, GATE, LOCK, LOG, PROD_ENV, RUNNER, billing, child_env, claim, detach, flags,  # noqa: E402,F401
+                              log_tail, other_runner, pend, probe, release, reregister,
                               session, survivors, unregistered, update)
 from milestone_state import (LOG_LINE, PRLookupFailed, add_lines, api, find_pr, now, parse_tasks, pick,  # noqa: E402,F401
                              run_log, section, set_section, stuck_issues)
@@ -40,6 +42,7 @@ PAUSE_AT = 97
 REVIEW = ".ai/tmp/review.sh"
 PROMPT = ("Continue #{n} from its latest handoff comment (or start it if none) per WORKFLOW.md, REVIEW.md, and OWNER.md. "
           "Pass explicit `model` on every Agent call per WORKFLOW.md (`fable` else `opus` for plan/revision/consolidation/final cap review). "
+          "Keep the template line `Issue: #{n}` in the PR body: the runner links a PR to this task only through it. "
           "End with the PR merged after Codex ACCEPTED, or a handoff comment on #{n} (Done / Left / Next). " + LOCK)
 CLOSEOUTS = 3  # close-out rounds per run, so a defect that keeps coming back cannot loop forever
 
@@ -99,7 +102,8 @@ def loop(title, dry=False, run=sh, accept=False, launch=None):
     if not dry and not accept:
         print(f"milestone-loop: refusing to run: {GATE}")
         return 2
-    why = billing(run, env) or (None if dry else claim(run, lock))
+    pid = None if dry else other_runner(run)  # the lock alone cannot tell two runners with one ID apart
+    why = billing(run, env) or (f"runner PID {pid} still works in this folder" if pid else None) or (None if dry else claim(run, lock))
     if why:
         print(f"milestone-loop: refusing to run: {why}")
         return 2
@@ -107,19 +111,37 @@ def loop(title, dry=False, run=sh, accept=False, launch=None):
     if left:
         print(f"milestone-loop: refusing to run: session {left[0]} may still be running; wait for it to end or stop it, then rerun")
         return 2  # the lock stays held
-    if launch:
-        return launch(lock)  # the background copy claims the same ID again and releases it at the end
+    if launch:  # hand the folder to the runner under its own ID, so this session's release cannot drop it
+        rid = lock if lock.endswith("-runner") else f"{lock}-runner"
+        release(run, lock)
+        why = claim(run, rid)
+        try:
+            pid = None if why else launch(rid)
+        except Exception as e:  # a failed start must not leave the folder held by nobody running
+            why = f"detach failed: {e}"
+        if not pid:
+            release(run, rid)
+            claim(run, lock)
+            print(f"milestone-loop: refusing to run: {why or 'detach returned no PID'}")
+            return 2
+        Path(RUNNER).write_text(f"{pid}\n", encoding="utf-8")  # the runner replaces it with its own PID
+        print(f"milestone-loop: runner started in the background, PID {pid}, lock {rid}, log {LOG}. This session no longer "
+              f"owns the folder: stop or work read-only. After an interruption, rerun with AI_SESSION={rid}.")
+        return 0
+    if not dry:
+        Path(RUNNER).write_text(f"{os.getpid()}\n", encoding="utf-8")
     try:
         return work(run, repo, ms, title, dry, env, lock)
     finally:
-        # a child that outlived an interrupted run still works under this lock: keep it
+        # a child that outlived an interrupted run still works under this lock: keep it and the marker
         if not dry and not survivors(run):
             release(run, lock)
+            Path(RUNNER).unlink(missing_ok=True)
 
 
 def work(run, repo, ms, title, dry, env, lock):
     if not dry:
-        why = probe(run, env) or reregister(run, repo, ms, env)
+        why = reregister(run, repo, ms, env) or probe(run, env)  # registrations first: no model call, and a failing probe must not block them
         if why:
             print(f"milestone-loop: refusing to run: {why}")
             return 2
@@ -247,11 +269,8 @@ def main(argv):
     if "--detach" in argv:
         me = [sys.executable, "-u", os.path.abspath(__file__), *[a for a in argv if a != "--detach"]]
 
-        def launch(lock):
-            pid = detach(me, {**os.environ, "AI_SESSION": lock})
-            print(f"milestone-loop: runner started in the background, PID {pid}, log {LOG}. "
-                  "This session no longer owns the folder: stop or work read-only.")
-            return 0
+        def launch(rid):  # returns the PID; loop() reports it
+            return detach(me, {**os.environ, "AI_SESSION": rid})
     return loop(titles[0], "--dry-run" in argv, accept="--accept-unverified-boundary" in argv, launch=launch)
 
 

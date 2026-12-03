@@ -59,3 +59,18 @@ def closeout_tests():
     fake = Fake({1: "closed", 2: "closed", 3: "closed"})
     fake.closeout = lambda f: (0, DEFECTS)  # DEFECTS with nothing added
     assert go(fake) == 2 and "stopped: close-out failed" in summary(fake)
+
+    # the task list must survive close-out: CLEAN after a removal, or DEFECTS that also edits a task, stays held
+    def drop(f):
+        f.desc = f.desc.replace("1. #3 [WEB-003] Docs (depends on: None)\n", "")
+        return 0, CLEAN
+    def edit(f):
+        f.states[4] = "open"
+        f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks").replace("Submit", "Skip")
+                                + "\n1. #4 [WEB-004] Fix (depends on: None)")
+        return 0, DEFECTS
+    for change in (drop, edit):
+        fake = Fake({1: "closed", 2: "closed", 3: "closed"})
+        fake.closeout = change
+        assert go(fake) == 2 and "stopped: close-out failed" in summary(fake) and "milestone verified" not in fake.desc, change
+        assert go(fake) == 2 and fake.closeouts == 1 and "stopped: close-out unverified" in fake.desc, change

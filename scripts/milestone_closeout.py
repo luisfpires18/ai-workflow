@@ -38,10 +38,11 @@ def close_out(run, repo, ms, title, tasks, env, n):
     word = "" if ok else " failed"
     add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {n}{word} ({tokens} tok)" + tail], drop=pending)
     print(f"milestone-loop: close-out {n}{word}")
-    after = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    added = {t[0] for t in parse_tasks(after)} - {t[0] for t in tasks}
+    after = parse_tasks(json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or "")
+    kept = all(t in after for t in tasks)  # every earlier task stays, unchanged
+    added = {t[0] for t in after} - {t[0] for t in tasks}  # parsed task lines only
     # DEFECTS must come with fix tasks, CLEAN without any; anything else is not a result
-    good = (found == "DEFECTS" and added) or (found == "CLEAN" and not added)
+    good = kept and ((found == "DEFECTS" and added) or (found == "CLEAN" and not added))
     if good:
         add_lines(run, repo, ms, "Run log", [], drop=hold)
     return found, (None if good else "close-out failed") or unregistered(tail), tokens, cost

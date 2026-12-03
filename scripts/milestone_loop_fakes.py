@@ -34,12 +34,12 @@ FORBIDDEN = {"--resume", "--continue", "--fork-session", "--bg"}
 
 
 def merge(fake, n):
-    fake.prs[n] = {"number": 10 + n, "state": "MERGED", "headRefOid": "f" * 40, "title": f"Fix (closes #{n})", "body": ""}
+    fake.prs[n] = {"number": 10 + n, "state": "MERGED", "headRefOid": "f" * 40, "title": "Fix", "body": f"Issue: #{n}\nTier: Small"}
     return 0, OK
 
 
 def push(fake, n):
-    pr = fake.prs.setdefault(n, {"number": 10 + n, "state": "OPEN", "title": "WIP", "body": f"Closes #{n}"})
+    pr = fake.prs.setdefault(n, {"number": 10 + n, "state": "OPEN", "title": "WIP", "body": f"Issue: #{n}"})
     pr["headRefOid"] = str(len(fake.claude_calls)) * 40
     return 0, OK
 
@@ -65,18 +65,20 @@ class Fake:
         self.claims, self.releases, self.busy_after, self.close_fails = [], [], None, False
         self.pull = (0, "")
         self.pr_list = []  # queued replies for `gh pr list`; None or an empty queue answers from self.prs
-        self.alive = set()
+        self.alive, self.runners, self.holder = set(), set(), None  # live session IDs, live runner PIDs, lock holder
         self.desktop, self.registered = (lambda sid: 0), []
 
     def __call__(self, cmd, env=None, timeout=None, console=False):
         c = list(cmd)
         if c[:2] == ["bash", ".ai/tmp/session.sh"]:
-            if c[2] == "release":
+            if c[2] == "release":  # like session.sh: only the holder's own ID frees the folder
                 self.releases.append(c[3])
+                self.holder = None if self.holder == c[3] else self.holder
                 return 0, "RELEASED\n"
             self.claims.append(c[3])
-            if self.busy_after is not None and len(self.claims) > self.busy_after:
+            if self.holder not in (None, c[3]) or self.busy_after is not None and len(self.claims) > self.busy_after:
                 return 3, "BUSY: session other holds this folder.\n"
+            self.holder = c[3]
             return 0, f"CLAIMED by {c[3]}\n"
         if c == ["claude", "auth", "status"]:
             return self.auth
@@ -90,8 +92,11 @@ class Fake:
             return 0, self.dirty
         if c[0] in ("powershell", "ps"):
             if c[0] == "ps":
+                if "pid=,args=" in c:
+                    return 0, "".join(f" {p} python scripts/milestone-loop.py M1\n" for p in self.runners)
                 return 0, "".join(f"claude -p x --session-id {s}\n" for s in self.alive)
-            return 0, "ALIVE\n" if any(s in c[-1] for s in self.alive) else "GONE\n"
+            live = [s for s in self.alive if s in c[-1]] + [p for p in self.runners if f"ProcessId={p}'" in c[-1]]
+            return 0, "ALIVE\n" if live else "GONE\n"
         if c[:2] == ["git", "pull"]:
             return self.pull
         if c[:3] == ["gh", "repo", "view"]:

@@ -71,13 +71,16 @@ def launch_tests():
     assert code == 0 and "subscriptionType max" in out and "owner@example.com" not in out and "Org" not in out
     bad = [(0, json.dumps({**AUTH, "apiKeySource": "ANTHROPIC_API_KEY"})), (0, json.dumps({**AUTH, "authMethod": "apiKey"})),
            (0, json.dumps({**AUTH, "loggedIn": False})), (0, json.dumps({k: v for k, v in AUTH.items() if k != "subscriptionType"})),
-           (0, "Logged in as someone"), (1, json.dumps(AUTH))]
+           (0, "Logged in as someone"), (1, json.dumps(AUTH)), (0, json.dumps({**AUTH, "subscriptionType": "free"})),
+           (0, json.dumps({**AUTH, "subscriptionType": "api_usage"}))]
     for auth in bad:
         fake = Fake(DONE_1, [merge])
         fake.auth = auth
         code, out = out_of(fake)
         assert code == 2 and not fake.claude_calls and not fake.probes and not fake.patches and not fake.claims, auth
         assert "owner@example.com" not in out
+    with redirect_stdout(io.StringIO()):  # the plan allowlist ignores case
+        assert la.billing(lambda c, env=None: (0, json.dumps({**AUTH, "subscriptionType": "Team"})), {}) is None
 
     # 4. lock: BUSY at start refuses; the given AI_SESSION is claimed and handed to every child; BUSY mid-run stops
     fake = Fake(DONE_1, [merge])
@@ -253,9 +256,26 @@ def launch_tests():
     p = Popen(refuse=True)
     assert la.detach(["x"], {}, popen=p, nt=True) == 4242 and [c["creationflags"] for c in p.calls] == [0x09000200, 0x08000200]
     assert "breakaway from job refused" in Path(la.LOG).read_text(encoding="utf-8")
-    fake, started = Fake(DONE_1, [merge]), []
-    assert go(fake, launch=lambda lock: started.append(lock) or 0) == 0
-    assert started == ["test-lock"] and fake.claims == ["test-lock"] and not fake.claude_calls and not fake.releases
+    fake, started, lock = Fake(DONE_1, [merge]), [], [".ai/tmp/session.sh"]
+    assert go(fake, launch=lambda rid: started.append(rid) or 4242) == 0 and Path(la.RUNNER).read_text().split() == ["4242"]
+    assert started == ["test-lock-runner"] and fake.claims == ["test-lock", "test-lock-runner"] and not fake.claude_calls
+    fake(["bash", *lock, "release", "test-lock"])  # the invoking session ends: the runner keeps the folder
+    assert fake.holder == "test-lock-runner"
+    fake.runners, claims = {4242}, len(fake.claims)  # while it lives, a second run or launch refuses before any claim
+    for rid in ("test-lock", "test-lock-runner"):
+        os.environ["AI_SESSION"] = rid
+        assert go(fake) == 2 and go(fake, launch=started.append) == 2 and len(fake.claims) == claims and len(started) == 1
+    fake.runners.clear()
+    fake(["bash", *lock, "release", "test-lock-runner"])  # it ended; its marker is stale and blocks nothing
+    assert go(fake, launch=started.append) == 2 and started[-1] == "test-lock-runner"  # no PID: a rerun keeps the ID
+    assert fake.holder == "test-lock-runner" and fake.releases[-1] == "test-lock-runner"  # handed back, not leaked
+    os.environ["AI_SESSION"] = "test-lock"
+    fake(["bash", *lock, "release", "test-lock-runner"])
+
+    def boom(rid):
+        raise OSError("refused")
+    assert go(fake, launch=boom) == 2 and fake.holder == "test-lock" and fake.releases[-1] == "test-lock-runner"
+    assert go(fake) == 0 and fake.holder is None and not Path(la.RUNNER).exists()  # a finished run frees both
     with redirect_stderr(io.StringIO()):
         assert ml.main(["M1", "--dry-run", "--detach"]) == 2 and ml.main(["--detach"]) == 2
 

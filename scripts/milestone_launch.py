@@ -25,6 +25,8 @@ GATE = ("the owner-only boundary is NOT VERIFIED: under bypassPermissions only t
         "owner-only operations. Only the owner may pass --accept-unverified-boundary; a session never adds it on its own.")
 BOUNDARY = "boundary: NOT VERIFIED (accepted by flag); deny probe passed"
 LOCK = "The folder lock is already held for you as `$AI_SESSION`. Use that ID. Do not claim a new one and do not release it."
+PLANS = ("pro", "max", "team", "enterprise")  # claude.ai subscription plans; anything else refuses
+RUNNER = ".ai/tmp/milestone-runner"  # PID of the runner working in this folder
 
 
 def flags(model):
@@ -54,7 +56,7 @@ def billing(run, env):
     sub = s.get("subscriptionType")
     checks = [("loggedIn", s.get("loggedIn") is True), ("authMethod", s.get("authMethod") == "claude.ai"),
               ("apiProvider", s.get("apiProvider") == "firstParty"),
-              ("subscriptionType", isinstance(sub, str) and bool(sub.strip())), ("apiKeySource", s.get("apiKeySource") is None)]
+              ("subscriptionType", isinstance(sub, str) and sub.strip().lower() in PLANS), ("apiKeySource", s.get("apiKeySource") is None)]
     bad = next((name for name, ok in checks if not ok), None)
     if bad:
         return f"billing check failed on {bad}"
@@ -176,6 +178,24 @@ def alive(run, sid):
         return code != 0 or out.strip() != "GONE"
     code, out = run(["ps", "-eww", "-o", "args="])
     return code != 0 or f"--session-id {sid}" in out
+
+
+def other_runner(run):
+    """PID of another runner still working in this folder (per RUNNER), else None. Unknown counts as running."""
+    try:
+        pid = int(Path(RUNNER).read_text(encoding="utf-8").split()[0])
+    except (FileNotFoundError, ValueError, IndexError):
+        return None
+    if pid in (os.getpid(), os.getppid()):  # this runner, or the launcher that started it
+        return None
+    if os.name == "nt":
+        code, out = run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                         f"if (Get-CimInstance Win32_Process -Filter 'ProcessId={pid}' | Where-Object "
+                         "{ $_.CommandLine -match 'milestone-loop' }) { 'ALIVE' } else { 'GONE' }"])
+        return pid if code != 0 or out.strip() != "GONE" else None
+    code, out = run(["ps", "-eww", "-o", "pid=,args="])
+    mine = any(ln.split(None, 1)[:1] == [str(pid)] and "milestone-loop" in ln for ln in out.splitlines())
+    return pid if code != 0 or mine else None
 
 
 def live_ids():

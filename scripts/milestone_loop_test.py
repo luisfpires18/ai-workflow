@@ -123,6 +123,21 @@ def self_test():
         assert "note by a person" in fake.desc, "text in the Run log must stay"
         assert ml.session(lambda c, env=None: (0, "[1, 2]"), "p", "n", {})[0] is None
 
+        # an unrelated merged PR that only mentions #1 neither closes #1 nor skips its session
+        fake = Fake({1: "open", 2: "closed", 3: "closed"}, [merge])
+        fake.prs["x"] = {"number": 50, "state": "MERGED", "headRefOid": "e" * 40, "title": "Docs for #1",
+                         "body": "Issue: #12\nSee #1 and closes #1 later."}
+        assert go(fake) == 0 and len(fake.claude_calls) == 2 and fake.log() == ["#1 done PR #11 merged (125 tok)"], fake.log()
+
+        # a pending registration is retried before the probe: a failing probe cannot block it, and #1 stays done
+        fake = Fake({1: "open", 2: "open", 3: "closed"}, [merge, merge])
+        fake.desktop = lambda sid: 1
+        assert go(fake) == 2 and fake.states[1] == "closed"
+        sid = fake.registered[0]
+        fake.desktop, fake.probe = (lambda sid: 0), (lambda f: (0, json.dumps({"permission_denials": []})))
+        assert go(fake) == 2 and fake.registered == [sid, sid] and len(fake.claude_calls) == 1
+        assert fake.log() == ["#1 done PR #11 merged (125 tok)"] and f"retry session {sid} desktop ok" in fake.desc
+
         # dry run changes nothing
         fake = Fake(sessions=[merge])
         assert go(fake, dry=True) == 0 and fake.patches == 0 and not fake.claude_calls

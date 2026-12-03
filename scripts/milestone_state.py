@@ -83,7 +83,8 @@ def known_pr(p):
 
 
 def find_pr(run, repo, n):
-    """Newest PR that names #n in its title or body, or None. Raises PRLookupFailed when that is unknown."""
+    """Newest PR whose body has the template line `Issue: #n`, or None. Raises PRLookupFailed when that is unknown.
+    A mere mention of #n elsewhere does not link a PR to the task (the template forbids closing keywords)."""
     code, out = run(["gh", "pr", "list", "--repo", repo, "--state", "all", "--search", f"{n} in:title,body",
                      "--limit", "100", "--json", "number,state,headRefOid,title,body"])
     try:
@@ -92,4 +93,4 @@ def find_pr(run, repo, n):
         prs = None
     if not isinstance(prs, list) or not all(map(known_pr, prs)):
         raise PRLookupFailed(n)
-    return next((p for p in prs if re.search(rf"#{n}\b", f"{p.get('title')} {p.get('body')}")), None)
+    return next((p for p in prs if re.search(rf"^[ \t]*Issue:[ \t]*#{n}\b", p["body"], re.M | re.I)), None)
