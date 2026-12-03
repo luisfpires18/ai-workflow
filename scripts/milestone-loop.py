@@ -11,6 +11,7 @@ Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed
 (unless `MILESTONE_STRICT_CODEX=1` is set to pause), checks billing and claims the folder lock (AI_SESSION),
 runs one fresh `claude -p` session (own --session-id and --name), registers it in Claude Desktop, then logs
 to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
+A failed Desktop registration stops the run after logging: register by hand (`claude --desktop --resume <id>`), rerun.
 --accept-unverified-boundary: owner only; without it a real run refuses (owner-only boundary NOT VERIFIED).
 --detach: preflight here, then continue in the background (log .ai/tmp/milestone-loop.log). --dry-run changes nothing.
 When every task is closed, a close-out session verifies the milestone and may add fix tasks (max 3 close-outs).
@@ -103,6 +104,11 @@ def update(run):
     return None if code == 0 else f"git pull --ff-only failed: {out.strip()[-200:]}"
 
 
+def unregistered(tail):
+    """Why the run must stop when the Run log tail says Desktop registration failed, else None."""
+    return f"Desktop registration failed:{tail}" if " desktop failed " in tail else None
+
+
 def loop(title, dry=False, run=sh, accept=False, launch=None):
     why = unsafe(run)
     if why:
@@ -174,11 +180,13 @@ def work(run, repo, ms, title, dry, env, lock):
             data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env)
             tokens_total, cost_total = tokens_total + tokens, cost_total + cost
             clean = ok and "CLOSEOUT: CLEAN" in str(data.get("result"))
+            tail = log_tail(run, sid, data, env)
             word = "" if ok else " failed"
-            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + log_tail(run, sid, data, env)])
+            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + tail])
             print(f"milestone-loop: close-out {closeouts}{word}")
-            if not ok:
-                stop = "stopped: close-out failed"
+            why = unregistered(tail) or (None if ok else "close-out failed")
+            if why:
+                stop = f"stopped: {why}"
                 break
             continue
         n = task[0]
@@ -228,7 +236,7 @@ def work(run, repo, ms, title, dry, env, lock):
         if merged and api(run, f"repos/{repo}/issues/{n}", "--jq", ".state").strip() != "closed":
             stop = f"stopped: could not close #{n}"
             break
-        why = unsafe(run)
+        why = unregistered(tail) or unsafe(run)  # the result is logged above, so a rerun does not redo it
         if why:
             stop = f"stopped: {why}"
             break

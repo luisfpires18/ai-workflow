@@ -125,14 +125,21 @@ def launch_tests():
     fake.close_fails = True
     assert go(fake) == 2 and "stopped: could not close #1" in summary(fake) and fake.closeouts == 0
 
-    # 9. registration failure or timeout is logged; the task stays done and nothing reruns
+    # 9. registration failure or timeout stops the run after logging the result; a rerun does not redo the task
     def late(sid):
         raise subprocess.TimeoutExpired("claude", 120)
     for desk, word in [(lambda sid: 1, "desktop failed 1"), (late, "desktop failed timeout")]:
-        fake = Fake(DONE_1, [merge])
+        fake = Fake({1: "open", 2: "open", 3: "closed"}, [merge, merge])
         fake.desktop = desk
-        assert go(fake) == 0 and fake.log() == ["#1 done PR #11 merged (125 tok)"] and len(fake.claude_calls) == 2
-        assert ml.run_log(fake.desc)[1].endswith(word) and "milestone verified" in summary(fake)
+        assert go(fake) == 2 and len(fake.claude_calls) == 1 and fake.states == {1: "closed", 2: "open", 3: "closed"}
+        assert fake.log() == ["#1 done PR #11 merged (125 tok)"] and ml.run_log(fake.desc)[1].endswith(word)
+        assert "stopped: Desktop registration failed" in summary(fake)
+        fake.desktop = lambda sid: 0
+        assert go(fake) == 0 and [opt(c, "--name").split()[2] for c in fake.claude_calls[1:2]] == ["#2"]
+        # the same on a close-out: a clean result is not reported as verified
+        fake = Fake({1: "closed", 2: "closed", 3: "closed"})
+        fake.desktop = desk
+        assert go(fake) == 2 and fake.closeouts == 1 and "milestone verified" not in summary(fake)
 
     # 10. M<n> resolves to its Milestone; an ambiguous or unknown prefix refuses
     fake = Fake(DONE_1, [merge])
