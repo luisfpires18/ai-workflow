@@ -7,10 +7,12 @@ import os
 import re
 import subprocess
 import uuid
+from pathlib import Path
 
 from milestone_state import add_lines, api, now, run_log
 
 LOG = ".ai/tmp/milestone-loop.log"
+LIVE = ".ai/tmp/milestone-live"  # session IDs launched from this folder whose call has not returned
 # shortcut: drops env vars by name only (PROD, PRODUCTION, LIVE); upgrade to an allowlist if a repo keeps other secrets in env.
 PROD_ENV = re.compile(r"PROD|LIVE", re.I)
 # A tripwire for the plain spelling of a few owner-only commands, not a hard boundary: a reworded command gets past it.
@@ -129,7 +131,11 @@ def session(run, prompt, name, env, sid=None):
     """One fresh session: (claude JSON or None if malformed, tokens, cost in USD, session ID, ok).
     ok needs exit 0, no is_error and the JSON session_id equal to the one passed in."""
     sid = sid or str(uuid.uuid4())
+    os.makedirs(os.path.dirname(LIVE), exist_ok=True)
+    save_live([*live_ids(), sid])
+    # no finally: an interrupted call leaves the ID listed, because the child may outlive us
     code, out = run(["claude", "-p", prompt, *flags("sonnet"), "--session-id", sid, "--name", name], env=env)
+    save_live([s for s in live_ids() if s != sid])
     try:
         data = json.loads(out)
         usage = data.get("usage") or {}
@@ -163,6 +169,26 @@ def alive(run, sid):
         return code != 0 or out.strip() != "GONE"
     code, out = run(["ps", "-eww", "-o", "args="])
     return code != 0 or f"--session-id {sid}" in out
+
+
+def live_ids():
+    try:
+        return Path(LIVE).read_text(encoding="utf-8").split()
+    except FileNotFoundError:
+        return []
+
+
+def save_live(ids):
+    Path(LIVE).write_text("".join(f"{i}\n" for i in ids), encoding="utf-8")
+
+
+def survivors(run):
+    """Listed sessions of any Milestone that may still be running; ended ones are pruned."""
+    ids = live_ids()
+    left = [sid for sid in ids if alive(run, sid)]
+    if left != ids:
+        save_live(left)
+    return left
 
 
 def unregistered_ids(run, repo, ms):

@@ -10,7 +10,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from milestone_loop_fakes import CLEAN, DESC, Fake, garbage, go, merge, ml, nothing, push
+from milestone_loop_fakes import CLEAN, DEFECTS, DESC, Fake, garbage, go, merge, ml, nothing, push
 
 def self_test():
     # picking order and dependencies
@@ -60,7 +60,7 @@ def self_test():
         def add_fix(f):
             f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + "\n1. #4 [WEB-004] Fix (depends on: None)")
             f.closeout = lambda f: (0, CLEAN)
-            return 0, "{}"
+            return 0, DEFECTS
         fake.closeout = add_fix
         fake.prs = {}
         assert go(fake) == 0 and fake.closeouts == 2 and fake.states[4] == "closed", fake.log()
@@ -71,7 +71,7 @@ def self_test():
             k = 4 + f.closeouts
             f.states[k] = "open"
             f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + f"\n1. #{k} [WEB-00{k}] Fix (depends on: None)")
-            return 0, "{}"
+            return 0, DEFECTS
         fake.closeout = again
         assert go(fake) == 0 and fake.closeouts == 3, fake.log()
 

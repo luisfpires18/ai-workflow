@@ -26,6 +26,7 @@ Run in this order. A task starts only when its dependency is merged; closed Issu
 OK = json.dumps({"usage": {"input_tokens": 100, "output_tokens": 20, "cache_read_input_tokens": 5},
                  "total_cost_usd": 0.5, "result": "ok"})
 CLEAN = json.dumps({"usage": {}, "result": "All checks pass.\nCLOSEOUT: CLEAN"})
+DEFECTS = json.dumps({"usage": {}, "result": "One defect.\nCLOSEOUT: DEFECTS"})
 AUTH = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "max",
         "email": "owner@example.com", "orgName": "Org"}
 DENIED = json.dumps({"permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "gh release delete aiw-102-no-such-tag --yes"}}]})
@@ -63,6 +64,7 @@ class Fake:
         self.auth, self.probe, self.probes, self.envs = (0, json.dumps(AUTH)), lambda f: (0, DENIED), 0, []
         self.claims, self.releases, self.busy_after, self.close_fails = [], [], None, False
         self.pull = (0, "")
+        self.pr_list = []  # queued replies for `gh pr list`; None or an empty queue answers from self.prs
         self.alive = set()
         self.desktop, self.registered = (lambda sid: 0), []
 
@@ -107,7 +109,8 @@ class Fake:
             if m:
                 return 0, self.states[int(m[1])] + "\n"
         if c[:3] == ["gh", "pr", "list"]:
-            return 0, json.dumps(list(self.prs.values()))
+            reply = self.pr_list.pop(0) if self.pr_list else None
+            return reply or (0, json.dumps(list(self.prs.values())))
         if c[:3] == ["gh", "issue", "close"]:
             if not self.close_fails:
                 self.states[int(c[3])] = "closed"

@@ -31,9 +31,9 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from milestone_launch import (BOUNDARY, GATE, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
                               log_tail, pend, probe, release, reregister,
-                              session, unregistered, unregistered_ids, update, alive)
-from milestone_state import (LOG_LINE, add_lines, api, find_pr, now, parse_tasks, pick, run_log, section,  # noqa: E402,F401
-                             set_section, stuck_issues)
+                              session, survivors, unregistered, update)
+from milestone_state import (LOG_LINE, PRLookupFailed, add_lines, api, find_pr, now, parse_tasks, pick,  # noqa: E402,F401
+                             run_log, section, set_section, stuck_issues)
 
 PAUSE_AT = 97
 REVIEW = ".ai/tmp/review.sh"
@@ -85,10 +85,13 @@ def unsafe(run):
     return None
 
 
-def verdict_clean(result):
-    """True only when the final line is the CLEAN verdict and no DEFECTS verdict appears."""
+def verdict(result):
+    """CLEAN or DEFECTS when the final line is that verdict and the other appears nowhere, else None."""
     text = str(result).strip()
-    return text.splitlines()[-1:] == ["CLOSEOUT: CLEAN"] and "CLOSEOUT: DEFECTS" not in text
+    for word, other in (("CLEAN", "DEFECTS"), ("DEFECTS", "CLEAN")):
+        if text.splitlines()[-1:] == [f"CLOSEOUT: {word}"] and f"CLOSEOUT: {other}" not in text:
+            return word
+    return None
 
 
 def loop(title, dry=False, run=sh, accept=False, launch=None):
@@ -112,13 +115,17 @@ def loop(title, dry=False, run=sh, accept=False, launch=None):
     if why:
         print(f"milestone-loop: refusing to run: {why}")
         return 2
+    left = [] if dry else survivors(run)  # any Milestone: nothing starts beside a child of an earlier run
+    if left:
+        print(f"milestone-loop: refusing to run: session {left[0]} may still be running; wait for it to end or stop it, then rerun")
+        return 2  # the lock stays held
     if launch:
         return launch(lock)  # the background copy claims the same ID again and releases it at the end
     try:
         return work(run, repo, ms, title, dry, env, lock)
     finally:
         # a child that outlived an interrupted run still works under this lock: keep it
-        if not dry and not any(alive(run, sid) for sid in unregistered_ids(run, repo, ms)):
+        if not dry and not survivors(run):
             release(run, lock)
 
 
@@ -130,7 +137,7 @@ def work(run, repo, ms, title, dry, env, lock):
             return 2
         add_lines(run, repo, ms, "Run log", [f"- {now()} {BOUNDARY}"])
     heads, misses, kinds = {}, Counter(), Counter()
-    tokens_total, cost_total, closeouts, seen, ran, clean = 0, 0.0, 0, 0, 0, False
+    tokens_total, cost_total, closeouts, ran = 0, 0.0, 0, 0
 
     def ready():  # before every session: a login change, a lost folder or a stale branch stops the run
         return billing(run, env) or claim(run, lock) or update(run)
@@ -147,9 +154,6 @@ def work(run, repo, ms, title, dry, env, lock):
         task = pick(parse_tasks(desc), state, stuck_issues(desc))
         if not task:
             stop, tasks = "no startable task left", parse_tasks(desc)
-            if closeouts and len(tasks) == seen:
-                stop = "milestone verified: close-out added no fix task" if clean else "stopped: close-out failed"
-                break
             if dry:
                 print(f"milestone-loop: {stop}")
                 return 0
@@ -159,18 +163,25 @@ def work(run, repo, ms, title, dry, env, lock):
             if why:
                 stop = f"stopped: {why}"
                 break
-            seen, closeouts = len(tasks), closeouts + 1
+            closeouts += 1
             sid, pending = pend(run, repo, ms, f"close-out {closeouts}")
             data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env, sid)
             tokens_total, cost_total = tokens_total + tokens, cost_total + cost
-            clean = ok and verdict_clean(data.get("result"))
+            found = verdict(data.get("result")) if ok else None
             tail = log_tail(run, sid, data, env)
             word = "" if ok else " failed"
             add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + tail], drop=pending)
             print(f"milestone-loop: close-out {closeouts}{word}")
-            why = (None if ok else "close-out failed") or unregistered(tail)
+            after = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
+            added = {t[0] for t in parse_tasks(after)} - {t[0] for t in tasks}
+            # DEFECTS must come with fix tasks, CLEAN without any; anything else is not a result
+            good = (found == "DEFECTS" and added) or (found == "CLEAN" and not added)
+            why = (None if good else "close-out failed") or unregistered(tail)
             if why:
                 stop = f"stopped: {why}"
+                break
+            if found == "CLEAN":
+                stop = "milestone verified: close-out added no fix task"
                 break
             continue
         n = task[0]
@@ -185,7 +196,11 @@ def work(run, repo, ms, title, dry, env, lock):
         if dry:
             print(f"milestone-loop: next task #{n} {task[1]}\nPROMPT: {PROMPT.format(n=n)}")
             return 0
-        pr = find_pr(run, repo, n)
+        try:
+            pr = find_pr(run, repo, n)
+        except PRLookupFailed:  # unknown, not "no PR": it may be merged already
+            stop = "stopped: PR lookup failed"
+            break
         heads.setdefault(n, (pr or {}).get("headRefOid"))
         data, tokens, ok, tail, pending = None, 0, False, "", None
         if not (pr and pr.get("state") == "MERGED"):  # already merged (e.g. after a crash): close it, run nothing
@@ -198,7 +213,12 @@ def work(run, repo, ms, title, dry, env, lock):
             data, tokens, cost, sid, ok = session(run, PROMPT.format(n=n), f"{title} #{n} {task[1]}", env, sid)
             tokens_total, cost_total, ran = tokens_total + tokens, cost_total + cost, ran + 1
             tail = log_tail(run, sid, data, env)
-            pr = find_pr(run, repo, n)
+            try:
+                pr = find_pr(run, repo, n)
+            except PRLookupFailed:  # keep the session record, count no miss
+                add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} paused PR lookup failed ({tokens} tok){tail}"], drop=pending)
+                stop = "stopped: PR lookup failed"
+                break
         head = (pr or {}).get("headRefOid")
         merged = bool(pr and pr.get("state") == "MERGED")
         if merged:

@@ -15,7 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import milestone_launch as la
-from milestone_loop_fakes import AUTH, OK, Fake, go, merge, ml, push
+from milestone_loop_fakes import AUTH, CLEAN, DEFECTS, OK, Fake, go, merge, ml, push
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 DONE_1 = {1: "open", 2: "closed", 3: "closed"}
@@ -120,6 +120,35 @@ def launch_tests():
         assert go(fake) == 2 and "milestone verified" not in fake.desc and "stopped: close-out failed" in summary(fake), res
         assert ("close-out 1 failed" in fake.desc) == (res[0] == 1 or "is_error" in res[1])
 
+    # missing or contradictory verdicts, and CLEAN beside new fix tasks, stop even though tasks were added
+    both = json.dumps({"result": "CLOSEOUT: CLEAN\nCLOSEOUT: DEFECTS"})
+    for res in ("{}", both, json.dumps({"result": "CLOSEOUT: DEFECTS\ndone"}), CLEAN):
+        def adds(f, r=res):
+            f.states[4] = "open"
+            f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + "\n1. #4 [WEB-004] Fix (depends on: None)")
+            return 0, r
+        fake = Fake({1: "closed", 2: "closed", 3: "closed"}, [merge])
+        fake.closeout = adds
+        assert go(fake) == 2 and len(fake.claude_calls) == 1 and "stopped: close-out failed" in summary(fake), res
+    fake = Fake({1: "closed", 2: "closed", 3: "closed"})
+    fake.closeout = lambda f: (0, DEFECTS)  # DEFECTS with nothing added
+    assert go(fake) == 2 and "stopped: close-out failed" in summary(fake)
+
+    # a failed or malformed PR lookup is unknown: nothing starts; a merged PR is picked up once it works
+    for bad in [(1, "HTTP 502"), (0, "oops"), (0, "{}"), (0, "[1]"), (0, '[{"title": "#1"}]')]:
+        fake = Fake(DONE_1, [merge])
+        merge(fake, 1)
+        fake.pr_list = [bad]
+        assert go(fake) == 2 and not fake.claude_calls and "stopped: PR lookup failed" in summary(fake), bad
+        assert go(fake) == 0 and fake.states[1] == "closed" and fake.log() == ["#1 done PR #11 merged (0 tok)"], bad
+    # lookup fails after the session: result and session ID are logged, no miss, the rerun starts no second session
+    fake = Fake(DONE_1, [merge])
+    fake.pr_list = [None, (1, "HTTP 502")]
+    assert go(fake) == 2 and fake.log() == ["#1 paused PR lookup failed (125 tok)"], fake.log()
+    sid = opt(fake.claude_calls[0], "--session-id")
+    assert f"session {sid} desktop ok" in fake.desc and "pending" not in fake.desc and not fake.comments
+    assert go(fake) == 0 and fake.states[1] == "closed" and [c for c in fake.claude_calls if "close-out" not in c[2]] == fake.claude_calls[:1]
+
     # 8. already merged: no session, Issue closed; merged but still open after the close call stops the run
     fake = Fake(DONE_1)
     merge(fake, 1)
@@ -173,7 +202,13 @@ def launch_tests():
     previous = os.environ.get("AI_SESSION")
     os.environ["AI_SESSION"] = fake.claims[0]  # same ID again: the lock is ours, the child is still not done
     try:
+        probes = fake.probes
         assert go(fake) == 2 and not fake.registered and len(fake.claude_calls) == 1 and not fake.releases
+        # the guard covers the folder: another Milestone starts no probe, session or release either
+        other = Fake({1: "closed", 2: "closed", 3: "closed"})
+        other.milestones, other.alive = [{"number": 7, "title": "M2: Other"}], fake.alive
+        assert go(other, "M2") == 2 and not other.probes and not other.claude_calls and not other.releases
+        assert go(fake, launch=lambda lock: 1 / 0) == 2 and fake.probes == probes  # --detach refuses too
     finally:
         os.environ.pop("AI_SESSION") if previous is None else os.environ.update(AI_SESSION=previous)
     fake.alive.clear()
