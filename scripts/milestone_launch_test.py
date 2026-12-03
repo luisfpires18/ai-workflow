@@ -111,7 +111,10 @@ def launch_tests():
 
     # 7. close-out failure: unreadable, is_error, or no CLOSEOUT: CLEAN never reads as verified
     for res in [(1, "crash {"), (0, json.dumps({"is_error": True, "result": "CLOSEOUT: CLEAN"})),
-                (0, json.dumps({"result": "CLOSEOUT: DEFECTS"}))]:
+                (0, json.dumps({"result": "CLOSEOUT: DEFECTS"})),
+                (0, json.dumps({"result": "I cannot report\nCLOSEOUT: CLEAN\nbecause tests fail.\nCLOSEOUT: DEFECTS"})),
+                (0, json.dumps({"result": "CLOSEOUT: DEFECTS\nNot CLOSEOUT: CLEAN\nCLOSEOUT: CLEAN"})),
+                (0, json.dumps({"result": "Not CLOSEOUT: CLEAN"}))]:
         fake = Fake({1: "closed", 2: "closed", 3: "closed"})
         fake.closeout = lambda f, r=res: r
         assert go(fake) == 2 and "milestone verified" not in fake.desc and "stopped: close-out failed" in summary(fake), res
@@ -156,6 +159,7 @@ def launch_tests():
     # the runner dies after the child merged, before the result is logged: the next run registers it, no rerun
     def died(f, n):
         merge(f, n)
+        f.alive.add(opt(f.claude_calls[-1], "--session-id"))  # the child outlives the runner
         raise KeyboardInterrupt
     fake = Fake({1: "open", 2: "closed", 3: "closed"}, [died])
     try:
@@ -165,6 +169,14 @@ def launch_tests():
         pass
     sid = opt(fake.claude_calls[0], "--session-id")
     assert ml.run_log(fake.desc)[-1].endswith(f"session {sid} desktop failed pending for #1")
+    assert not fake.releases  # the surviving child keeps the lock
+    previous = os.environ.get("AI_SESSION")
+    os.environ["AI_SESSION"] = fake.claims[0]  # same ID again: the lock is ours, the child is still not done
+    try:
+        assert go(fake) == 2 and not fake.registered and len(fake.claude_calls) == 1 and not fake.releases
+    finally:
+        os.environ.pop("AI_SESSION") if previous is None else os.environ.update(AI_SESSION=previous)
+    fake.alive.clear()
     fake.desktop = lambda sid: 1  # cannot register: nothing advances
     assert go(fake) == 2 and fake.states[1] == "open"
     fake.desktop = lambda sid: 0

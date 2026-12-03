@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from milestone_launch import (BOUNDARY, GATE, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
                               log_tail, pend, probe, release, reregister,
-                              session, unregistered, update)
+                              session, unregistered, unregistered_ids, update, alive)
 from milestone_state import (LOG_LINE, add_lines, api, find_pr, now, parse_tasks, pick, run_log, section,  # noqa: E402,F401
                              set_section, stuck_issues)
 
@@ -85,6 +85,12 @@ def unsafe(run):
     return None
 
 
+def verdict_clean(result):
+    """True only when the final line is the CLEAN verdict and no DEFECTS verdict appears."""
+    text = str(result).strip()
+    return text.splitlines()[-1:] == ["CLOSEOUT: CLEAN"] and "CLOSEOUT: DEFECTS" not in text
+
+
 def loop(title, dry=False, run=sh, accept=False, launch=None):
     why = unsafe(run)
     if why:
@@ -111,7 +117,8 @@ def loop(title, dry=False, run=sh, accept=False, launch=None):
     try:
         return work(run, repo, ms, title, dry, env, lock)
     finally:
-        if not dry:
+        # a child that outlived an interrupted run still works under this lock: keep it
+        if not dry and not any(alive(run, sid) for sid in unregistered_ids(run, repo, ms)):
             release(run, lock)
 
 
@@ -156,7 +163,7 @@ def work(run, repo, ms, title, dry, env, lock):
             sid, pending = pend(run, repo, ms, f"close-out {closeouts}")
             data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env, sid)
             tokens_total, cost_total = tokens_total + tokens, cost_total + cost
-            clean = ok and "CLOSEOUT: CLEAN" in str(data.get("result"))
+            clean = ok and verdict_clean(data.get("result"))
             tail = log_tail(run, sid, data, env)
             word = "" if ok else " failed"
             add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + tail], drop=pending)

@@ -153,11 +153,30 @@ def unregistered(tail):
     return f"Desktop registration failed:{tail}" if " desktop failed " in tail else None
 
 
+def alive(run, sid):
+    """True while a process started with this session ID exists, or when that cannot be checked."""
+    # shortcut: sees the claude process only, not tools it left behind
+    if os.name == "nt":
+        code, out = run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                         "if (Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and "
+                         f"$_.CommandLine -match '--session-id {sid}' }}) {{ 'ALIVE' }} else {{ 'GONE' }}"])
+        return code != 0 or out.strip() != "GONE"
+    code, out = run(["ps", "-eww", "-o", "args="])
+    return code != 0 or f"--session-id {sid}" in out
+
+
+def unregistered_ids(run, repo, ms):
+    """Session IDs whose latest Run log registration status is failed (pending counts as failed)."""
+    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
+    found = (re.search(r" session (\S+) desktop (ok|failed)\b", ln) for ln in run_log(desc))
+    return [sid for sid, word in dict(m.groups() for m in found if m).items() if word == "failed"]
+
+
 def reregister(run, repo, ms, env):
     """Retry every registration the Run log still shows as failed (no model call). None, or why the run must not go on."""
-    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    last = dict(m.groups() for m in (re.search(r" session (\S+) desktop (ok|failed)\b", ln) for ln in run_log(desc)) if m)
-    for sid in [s for s, word in last.items() if word == "failed"]:
+    for sid in unregistered_ids(run, repo, ms):
+        if alive(run, sid):
+            return f"session {sid} may still be running; wait for it to end or stop it, then rerun"
         word = register(run, sid, env)
         add_lines(run, repo, ms, "Run log", [f"- {now()} retry session {sid} {word}"])
         if word != "desktop ok":

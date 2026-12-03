@@ -63,6 +63,7 @@ class Fake:
         self.auth, self.probe, self.probes, self.envs = (0, json.dumps(AUTH)), lambda f: (0, DENIED), 0, []
         self.claims, self.releases, self.busy_after, self.close_fails = [], [], None, False
         self.pull = (0, "")
+        self.alive = set()
         self.desktop, self.registered = (lambda sid: 0), []
 
     def __call__(self, cmd, env=None, timeout=None, console=False):
@@ -85,6 +86,10 @@ class Fake:
             return 0, self.branch + "\n"
         if c[:2] == ["git", "status"]:
             return 0, self.dirty
+        if c[0] in ("powershell", "ps"):
+            if c[0] == "ps":
+                return 0, "".join(f"claude -p x --session-id {s}\n" for s in self.alive)
+            return 0, "ALIVE\n" if any(s in c[-1] for s in self.alive) else "GONE\n"
         if c[:2] == ["git", "pull"]:
             return self.pull
         if c[:3] == ["gh", "repo", "view"]:
