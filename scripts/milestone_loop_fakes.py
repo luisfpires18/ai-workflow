@@ -62,6 +62,7 @@ class Fake:
         self.milestones = [{"number": 3, "title": "M0"}, {"number": 7, "title": "M1: Login"}]
         self.auth, self.probe, self.probes, self.envs = (0, json.dumps(AUTH)), lambda f: (0, DENIED), 0, []
         self.claims, self.releases, self.busy_after, self.close_fails = [], [], None, False
+        self.pull = (0, "")
         self.desktop, self.registered = (lambda sid: 0), []
 
     def __call__(self, cmd, env=None, timeout=None, console=False):
@@ -84,7 +85,9 @@ class Fake:
             return 0, self.branch + "\n"
         if c[:2] == ["git", "status"]:
             return 0, self.dirty
-        if c[:2] == ["git", "pull"] or c[:3] == ["gh", "repo", "view"]:
+        if c[:2] == ["git", "pull"]:
+            return self.pull
+        if c[:3] == ["gh", "repo", "view"]:
             return 0, "o/r\n"
         if c[:2] == ["gh", "api"]:
             a = c[2:]

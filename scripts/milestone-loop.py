@@ -98,6 +98,11 @@ def unsafe(run):
     return None
 
 
+def update(run):
+    code, out = run(["git", "pull", "--ff-only", "-q"])
+    return None if code == 0 else f"git pull --ff-only failed: {out.strip()[-200:]}"
+
+
 def loop(title, dry=False, run=sh, accept=False, launch=None):
     why = unsafe(run)
     if why:
@@ -139,7 +144,7 @@ def work(run, repo, ms, title, dry, env, lock):
     tokens_total, cost_total, closeouts, seen, ran, clean = 0, 0.0, 0, 0, 0, False
 
     def ready():  # before every session: a login change, a lost folder or a stale branch stops the run
-        return billing(run, env) or claim(run, lock)
+        return billing(run, env) or claim(run, lock) or update(run)
 
     while True:
         desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
@@ -188,7 +193,6 @@ def work(run, repo, ms, title, dry, env, lock):
         if dry:
             print(f"milestone-loop: next task #{n} {task[1]}\nPROMPT: {PROMPT.format(n=n)}")
             return 0
-        run(["git", "pull", "--ff-only", "-q"])
         pr = find_pr(run, repo, n)
         heads.setdefault(n, (pr or {}).get("headRefOid"))
         data, tokens, ok, tail = None, 0, False, ""

@@ -75,6 +75,12 @@ def self_test():
         fake.closeout = again
         assert go(fake) == 0 and fake.closeouts == 3, fake.log()
 
+        # a failed pull starts no session, neither a task nor a close-out
+        for states in ({1: "open", 2: "closed", 3: "closed"}, {1: "closed", 2: "closed", 3: "closed"}):
+            fake = Fake(states, [merge])
+            fake.pull = (1, "fatal: Not possible to fast-forward")
+            assert go(fake) == 2 and not fake.claude_calls and not fake.closeouts, fake.log()
+
         # progress then done on the same Issue
         fake = Fake({1: "open", 2: "closed", 3: "closed"}, [push, merge])
         assert go(fake) == 0
