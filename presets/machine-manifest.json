@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "marketplaces": {
+    "ponytail": {"github": "DietrichGebert/ponytail"},
+    "caveman": {"github": "JuliusBrussee/caveman"},
+    "context-mode": {"github": "mksglu/context-mode"},
+    "humanizer": {"git": "https://github.com/blader/humanizer.git"},
+    "ai-toolkits": {"github": "luisfpires18/ai-toolkit"},
+    "claude-plugins-official": {"github": "anthropics/claude-plugins-official"},
+    "awesome-gamedev-agent-skills": {"git": "https://github.com/gamedev-skills/awesome-gamedev-agent-skills.git"},
+    "godot-agent-kit": {"github": "kotaroyamazaki/godot-agent-kit"},
+    "rpgmaker-mz-mcp": {"git": "https://github.com/Redseb/rpgmaker-mz-mcp.git"},
+    "taste-skill": {"github": "Leonxlnx/taste-skill"},
+    "impeccable": {"github": "pbakaus/impeccable"},
+    "context7-marketplace": {"github": "upstash/context7"},
+    "tripo-studio": {"github": "Tripo-Developer/Tripo-Studio-MCP"},
+    "ui-ux-pro-max-skill": {"github": "nextlevelbuilder/ui-ux-pro-max-skill", "optional": true},
+    "lp-skill-packs": {"directory": "${HOME}/.claude/skill-packs", "created_by": "reconcile_skills"},
+    "anthropic-plugin-directory": {"builtin": true}
+  },
+  "retired_marketplaces": ["token-saving-mods", "local-desktop-app-uploads"],
+  "plugins": {
+    "core_on": ["ponytail@ponytail", "caveman@caveman", "context-mode@context-mode", "humanizer@humanizer",
+      "input-router@ai-toolkits", "effort-optimizer@ai-toolkits", "model-router@ai-toolkits", "cache-clock@ai-toolkits",
+      "handoff@ai-toolkits", "research-router@ai-toolkits", "efficient-browser-use@ai-toolkits", "mods@ai-toolkits",
+      "savings-proof@ai-toolkits", "model-selector@ai-toolkits", "prompt-master@ai-toolkits"],
+    "domain_off": [
+      "genres@awesome-gamedev-agent-skills", "disciplines@awesome-gamedev-agent-skills",
+      "workflows@awesome-gamedev-agent-skills", "router@awesome-gamedev-agent-skills",
+      "tripo-studio-mcp@tripo-studio",
+      "unity@awesome-gamedev-agent-skills", "unity@anthropic-plugin-directory", "unity-perf@anthropic-plugin-directory",
+      "godot@awesome-gamedev-agent-skills", "godot-agent-kit@godot-agent-kit",
+      "unreal@awesome-gamedev-agent-skills", "unreal-engine-skills-for-claude-code@claude-plugins-official",
+      "rpgmaker-mz@rpgmaker-mz-mcp",
+      "frontend-design@claude-plugins-official", "taste-skill@taste-skill", "impeccable@impeccable",
+      "context7@context7-marketplace", "microsoft-docs@claude-plugins-official",
+      "web-engines@awesome-gamedev-agent-skills",
+      "game-skills@lp-skill-packs", "godot-skills@lp-skill-packs", "frontend-skills@lp-skill-packs", "pixijs-skills@lp-skill-packs"],
+    "optional_off": ["ui-ux-pro-max@ui-ux-pro-max-skill", "superdesign@claude-plugins-official"],
+    "retired_names": ["gamedev", "ebitengine", "other-engines", "security-guidance", "playwright"],
+    "renamed": {"@token-saving-mods": "@ai-toolkits"}
+  },
+  "skills": {"universal": ["code-audit", "tech-debt-audit", "stop-slop"], "packs": ["game-skills", "godot-skills", "frontend-skills", "pixijs-skills"]},
+  "hooks": [
+    {"event": "PreToolUse", "matcher": "Write|Edit|MultiEdit", "script": "file-size-hook.py", "timeout": 10},
+    {"event": "PreToolUse", "matcher": "Write|Edit|MultiEdit", "script": "ui-rules-hook.py", "timeout": 10},
+    {"event": "PreToolUse", "matcher": "Agent|Task", "script": "agent-model-hook.py", "timeout": 10},
+    {"event": "PreToolUse", "matcher": ".*", "script": "context-hook.py", "timeout": 10},
+    {"event": "UserPromptSubmit", "matcher": "", "script": "context-hook.py", "timeout": 10}
+  ],
+  "mcp": {
+    "claude_user": {"github": {"type": "http", "url": "https://api.githubcopilot.com/mcp/readonly", "header_names": ["Authorization"]}},
+    "codex": {"github-projects": {"url": "https://api.githubcopilot.com/mcp/x/projects", "bearer_token_env_var": "WOO_GITHUB_MCP_PAT"}}
+  },
+  "codex_settings": {"managed_top_level": [], "managed_tables": ["mcp_servers.github-projects"]},
+  "machine_local": ["env.BLENDER_BIN", "env.GODOT_PATH", "permissions", "model*", "service_tier", "theme", "notify",
+    "desktop", "windows", "projects.*", "marketplaces.openai-*", "plugins.*@openai-*", "mcp_servers.node_repl", "mcp_servers.*.env"],
+  "binaries": {"rtk": "optional", "blender": "optional", "godot": "optional", "unreal": "optional", "codex": "optional"},
+  "agents": []
+}
