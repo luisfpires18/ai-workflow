@@ -115,9 +115,11 @@ def check_agents(state: dict, manifest: dict) -> list[str]:
     out, have = [], state.get("agents", {})
     for name in manifest.get("agents", []):
         src = state["clone"] / "agents" / f"{name}.md"
-        if name not in have:
+        if not src.is_file():
+            out.append(f"missing-agent-source {name}")
+        elif name not in have:
             out.append(f"missing-agent {name}")
-        elif src.is_file() and have[name] != src.read_bytes():
+        elif have[name] != src.read_bytes():
             out.append(f"stale-agent {name}")
     return out
 

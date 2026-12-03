@@ -75,6 +75,9 @@ def t_missing_source(root: Path) -> None:
     (clone / "agents" / "wf-tester.md").unlink()
     c = _run(home, clone)
     assert "missing-agent-source wf-tester" in c.notes and not (home / ".claude" / "agents" / "wf-tester.md").exists()
+    assert chk.check_agents(_state(home, clone), M) == ["missing-agent-source wf-tester"]
+    (home / ".claude" / "agents" / "wf-tester.md").write_text("old install\n", encoding="utf-8")
+    assert chk.check_agents(_state(home, clone), M) == ["missing-agent-source wf-tester"], "installed copy does not hide a lost source"
 
 
 def t_failed_replace_recovers(root: Path) -> None:
