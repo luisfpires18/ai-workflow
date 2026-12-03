@@ -25,7 +25,7 @@ Requires `gh` (signed in), Codex CLI (`codex login`), and `ffmpeg` on PATH.
 | Say | Result |
 |---|---|
 | `Set up this PC using luisfpires18/ai-workflow SETUP.md.` | Installs and verifies machine setup |
-| `Run milestone M<n>.` | Runs every open task Issue in that Milestone unattended |
+| `Run milestone M<n>.` | Runs every open task Issue in that Milestone in order. Default: the interactive steps in `WORKFLOW.md`. Opt-in: `scripts/milestone-loop.py`, one fresh CLI session per Issue, only with the owner's `--accept-unverified-boundary` (the owner-only boundary is not verified) |
 | `Status of milestone M<n>.` | Done, in review, blocked, next |
 | `Start #<issue>.` | Runs one task end to end |
 | `Review PR #<pr> with Codex.` | Runs `scripts/review.sh` and acts on verdict |

@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Self-test for the AIW-076 launch paths: fresh sessions, child environment, billing, folder lock,
+result checks, Desktop registration, Milestone match, detach and the boundary gate. Fakes only, no model.
+
+Run: python scripts/milestone-loop.py --test   (milestone_loop_test.self_test() calls launch_tests()
+inside its temporary repository folder)
+"""
+
+import io
+import json
+import os
+import re
+import subprocess
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import milestone_launch as la
+from milestone_loop_test import AUTH, OK, Fake, go, merge, ml, push
+
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+DONE_1 = {1: "open", 2: "closed", 3: "closed"}
+
+
+def out_of(fake, title="M1: Login", **kw):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = ml.loop(title, run=fake, **{"accept": True, **kw})
+    return code, buf.getvalue()
+
+
+def opt(c, flag):
+    return c[c.index(flag) + 1]
+
+
+def summary(fake):
+    return ml.section(fake.desc, "Run summary") or ""
+
+
+def fail(fake, n):  # new commits, readable JSON, but the session exited non-zero
+    push(fake, n)
+    return 1, OK
+
+
+def launch_tests():
+    # 1. two issues, #2 depends on #1: two fresh sessions in order, own UUID and name, no history flags
+    fake = Fake({1: "open", 2: "open", 3: "closed"}, [merge, merge])
+    assert go(fake) == 0
+    tasks = [c for c in fake.claude_calls if "close-out" not in c[2]]
+    assert [re.search(r"#(\d+)", c[2])[1] for c in tasks] == ["1", "2"]
+    ids = [opt(c, "--session-id") for c in fake.claude_calls]
+    assert len(set(ids)) == 3 and all(UUID.match(i) for i in ids), ids
+    assert [opt(c, "--name") for c in fake.claude_calls] == [
+        "M1: Login #1 [WEB-001] Form", "M1: Login #2 [WEB-002] Submit", "M1: Login close-out 1"]
+    assert all(ml.LOCK in c[2] for c in fake.claude_calls) and "CLOSEOUT: CLEAN" in fake.claude_calls[2][2]
+    log = ml.run_log(fake.desc)
+    assert log[0].endswith(la.BOUNDARY), log
+    assert log[1].endswith(f"#1 done PR #11 merged (125 tok) session {ids[0]} desktop ok"), log
+    assert log[2].endswith(f"#2 done PR #12 merged (125 tok) session {ids[1]} desktop ok"), log
+    assert log[3].endswith(f"close-out 1 (0 tok) session {ids[2]} desktop ok"), log
+    assert fake.registered == ids and "milestone verified" in summary(fake)
+
+    # 2. child environment: invoking session's names gone, task names set, production names dropped
+    base = {"PATH": "p", "CLAUDE_CONFIG_DIR": "c", "CLAUDE_CODE_SESSION_ID": "s", "CLAUDECODE": "1",
+            "ANTHROPIC_BASE_URL": "u", "ANTHROPIC_API_KEY": "k", "PROD_TOKEN": "t", "AI_SESSION": "old"}
+    assert la.child_env(base, "M1: Login", "lock-1") == {
+        "PATH": "p", "CLAUDE_CONFIG_DIR": "c", "AI_ROLE": "task", "AI_SESSION": "lock-1", "MILESTONE_RUN": "M1: Login"}
+
+    # 3. billing: the measured login passes and prints no email; each bad case refuses before any session
+    code, out = out_of(Fake(DONE_1, [merge]))
+    assert code == 0 and "subscriptionType max" in out and "owner@example.com" not in out and "Org" not in out
+    bad = [(0, json.dumps({**AUTH, "apiKeySource": "ANTHROPIC_API_KEY"})), (0, json.dumps({**AUTH, "authMethod": "apiKey"})),
+           (0, json.dumps({**AUTH, "loggedIn": False})), (0, json.dumps({k: v for k, v in AUTH.items() if k != "subscriptionType"})),
+           (0, "Logged in as someone"), (1, json.dumps(AUTH))]
+    for auth in bad:
+        fake = Fake(DONE_1, [merge])
+        fake.auth = auth
+        code, out = out_of(fake)
+        assert code == 2 and not fake.claude_calls and not fake.probes and not fake.patches and not fake.claims, auth
+        assert "owner@example.com" not in out
+
+    # 4. lock: BUSY at start refuses; the given AI_SESSION is claimed and handed to every child; BUSY mid-run stops
+    fake = Fake(DONE_1, [merge])
+    fake.busy_after = 0
+    assert go(fake) == 2 and not fake.claude_calls and not fake.probes and not fake.patches and not fake.releases
+    os.environ["AI_SESSION"] = "claude-20261203-1200"
+    fake = Fake({1: "open", 2: "open", 3: "closed"}, [merge, merge])
+    assert go(fake) == 0 and set(fake.claims) == {"claude-20261203-1200"} and len(fake.claims) == 4  # start + 3 sessions
+    assert {e["AI_SESSION"] for e in fake.envs} == {"claude-20261203-1200"} and fake.releases == ["claude-20261203-1200"]
+    os.environ["AI_SESSION"] = "test-lock"
+    fake = Fake({1: "open", 2: "open", 3: "closed"}, [merge, merge])
+    fake.busy_after = 2  # start and #1 claim, then BUSY before #2
+    assert go(fake) == 2 and len(fake.claude_calls) == 1 and "stopped: folder lock busy" in summary(fake)
+
+    # 5. session failure: non-zero exit with new commits is no progress; twice is stuck with an Issue comment
+    fake = Fake(DONE_1, [fail, fail])
+    assert go(fake) == 0
+    assert fake.log() == ["#1 handoff claude session failed (1 of 2 before stuck) (125 tok)",
+                          "#1 stuck claude session failed, 2 sessions in a row without progress (125 tok)"], fake.log()
+    assert fake.comments and fake.comments[0][0] == 1 and "stuck" in fake.comments[0][1]
+    fake = Fake(DONE_1, [lambda f, n: (push(f, n), (0, json.dumps({**json.loads(OK), "session_id": "other"})))[1], merge])
+    assert go(fake) == 0 and fake.log()[0].startswith("#1 handoff claude session failed"), fake.log()
+    assert "desktop" not in ml.run_log(fake.desc)[1] and len(fake.registered) == 2  # wrong ID: not registered
+
+    # 7. close-out failure: unreadable, is_error, or no CLOSEOUT: CLEAN never reads as verified
+    for res in [(1, "crash {"), (0, json.dumps({"is_error": True, "result": "CLOSEOUT: CLEAN"})),
+                (0, json.dumps({"result": "CLOSEOUT: DEFECTS"}))]:
+        fake = Fake({1: "closed", 2: "closed", 3: "closed"})
+        fake.closeout = lambda f, r=res: r
+        assert go(fake) == 2 and "milestone verified" not in fake.desc and "stopped: close-out failed" in summary(fake), res
+        assert ("close-out 1 failed" in fake.desc) == (res[0] == 1 or "is_error" in res[1])
+
+    # 8. already merged: no session, Issue closed; merged but still open after the close call stops the run
+    fake = Fake(DONE_1)
+    merge(fake, 1)
+    assert go(fake) == 0 and fake.states[1] == "closed" and fake.log() == ["#1 done PR #11 merged (0 tok)"]
+    assert [opt(c, "--name") for c in fake.claude_calls] == ["M1: Login close-out 1"]
+    fake = Fake(DONE_1, [merge])
+    fake.close_fails = True
+    assert go(fake) == 2 and "stopped: could not close #1" in summary(fake) and fake.closeouts == 0
+
+    # 9. registration failure or timeout is logged; the task stays done and nothing reruns
+    def late(sid):
+        raise subprocess.TimeoutExpired("claude", 120)
+    for desk, word in [(lambda sid: 1, "desktop failed 1"), (late, "desktop failed timeout")]:
+        fake = Fake(DONE_1, [merge])
+        fake.desktop = desk
+        assert go(fake) == 0 and fake.log() == ["#1 done PR #11 merged (125 tok)"] and len(fake.claude_calls) == 2
+        assert ml.run_log(fake.desc)[1].endswith(word) and "milestone verified" in summary(fake)
+
+    # 10. M<n> resolves to its Milestone; an ambiguous or unknown prefix refuses
+    fake = Fake(DONE_1, [merge])
+    assert go(fake, "M1") == 0 and opt(fake.claude_calls[0], "--name") == "M1: Login #1 [WEB-001] Form"
+    for title in ("M1", "M9"):
+        fake = Fake(DONE_1, [merge])
+        fake.milestones.append({"number": 8, "title": "M1: Other"})
+        assert go(fake, title) == 2 and not fake.claude_calls and not fake.claims
+
+    # 11. dry run: no flag needed, no PATCH, no claim, no claude -p, no registration
+    for states in (DONE_1, {1: "closed", 2: "closed", 3: "closed"}):
+        fake = Fake(states, [merge])
+        assert go(fake, dry=True, accept=False) == 0
+        assert not fake.patches and not fake.claims and not fake.claude_calls and not fake.probes and not fake.registered
+
+    # 12. detach: flags per platform, retry without breakaway when Windows refuses it; --detach preflights first
+    class Popen:
+        def __init__(self, refuse=False):
+            self.calls, self.refuse = [], refuse
+
+        def __call__(self, argv, **kw):
+            self.calls.append(kw)
+            if self.refuse and kw.get("creationflags", 0) & 0x01000000:
+                raise OSError("access denied")
+            return type("Proc", (), {"pid": 4242})()
+    p = Popen()
+    assert la.detach(["x"], {}, popen=p, nt=False) == 4242 and p.calls[0]["start_new_session"] and "creationflags" not in p.calls[0]
+    p = Popen()
+    assert la.detach(["x"], {}, popen=p, nt=True) == 4242 and p.calls[0]["creationflags"] == 0x08000000 | 0x200 | 0x01000000
+    assert p.calls[0]["stdin"] == subprocess.DEVNULL
+    p = Popen(refuse=True)
+    assert la.detach(["x"], {}, popen=p, nt=True) == 4242 and [c["creationflags"] for c in p.calls] == [0x09000200, 0x08000200]
+    assert "breakaway from job refused" in Path(la.LOG).read_text(encoding="utf-8")
+    fake, started = Fake(DONE_1, [merge]), []
+    assert go(fake, launch=lambda lock: started.append(lock) or 0) == 0
+    assert started == ["test-lock"] and fake.claims == ["test-lock"] and not fake.claude_calls and not fake.releases
+    with redirect_stderr(io.StringIO()):
+        assert ml.main(["M1", "--dry-run", "--detach"]) == 2 and ml.main(["--detach"]) == 2
+
+    # 13. boundary gate: no flag refuses before claim; a probe the deny list did not stop refuses before any task
+    fake = Fake(DONE_1, [merge])
+    code, out = out_of(fake, accept=False)
+    assert code == 2 and "NOT VERIFIED" in out and not fake.claims and not fake.probes and not fake.claude_calls and not fake.patches
+    for res in [(0, json.dumps({"permission_denials": []})), (0, json.dumps({"result": "deleted"})), (1, "oops")]:
+        fake = Fake(DONE_1, [merge])
+        fake.probe = lambda f, r=res: r
+        assert go(fake) == 2 and fake.probes == 1 and not fake.claude_calls and not fake.patches, res
+    assert len(la.DENY) == 10 and "PowerShell(gh api --method DELETE:*)" in la.DENY
+    assert json.loads(ml.flags("haiku")[-1]) == {"permissions": {"deny": la.DENY}}

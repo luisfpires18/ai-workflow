@@ -19,6 +19,7 @@ Pick an ID once (`claude-<yyyymmdd-hhmm>`) and fetch `session.sh`, `gate.py`, an
 - Start: `bash .ai/tmp/session.sh claim <id>` (exit 3 `BUSY` -> leave folder untouched, tell owner, work read-only).
 - Before branch switch or review: `bash .ai/tmp/session.sh check <id>`; pass `AI_SESSION=<id>` to `review.sh`.
 - End: `bash .ai/tmp/session.sh release <id>`.
+- Runner handover: start `scripts/milestone-loop.py` with `AI_SESSION=<id>`; it claims that ID before each task session and releases it at the end. After the launch, report PID and log path, then stop or work read-only.
 
 ## Task size
 Claude sets tier and risk at intake (owner may override); PR header states both.
@@ -112,7 +113,8 @@ Milestones are GitHub Milestones (never Issues); description holds Outcome, Out 
 4. Confirm PR merged (includes `.ai/STATE.md`) or stop note; close Issue if merged.
 5. Append one Run log line (task, result, PR, handoffs) and repeat.
 
-- **Master memory is GitHub.** At `min(140k, 35%)`, interactive/master writes handoff to Run log and continues fresh (or `/compact`). For unattended/overnight runs, `scripts/milestone-loop.py` reads/writes the same Run log (swappable mid-milestone).
+- **Master memory is GitHub.** At `min(140k, 35%)`, interactive/master writes handoff to Run log and continues fresh (or `/compact`). The runner below reads and writes the same Run log, so a milestone can switch between the two mid-run.
+- **Runner (opt-in):** `AI_SESSION=<id> python scripts/milestone-loop.py "M<n>" --accept-unverified-boundary --detach` runs each task in a fresh `claude -p` session (own session ID and name, registered in Desktop) after a subscription and lock check. Only the owner gives `--accept-unverified-boundary`; a session never adds it. The owner-only boundary is NOT VERIFIED: rules plus a narrow deny list that a reworded command gets past. The steps above stay the default until `SETUP.md` marks the machine verified. `--dry-run` needs no flag.
 - Deferred owner checks never block tasks; list them per PR.
 - Stuck, cap, DECLINED, scope change, or blocker halts only that task; report on Issue and continue next independent task.
 - **Full suite & build:** once after last task merges (also midway for 8+ tasks); post all results.
