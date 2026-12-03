@@ -67,10 +67,10 @@ def codex_usage(run):
     return (int(pct[1]) if pct else None), (reset[1] if reset else "unknown")
 
 
-def session(run, prompt, name, env):
+def session(run, prompt, name, env, sid=None):
     """One fresh session: (claude JSON or None if malformed, tokens, cost in USD, session ID, ok).
     ok needs exit 0, no is_error and the JSON session_id equal to the one passed in."""
-    sid = str(uuid.uuid4())
+    sid = sid or str(uuid.uuid4())
     code, out = run(["claude", "-p", prompt, *flags("sonnet"), "--session-id", sid, "--name", name], env=env)
     try:
         data = json.loads(out)
@@ -80,6 +80,14 @@ def session(run, prompt, name, env):
     except (ValueError, AttributeError, TypeError):
         return None, 0, 0.0, sid, False
     return data, tokens, cost, sid, code == 0 and not data.get("is_error") and data.get("session_id") == sid
+
+
+def pend(run, repo, ms):
+    """Log a session as unregistered BEFORE it starts, so a crash cannot lose it. Returns (ID, line to drop later)."""
+    sid = str(uuid.uuid4())
+    line = f"- {now()} session {sid} desktop failed pending"
+    add_lines(run, repo, ms, "Run log", [line])
+    return sid, line
 
 
 def unsafe(run):
@@ -190,14 +198,15 @@ def work(run, repo, ms, title, dry, env, lock):
                 stop = f"stopped: {why}"
                 break
             seen, closeouts = len(tasks), closeouts + 1
-            data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env)
+            sid, pending = pend(run, repo, ms)
+            data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env, sid)
             tokens_total, cost_total = tokens_total + tokens, cost_total + cost
             clean = ok and "CLOSEOUT: CLEAN" in str(data.get("result"))
             tail = log_tail(run, sid, data, env)
             word = "" if ok else " failed"
-            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + tail])
+            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + tail], drop=pending)
             print(f"milestone-loop: close-out {closeouts}{word}")
-            why = unregistered(tail) or (None if ok else "close-out failed")
+            why = (None if ok else "close-out failed") or unregistered(tail)
             if why:
                 stop = f"stopped: {why}"
                 break
@@ -216,21 +225,20 @@ def work(run, repo, ms, title, dry, env, lock):
             return 0
         pr = find_pr(run, repo, n)
         heads.setdefault(n, (pr or {}).get("headRefOid"))
-        data, tokens, ok, tail = None, 0, False, ""
+        data, tokens, ok, tail, pending = None, 0, False, "", None
         if not (pr and pr.get("state") == "MERGED"):  # already merged (e.g. after a crash): close it, run nothing
             why = ready()
             if why:
                 stop = f"stopped: {why}"
                 break
             print(f"milestone-loop: session for #{n} {task[1]}")
-            data, tokens, cost, sid, ok = session(run, PROMPT.format(n=n), f"{title} #{n} {task[1]}", env)
+            sid, pending = pend(run, repo, ms)
+            data, tokens, cost, sid, ok = session(run, PROMPT.format(n=n), f"{title} #{n} {task[1]}", env, sid)
             tokens_total, cost_total, ran = tokens_total + tokens, cost_total + cost, ran + 1
             tail = log_tail(run, sid, data, env)
             pr = find_pr(run, repo, n)
         head = (pr or {}).get("headRefOid")
         merged = bool(pr and pr.get("state") == "MERGED")
-        if merged and tail and " desktop " not in tail:  # finished, but no trustworthy session ID
-            tail += " desktop failed identity"
         if merged:
             run(["gh", "issue", "close", str(n), "--repo", repo])
             kind, note, misses[n] = "done", f"PR #{pr['number']} merged", 0
@@ -245,7 +253,7 @@ def work(run, repo, ms, title, dry, env, lock):
                      f"milestone-loop marked this task stuck: {note}. A person needs to look at it."])
             else:
                 kind, note = "handoff", f"{why} (1 of 2 before stuck)"
-        add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} {kind} {note} ({tokens} tok){tail}"])
+        add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} {kind} {note} ({tokens} tok){tail}"], drop=pending)
         kinds[kind] += 1
         print(f"milestone-loop: #{n} {kind}: {note}")
         if merged and api(run, f"repos/{repo}/issues/{n}", "--jq", ".state").strip() != "closed":

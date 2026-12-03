@@ -65,10 +65,10 @@ def pick(tasks, state, stuck):
     return None
 
 
-def add_lines(run, repo, ms, name, lines):
-    """Append lines to a section of the Milestone description, re-read just before writing."""
+def add_lines(run, repo, ms, name, lines, drop=None):
+    """Append lines to a section of the Milestone description (removing line `drop`), re-read just before writing."""
     desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    old = [ln for ln in (section(desc, name) or "").splitlines() if ln.strip()]
+    old = [ln for ln in (section(desc, name) or "").splitlines() if ln.strip() and ln != drop]
     api(run, "-X", "PATCH", f"repos/{repo}/milestones/{ms}", "-f",
         "description=" + set_section(desc, name, "\n".join(old + lines)))
 

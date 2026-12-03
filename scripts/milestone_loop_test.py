@@ -116,7 +116,9 @@ def self_test():
         # malformed claude JSON is no progress, not a crash
         fake = Fake({1: "open", 2: "closed", 3: "closed"}, [garbage, merge])
         fake.desc += "\n## Run log\nnote by a person\n"
-        assert go(fake) == 0
+        assert go(fake) == 2 and len(fake.claude_calls) == 1  # unreadable output: no ID to trust, stop
+        assert ml.run_log(fake.desc)[-1].endswith("desktop failed identity")
+        assert go(fake) == 0  # the retry registers it, then the task runs again
         assert fake.log()[0] == "#1 handoff claude output was not valid JSON (1 of 2 before stuck) (0 tok)", fake.log()
         assert "note by a person" in fake.desc, "text in the Run log must stay"
         assert ml.session(lambda c, env=None: (0, "[1, 2]"), "p", "n", {})[0] is None

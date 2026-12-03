@@ -101,9 +101,9 @@ def register(run, sid, env):
 
 
 def log_tail(run, sid, data, env):
-    """' session <id> desktop ...' for the Run log. A session whose ID may not exist on disk is not registered."""
+    """' session <id> desktop ...' for the Run log. A session whose ID may not exist on disk is not registered now; it is logged as failed."""
     known = isinstance(data, dict) and data.get("session_id") == sid
-    return f" session {sid}" + (f" {register(run, sid, env)}" if known else "")
+    return f" session {sid}" + (f" {register(run, sid, env)}" if known else " desktop failed identity")
 
 
 def detach(argv, env, popen=subprocess.Popen, nt=os.name == "nt"):

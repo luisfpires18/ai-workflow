@@ -98,8 +98,9 @@ def launch_tests():
                           "#1 stuck claude session failed, 2 sessions in a row without progress (125 tok)"], fake.log()
     assert fake.comments and fake.comments[0][0] == 1 and "stuck" in fake.comments[0][1]
     fake = Fake(DONE_1, [lambda f, n: (push(f, n), (0, json.dumps({**json.loads(OK), "session_id": "other"})))[1], merge])
-    assert go(fake) == 0 and fake.log()[0].startswith("#1 handoff claude session failed"), fake.log()
-    assert "desktop" not in ml.run_log(fake.desc)[1] and len(fake.registered) == 2  # wrong ID: not registered
+    assert go(fake) == 2 and fake.log()[0].startswith("#1 handoff claude session failed"), fake.log()
+    assert ml.run_log(fake.desc)[-1].endswith("desktop failed identity") and not fake.registered  # wrong ID
+    assert "pending" not in fake.desc  # the pending line is replaced by the result line
 
     # 6. blocked: #1 goes stuck, so open #2 (depends on #1) never starts; no close-out, the run ends and says why
     fake = Fake({1: "open", 2: "open", 3: "closed"}, [fail, fail])
@@ -151,6 +152,24 @@ def launch_tests():
     fake = Fake({1: "open", 2: "open", 3: "closed"}, [lambda f, n: (merge(f, n), other)[1], merge])
     assert go(fake) == 2 and len(fake.claude_calls) == 1 and fake.states[1] == "closed" and not fake.registered
     assert ml.run_log(fake.desc)[1].endswith("desktop failed identity")
+
+    # the runner dies after the child merged, before the result is logged: the next run registers it, no rerun
+    def died(f, n):
+        merge(f, n)
+        raise KeyboardInterrupt
+    fake = Fake({1: "open", 2: "closed", 3: "closed"}, [died])
+    try:
+        go(fake)
+        raise AssertionError("expected the interruption")
+    except KeyboardInterrupt:
+        pass
+    sid = opt(fake.claude_calls[0], "--session-id")
+    assert ml.run_log(fake.desc)[-1].endswith(f"session {sid} desktop failed pending")
+    fake.desktop = lambda sid: 1  # cannot register: nothing advances
+    assert go(fake) == 2 and fake.states[1] == "open"
+    fake.desktop = lambda sid: 0
+    assert go(fake) == 0 and fake.states[1] == "closed" and fake.registered[:2] == [sid, sid]
+    assert [opt(c, "--name") for c in fake.claude_calls[1:]] == ["M1: Login close-out 1"]
 
     # 10. M<n> resolves to its Milestone; an ambiguous or unknown prefix refuses
     fake = Fake(DONE_1, [merge])
