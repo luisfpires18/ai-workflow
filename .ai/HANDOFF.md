@@ -11,9 +11,11 @@ Branch `aiw-088-role-agents`, draft PR #120. Tier Standard, risk Medium, M3 task
 - CI wiring (`.ai/checks.sh` loop + check.yml step for `agent_profiles_test.py`): edited, in a separate workflow-only commit (protected path, call out in PR).
 
 ## Left
-1. Confirm `.ai/checks.sh` passes (log `.ai/tmp/aiw088-checks.log`), push both commits, call out the checks.sh push in a PR comment.
-2. Step 6: Codex code review per REVIEW.md (`bash .ai/tmp/review.sh 120 114`). Fix NEED CHANGES items.
-3. Step 7 after ACCEPTED: STATE.md, PR ready, merge, close #114, worktree cleanup. Then owner-deferred live `sync_machine.py apply --yes` (PR body checklist).
+1. Branch rebased onto origin/master e20ba7e (PR #119 / #102 merged). `.ai/checks.sh` passed (exit 0) before the rebase; rerun it on the rebased head.
+2. The #102 fresh-CLI-session path now exists: exercise the role profiles through it as the accepted plan requires (no longer UNVERIFIED). Record results in the PR body.
+3. Push note: the last commit edits `.ai/checks.sh` and check.yml (protected path); call it out in a PR comment.
+4. Step 6: Codex code review per REVIEW.md (`bash .ai/tmp/review.sh 120 114`). Fix NEED CHANGES items.
+5. Step 7 after ACCEPTED: STATE.md, PR ready, merge, close #114, worktree cleanup. Live `sync_machine.py apply --yes` stays an owner-deferred check.
 
 ## Next
 Fresh session: claim folder, read this file and PR #120 body, do Left 1.
