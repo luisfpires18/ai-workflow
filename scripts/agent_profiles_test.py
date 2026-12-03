@@ -36,6 +36,7 @@ def main() -> int:
         assert fm.get("model") in {"opus", "sonnet", "haiku"}, f"{f.name}: model"
         assert tools and "ToolSearch" in tools, f"{f.name}: tools"
         assert "Skill" not in tools, f"{f.name}: Skill costs about 11k per dispatch (F9); preload via skills:"
+        assert "tool or skill you need is missing" in text, f"{f.name}: no missing-skill stop (F10)"
         assert len(text.splitlines()) < 40, f"{f.name}: over 40 lines"
         if f.stem in READ_ONLY:
             assert not tools & {"Edit", "Write"}, f"{f.name}: read-only role has edit tools"
