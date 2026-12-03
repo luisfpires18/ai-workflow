@@ -59,7 +59,9 @@ Required for Standard tasks and Large children.
 - Check `git status` first; never stash, reset, delete, or commit unrelated work.
 - Default branch is `master` unless `.ai/PROJECT.md` specifies another integration branch. Cut task branches from freshly fetched base: `git fetch origin <base> && git switch -c <branch> origin/<base>`. Never change branch strategy.
 - **Dev pushes:** web apps push to dev without asking; games have no dev branch.
-- **Pre-push gate:** run `python .ai/tmp/gate.py` before every push and review (runs `origin/<base>`'s `.ai/checks.sh`, blocks protected-path edits, never full build). Never push or review on a failed gate.
+- **Pre-push gate:** run `python .ai/tmp/gate.py` before every push and review (runs `origin/<base>`'s `.ai/checks.sh`, blocks protected-path edits, never full build). Never push or review on a failed gate. Each attempt is kept in `.ai/tmp/gate-history/`; `.ai/tmp/gate.log` holds only the latest.
+- **Protected-path edits** (`.ai/checks.sh`, `.github/workflows/`, `.ai/PROJECT.md`, `.claude/settings.json`) go in their own workflow-only push under the exemption below, never mixed with code. The gate has no override.
+- **Live machine changes:** code that syncs or manages configuration (for example `scripts/sync_machine.py`) may touch real persistent settings (`~/.claude`, `~/.codex`, another PC) only after Codex ACCEPTED on the exact head. Before that, use temporary fixtures (`HOME` in a temp dir) and dry runs (no `--yes`). Record the head sha with every live run.
 - **Tests:** filtered tests for touched area only (`.ai/PROJECT.md`). No full suite/build per task; check PR GitHub Actions.
 - **Docs/workflow/settings-only pushes** skip gate and tests (state in one line in the report).
 - Report verification levels separately (`compile`, `tests`, `runtime`, `visual`, `packaged build`); one never proves another.
