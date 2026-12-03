@@ -249,10 +249,14 @@ def apply(home: Path, clone: Path = io.CLONE, manifest: dict | None = None, yes:
     dry = jn.Ctx(home, clone, m, runner, None, prune, overwrite, source_base=source_base, git=git)  # j=None: dry run
     failed = _run(dry)
     if failed or not dry.changes or not yes:
+        bad = [(l, f) for l, f in chk.replay_hooks(_load(home / ".claude" / "settings.json"), m) if f] if not failed and not dry.changes and probe else []
+        dry.notes += [f"hook-probe {l}: {f}" for l, f in bad]
         _show(dry, setup)
-        io.emit(f"dry run stopped at step {failed}; nothing written" if failed else "no changes" if not dry.changes
+        io.emit(f"dry run stopped at step {failed}; nothing written" if failed
+                else f"hook probes failed ({len(bad)}); apply not clean" if bad
+                else "no changes" if not dry.changes
                 else f"dry run: {len(dry.changes)} changes, nothing written. Rerun with --yes to apply.")
-        return 1 if failed else 0
+        return 1 if (failed or bad) else 0
     j = jn.Journal(home)
     try:
         failed = _run(c := jn.Ctx(home, clone, m, runner, j, prune, overwrite, probe, source_base=source_base, git=git))

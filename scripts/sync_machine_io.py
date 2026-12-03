@@ -124,7 +124,12 @@ def parse_cli_json_ids(code: int, out: str, key: str = "id") -> set[str]:
         raise RuntimeError(f"CLI did not return valid JSON: {e}") from e
     if not isinstance(data, list):
         raise RuntimeError(f"CLI JSON expected list, got {type(data).__name__}")
-    return {item[key] for item in data if isinstance(item, dict) and isinstance(item.get(key), str)}
+    ids: set[str] = set()
+    for i, item in enumerate(data):
+        if not isinstance(item, dict) or not isinstance(item.get(key), str) or not item[key]:
+            raise RuntimeError(f"CLI JSON entry {i} missing string {key!r}")
+        ids.add(item[key])
+    return ids
 
 
 def _git(clone: Path, *args: str) -> str | None:
