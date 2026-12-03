@@ -108,9 +108,15 @@ Off in all presets: `gamedev`, `ebitengine`, `other-engines`, `web-engines`, `pl
 | UI rules hook | `<ai-workflow>/scripts/ui-rules-hook.py` | Same `PreToolUse` entry |
 | Agent model hook | `<ai-workflow>/scripts/agent-model-hook.py` | `PreToolUse` (`Agent\|Task`) — blocks `general-purpose`/`Plan` without `model` |
 | Context hook | `<ai-workflow>/scripts/context-hook.py` | `PreToolUse` (`.*`) & `UserPromptSubmit` — caps at `min(110k, 30%)` (`AI_ROLE=task`), `min(140k, 35%)` (other), hard-blocks non-handoff tools at `min(180k, 50%)`; env overrides: `AI_CONTEXT_WARN`, `AI_CONTEXT_STOP`, `AI_CONTEXT_HARD` (`0` disables block), `*_PCT`, `AI_CONTEXT_WINDOW` |
-| Milestone loop | `<ai-workflow>/scripts/milestone-loop.py` | Manual from clean integration branch: `python <ai-workflow>/scripts/milestone-loop.py "M<n>: <title>"` |
+| Milestone loop (opt-in) | `<ai-workflow>/scripts/milestone-loop.py` | From a clean integration branch: `python <ai-workflow>/scripts/milestone-loop.py "M<n>" --dry-run`; real run only with the owner's flag: `AI_SESSION=<lock id> python <ai-workflow>/scripts/milestone-loop.py "M<n>" --accept-unverified-boundary --detach`. Needs a claude.ai subscription login (`claude auth status`); API-key billing refuses |
 | External helpers | `scripts/investigate-gemini.sh`, `scripts/delegate-codex.sh` | Pre-plan read-only Gemini brief (`useG1Credits` false); manual >=85% Claude overflow Codex delegation (`AI_CLAUDE_OVERFLOW=1` or `.ai/tmp/claude-overflow`, fail closed at Codex week >=80% / 5h >=85% / log >2h) |
 | Jarvis voice (Windows) | `ELEVENLABS_API_KEY` user env var; `pip install openwakeword sounddevice numpy`; `claude auth login` | `python "<ai-workflow>/scripts/jarvis-hook.py" --install` (adds hooks + `shell:startup` `jarvis-listen.cmd`; backup: `settings.json.pre-jarvis`; rerun if clone moves). Copy: `scripts/jarvis.json`. Cache/logs: `%LOCALAPPDATA%\jarvis-voice` |
+
+Milestone runner status per machine. The runner stays opt-in everywhere until a hard owner-only boundary is verified; a machine becomes the default path only after the two-issue smoke test passes there.
+| Machine | Claude CLI | Desktop | Date | Tested sha | Status |
+|---|---|---|---|---|---|
+| VICTUS | 2.1.296 | 18.19841.1 | 2026-12-03 | none (mocked tests only, smoke test not run) | CONDITIONAL GO, opt-in |
+| LP-UFOROG | not checked | not checked | — | none | UNVERIFIED, CONDITIONAL GO |
 
 Self-checks:
 ```bash

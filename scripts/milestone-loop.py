@@ -2,17 +2,22 @@
 """Work through a GitHub Milestone's tasks, one unattended Claude session at a time.
 
 Usage (from the repository root, on the integration branch, clean tree):
-  python scripts/milestone-loop.py "<milestone title>" [--dry-run]
+  python scripts/milestone-loop.py "<M<n>|milestone title>" --accept-unverified-boundary [--detach]
+  python scripts/milestone-loop.py "<M<n>|milestone title>" --dry-run
   python scripts/milestone-loop.py --test
 
 Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed, continues via the
 `review.sh` provider fallback chain (`Codex -> Gemini -> Claude`) at >=97% Codex weekly usage
-(unless `MILESTONE_STRICT_CODEX=1` is set to pause), runs one `claude -p` session (AI_ROLE=task),
-then logs to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
---dry-run prints the next task and prompt and changes nothing.
-When every task is closed, one close-out session verifies the milestone and may add fix tasks,
-which the loop then runs (at most 3 close-outs per run).
-Exit 0 when done or paused, 2 when it refuses to run.
+(unless `MILESTONE_STRICT_CODEX=1` is set to pause), checks billing and claims the folder lock (AI_SESSION),
+runs one fresh `claude -p` session (own --session-id and --name), registers it in Claude Desktop, then logs
+to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
+A failed Desktop registration stops the run after logging: the next run
+retries it before any other work. A close-out without a valid result holds the Milestone until its Run log line is deleted. If it can never succeed, register by hand and delete its Run log line.
+--accept-unverified-boundary: owner only; without it a real run refuses (owner-only boundary NOT VERIFIED).
+--detach: preflight here, then hand the folder lock to the background runner as `<AI_SESSION>-runner` (log .ai/tmp/milestone-loop.log).
+A second runner in the same folder refuses while the first lives (.ai/tmp/milestone-runner). --dry-run changes nothing.
+When every task is closed, a close-out session verifies the milestone and may add fix tasks (max 3 close-outs).
+Exit 0 when done or paused, 2 when it refuses to run or stops on a failure.
 """
 
 import json
@@ -23,88 +28,34 @@ import subprocess
 import sys
 from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from milestone_closeout import HOLD, close_out, held  # noqa: E402
+from milestone_launch import (BOUNDARY, GATE, LOCK, LOG, PROD_ENV, RUNNER, billing, child_env, claim, detach, flags,  # noqa: E402,F401
+                              log_tail, other_runner, pend, probe, release, reregister,
+                              session, survivors, unregistered, update)
+from milestone_state import (LOG_LINE, PRLookupFailed, add_lines, api, find_pr, now, parse_tasks, pick,  # noqa: E402,F401
+                             run_log, section, set_section, stuck_issues)
 
 PAUSE_AT = 97
 REVIEW = ".ai/tmp/review.sh"
-LOG_LINE = re.compile(r"^- \S+ #(\d+) (done|handoff|stuck|paused)\b")
-TASK_LINE = re.compile(r"^\d+\.\s+#(\d+)\s+(.*?)\s*\(depends on:\s*(.*?)\)\s*$")
-# shortcut: drops env vars by name only (PROD, PRODUCTION, LIVE); upgrade to an allowlist if a repo keeps other secrets in env.
-PROD_ENV = re.compile(r"PROD|LIVE", re.I)
 PROMPT = ("Continue #{n} from its latest handoff comment (or start it if none) per WORKFLOW.md, REVIEW.md, and OWNER.md. "
           "Pass explicit `model` on every Agent call per WORKFLOW.md (`fable` else `opus` for plan/revision/consolidation/final cap review). "
-          "End with the PR merged after Codex ACCEPTED, or a handoff comment on #{n} (Done / Left / Next).")
-CLOSEOUT = ("All tasks in Milestone {t!r} are closed. Run close-out (WORKFLOW.md): full check and .ai/PROJECT.md Milestone checks. "
-            "Open a template fix Issue in this Milestone and add it to ## Tasks for each defect (do not fix here); if clean, append ## Run summary.")
+          "Keep the template line `Issue: #{n}` in the PR body: the runner links a PR to this task only through it. "
+          "End with the PR merged after Codex ACCEPTED, or a handoff comment on #{n} (Done / Left / Next). " + LOCK)
 CLOSEOUTS = 3  # close-out rounds per run, so a defect that keeps coming back cannot loop forever
 
 
-def sh(cmd, env=None):
+def sh(cmd, env=None, timeout=None, console=False):
     exe = shutil.which(cmd[0]) or cmd[0]  # Windows: finds claude.cmd / gh.exe
+    if console:  # Desktop registration: own console (Windows), no pipes for Desktop to inherit
+        flag = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+        res = subprocess.run([exe, *cmd[1:]], env=env, timeout=timeout, creationflags=flag,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return res.returncode, ""
     res = subprocess.run([exe, *cmd[1:]], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return res.returncode, res.stdout if res.returncode == 0 else res.stdout + res.stderr
-
-
-def now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-
-
-def api(run, *args):
-    code, out = run(["gh", "api", *args])
-    if code != 0:
-        raise SystemExit(f"milestone-loop: gh api {' '.join(args[:3])} failed: {out.strip()}")
-    return out
-
-
-def heading(name):
-    return re.compile(rf"^## {re.escape(name)}[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
-
-
-def section(desc, name):
-    m = heading(name).search(desc)
-    return m.group(1) if m else None
-
-
-def set_section(desc, name, body):
-    """desc with `## name` holding body; every other section stays as it was."""
-    block = f"## {name}\n{body.strip()}\n"
-    pat = heading(name)
-    if pat.search(desc):
-        return pat.sub(lambda _: block + "\n", desc, count=1).rstrip() + "\n"
-    return desc.rstrip() + "\n\n" + block
-
-
-def parse_tasks(desc):
-    """[(issue, title, [dependency issues])] in run order."""
-    tasks = []
-    for line in (section(desc, "Tasks") or "").splitlines():
-        m = TASK_LINE.match(line.strip())
-        if m:
-            tasks.append((int(m[1]), m[2], [int(d) for d in re.findall(r"#(\d+)", m[3])]))
-    return tasks
-
-
-def run_log(desc):
-    return [ln for ln in (section(desc, "Run log") or "").splitlines() if ln.startswith("- ")]
-
-
-def stuck_issues(desc):
-    return {int(m[1]) for m in map(LOG_LINE.match, run_log(desc)) if m and m[2] == "stuck"}
-
-
-def pick(tasks, state, stuck):
-    """First open, non-stuck task whose dependencies are all closed; state(n) is 'open' or 'closed'."""
-    for n, title, deps in tasks:
-        if n not in stuck and state(n) == "open" and all(state(d) == "closed" for d in deps):
-            return n, title
-    return None
-
-
-def add_lines(run, repo, ms, name, lines):
-    """Append lines to a section of the Milestone description, re-read just before writing."""
-    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    old = [ln for ln in (section(desc, name) or "").splitlines() if ln.strip()]
-    api(run, "-X", "PATCH", f"repos/{repo}/milestones/{ms}", "-f",
-        "description=" + set_section(desc, name, "\n".join(old + lines)))
 
 
 def codex_usage(run):
@@ -114,32 +65,6 @@ def codex_usage(run):
     _, out = run(["bash", REVIEW, "--usage"])
     pct, reset = re.search(r"week (\d+)%", out), re.search(r"CODEX WEEK RESETS: (\S+)", out)
     return (int(pct[1]) if pct else None), (reset[1] if reset else "unknown")
-
-
-def find_pr(run, repo, n):
-    """Newest PR that names #n in its title or body, or None."""
-    code, out = run(["gh", "pr", "list", "--repo", repo, "--state", "all", "--search", f"{n} in:title,body",
-                     "--json", "number,state,headRefOid,title,body"])
-    try:
-        prs = json.loads(out) if code == 0 else []
-    except ValueError:
-        prs = []
-    return next((p for p in prs if re.search(rf"#{n}\b", f"{p.get('title')} {p.get('body')}")), None)
-
-
-def session(run, prompt):
-    """(claude JSON or None if malformed, tokens, cost in USD)."""
-    env = {k: v for k, v in os.environ.items() if not PROD_ENV.search(k)}
-    env["AI_ROLE"] = "task"
-    _, out = run(["claude", "-p", prompt, "--model", "sonnet", "--permission-mode", "bypassPermissions",
-                  "--output-format", "json"], env=env)
-    try:
-        data = json.loads(out)
-        usage = data.get("usage") or {}
-        tokens = sum(v for k, v in usage.items() if k.endswith("tokens") and isinstance(v, int))
-        return data, tokens, float(data.get("total_cost_usd") or 0)
-    except (ValueError, AttributeError, TypeError):
-        return None, 0, 0.0
 
 
 def unsafe(run):
@@ -160,20 +85,73 @@ def unsafe(run):
     return None
 
 
-def loop(title, dry=False, run=sh):
+def loop(title, dry=False, run=sh, accept=False, launch=None):
     why = unsafe(run)
     if why:
         print(f"milestone-loop: refusing to run: {why}")
         return 2
     repo = run(["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"])[1].strip()
-    ms = next((m for m in json.loads(api(run, f"repos/{repo}/milestones?state=all&per_page=100"))
-               if m["title"] == title), None)
-    if not ms:
-        print(f"milestone-loop: no Milestone titled {title!r} in {repo}")
+    hits = [m for m in json.loads(api(run, f"repos/{repo}/milestones?state=all&per_page=100"))
+            if m["title"] == title or m["title"].startswith(title + ":")]
+    if len(hits) != 1:
+        print(f"milestone-loop: {len(hits)} Milestones match {title!r} in {repo}; need exactly one")
         return 2
-    ms = ms["number"]
+    ms, title = hits[0]["number"], hits[0]["title"]
+    lock = os.environ.get("AI_SESSION") or datetime.now(timezone.utc).strftime("milestone-%Y%m%d-%H%M%S")
+    env = child_env(os.environ, title, lock)
+    if not dry and not accept:
+        print(f"milestone-loop: refusing to run: {GATE}")
+        return 2
+    pid = None if dry else other_runner(run)  # the lock alone cannot tell two runners with one ID apart
+    why = billing(run, env) or (f"runner PID {pid} still works in this folder" if pid else None) or (None if dry else claim(run, lock))
+    if why:
+        print(f"milestone-loop: refusing to run: {why}")
+        return 2
+    left = [] if dry else survivors(run)  # any Milestone: nothing starts beside a child of an earlier run
+    if left:
+        print(f"milestone-loop: refusing to run: session {left[0]} may still be running; wait for it to end or stop it, then rerun")
+        return 2  # the lock stays held
+    if launch:  # hand the folder to the runner under its own ID, so this session's release cannot drop it
+        rid = lock if lock.endswith("-runner") else f"{lock}-runner"
+        release(run, lock)
+        why = claim(run, rid)
+        try:
+            pid = None if why else launch(rid)
+        except Exception as e:  # a failed start must not leave the folder held by nobody running
+            why = f"detach failed: {e}"
+        if not pid:
+            release(run, rid)
+            claim(run, lock)
+            print(f"milestone-loop: refusing to run: {why or 'detach returned no PID'}")
+            return 2
+        Path(RUNNER).write_text(f"{pid}\n", encoding="utf-8")  # the runner replaces it with its own PID
+        print(f"milestone-loop: runner started in the background, PID {pid}, lock {rid}, log {LOG}. This session no longer "
+              f"owns the folder: stop or work read-only. After an interruption, rerun with AI_SESSION={rid}.")
+        return 0
+    if not dry:
+        Path(RUNNER).write_text(f"{os.getpid()}\n", encoding="utf-8")
+    try:
+        return work(run, repo, ms, title, dry, env, lock)
+    finally:
+        # a child that outlived an interrupted run still works under this lock: keep it and the marker
+        if not dry and not survivors(run):
+            release(run, lock)
+            Path(RUNNER).unlink(missing_ok=True)
+
+
+def work(run, repo, ms, title, dry, env, lock):
+    if not dry:
+        why = reregister(run, repo, ms, env) or probe(run, env)  # registrations first: no model call, and a failing probe must not block them
+        if why:
+            print(f"milestone-loop: refusing to run: {why}")
+            return 2
+        add_lines(run, repo, ms, "Run log", [f"- {now()} {BOUNDARY}"])
     heads, misses, kinds = {}, Counter(), Counter()
-    tokens_total, cost_total, closeouts, seen = 0, 0.0, 0, 0
+    tokens_total, cost_total, closeouts, ran = 0, 0.0, 0, 0
+
+    def ready():  # before every session: a login change, a lost folder or a stale branch stops the run
+        return billing(run, env) or claim(run, lock) or update(run)
+
     while True:
         desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
         states = {}
@@ -181,22 +159,34 @@ def loop(title, dry=False, run=sh):
         def state(n):
             if n not in states:
                 states[n] = api(run, f"repos/{repo}/issues/{n}", "--jq", ".state").strip()
+                if states[n] not in ("open", "closed"):  # unknown is neither: nothing may start on it
+                    raise SystemExit(f"milestone-loop: unknown state of #{n}")
             return states[n]
 
+        if not dry and held(desc):
+            stop = f"stopped: {HOLD}: check ## Tasks, delete that Run log line, then rerun"
+            break
         task = pick(parse_tasks(desc), state, stuck_issues(desc))
         if not task:
             stop, tasks = "no startable task left", parse_tasks(desc)
-            if closeouts and len(tasks) == seen:
+            if dry:
+                print(f"milestone-loop: {stop}")
+                return 0
+            if closeouts >= CLOSEOUTS or any(state(n) == "open" for n, _, _ in tasks):
+                break  # open tasks left means blocked or stuck: the owner decides
+            why = ready()
+            if why:
+                stop = f"stopped: {why}"
+                break
+            closeouts += 1
+            found, why, tokens, cost = close_out(run, repo, ms, title, tasks, env, closeouts)
+            tokens_total, cost_total = tokens_total + tokens, cost_total + cost
+            if why:
+                stop = f"stopped: {why}"
+                break
+            if found == "CLEAN":
                 stop = "milestone verified: close-out added no fix task"
                 break
-            if dry or closeouts >= CLOSEOUTS or any(state(n) == "open" for n, _, _ in tasks):
-                break  # open tasks left means blocked or stuck: the owner decides
-            seen = len(tasks)
-            closeouts += 1
-            _, tokens, cost = session(run, CLOSEOUT.format(t=title))
-            tokens_total, cost_total = tokens_total + tokens, cost_total + cost
-            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts} ({tokens} tok)"])
-            print(f"milestone-loop: close-out {closeouts}")
             continue
         n = task[0]
         pct, reset = codex_usage(run)
@@ -210,38 +200,57 @@ def loop(title, dry=False, run=sh):
         if dry:
             print(f"milestone-loop: next task #{n} {task[1]}\nPROMPT: {PROMPT.format(n=n)}")
             return 0
-        run(["git", "pull", "--ff-only", "-q"])
-        if n not in heads:
-            heads[n] = (find_pr(run, repo, n) or {}).get("headRefOid")
-        print(f"milestone-loop: session for #{n} {task[1]}")
-        data, tokens, cost = session(run, PROMPT.format(n=n))
-        tokens_total, cost_total = tokens_total + tokens, cost_total + cost
-        pr = find_pr(run, repo, n)
+        try:
+            pr = find_pr(run, repo, n)
+        except PRLookupFailed:  # unknown, not "no PR": it may be merged already
+            stop = "stopped: PR lookup failed"
+            break
+        heads.setdefault(n, (pr or {}).get("headRefOid"))
+        data, tokens, ok, tail, pending = None, 0, False, "", None
+        if not (pr and pr.get("state") == "MERGED"):  # already merged (e.g. after a crash): close it, run nothing
+            why = ready()
+            if why:
+                stop = f"stopped: {why}"
+                break
+            print(f"milestone-loop: session for #{n} {task[1]}")
+            sid, pending = pend(run, repo, ms, f"#{n}")
+            data, tokens, cost, sid, ok = session(run, PROMPT.format(n=n), f"{title} #{n} {task[1]}", env, sid)
+            tokens_total, cost_total, ran = tokens_total + tokens, cost_total + cost, ran + 1
+            tail = log_tail(run, sid, data, env)
+            try:
+                pr = find_pr(run, repo, n)
+            except PRLookupFailed:  # keep the session record, count no miss
+                add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} paused PR lookup failed ({tokens} tok){tail}"], drop=pending)
+                stop = "stopped: PR lookup failed"
+                break
         head = (pr or {}).get("headRefOid")
-        if pr and pr.get("state") == "MERGED":
+        merged = bool(pr and pr.get("state") == "MERGED")
+        if merged:
             run(["gh", "issue", "close", str(n), "--repo", repo])
             kind, note, misses[n] = "done", f"PR #{pr['number']} merged", 0
-        elif data is not None and head and head != heads[n]:
+        elif ok and head and head != heads[n]:
             kind, note, misses[n], heads[n] = "handoff", f"PR #{pr['number']} at {head[:7]}", 0, head
         else:
             misses[n] += 1
-            why = "claude output was not valid JSON" if data is None else "no new commits"
+            why = "claude output was not valid JSON" if data is None else "no new commits" if ok else "claude session failed"
             if misses[n] >= 2:
                 kind, note = "stuck", f"{why}, 2 sessions in a row without progress"
                 run(["gh", "issue", "comment", str(n), "--repo", repo, "--body",
                      f"milestone-loop marked this task stuck: {note}. A person needs to look at it."])
             else:
                 kind, note = "handoff", f"{why} (1 of 2 before stuck)"
-        add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} {kind} {note} ({tokens} tok)"])
+        add_lines(run, repo, ms, "Run log", [f"- {now()} #{n} {kind} {note} ({tokens} tok){tail}"], drop=pending)
         kinds[kind] += 1
         print(f"milestone-loop: #{n} {kind}: {note}")
-        why = unsafe(run)
+        if merged and api(run, f"repos/{repo}/issues/{n}", "--jq", ".state").strip() != "closed":
+            stop = f"stopped: could not close #{n}"
+            break
+        why = unregistered(tail) or unsafe(run)  # the result is logged above, so a rerun does not redo it
         if why:
             stop = f"stopped: {why}"
             break
-    sessions = sum(kinds.values())
     add_lines(run, repo, ms, "Run summary", [
-        f"- {now()} {sessions} sessions: {kinds['done']} done, {kinds['handoff']} handoff, {kinds['stuck']} stuck; "
+        f"- {now()} {ran} sessions: {kinds['done']} done, {kinds['handoff']} handoff, {kinds['stuck']} stuck; "
         f"{tokens_total} tok, ${cost_total:.2f}; {stop}"])
     print(f"milestone-loop: {stop}")
     return 2 if stop.startswith("stopped") else 0
@@ -249,14 +258,20 @@ def loop(title, dry=False, run=sh):
 
 def main(argv):
     if argv == ["--test"]:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from milestone_loop_test import self_test  # kept in its own file so each stays under 300 lines
         return self_test()
-    titles = [a for a in argv if a != "--dry-run"]
-    if len(titles) != 1 or titles[0].startswith("-"):
+    opts = {"--dry-run", "--detach", "--accept-unverified-boundary"}
+    titles = [a for a in argv if a not in opts]
+    if len(titles) != 1 or titles[0].startswith("-") or {"--dry-run", "--detach"} <= set(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    return loop(titles[0], "--dry-run" in argv)
+    launch = None
+    if "--detach" in argv:
+        me = [sys.executable, "-u", os.path.abspath(__file__), *[a for a in argv if a != "--detach"]]
+
+        def launch(rid):  # returns the PID; loop() reports it
+            return detach(me, {**os.environ, "AI_SESSION": rid})
+    return loop(titles[0], "--dry-run" in argv, accept="--accept-unverified-boundary" in argv, launch=launch)
 
 
 if __name__ == "__main__":

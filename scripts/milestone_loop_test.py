@@ -4,112 +4,13 @@
 Run: python scripts/milestone-loop.py --test   (or this file directly)
 """
 
-import importlib.util
-import io
 import json
 import os
-import re
 import shutil
 import tempfile
-from contextlib import redirect_stdout
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("milestone_loop", Path(__file__).with_name("milestone-loop.py"))
-ml = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ml)
-
-DESC = """## Outcome
-Login works.
-
-## Tasks
-Run in this order. A task starts only when its dependency is merged; closed Issues are done.
-1. #1 [WEB-001] Form (depends on: None)
-1. #2 [WEB-002] Submit (depends on: #1)
-1. #3 [WEB-003] Docs (depends on: None)
-
-## Open questions
-- None
-"""
-OK = json.dumps({"usage": {"input_tokens": 100, "output_tokens": 20, "cache_read_input_tokens": 5},
-                 "total_cost_usd": 0.5, "result": "ok"})
-
-
-def merge(fake, n):
-    fake.prs[n] = {"number": 10 + n, "state": "MERGED", "headRefOid": "f" * 40, "title": f"Fix (closes #{n})", "body": ""}
-    return 0, OK
-
-
-def push(fake, n):
-    pr = fake.prs.setdefault(n, {"number": 10 + n, "state": "OPEN", "title": "WIP", "body": f"Closes #{n}"})
-    pr["headRefOid"] = str(len(fake.claude_calls)) * 40
-    return 0, OK
-
-
-def nothing(fake, n):
-    return 0, OK
-
-
-def garbage(fake, n):
-    push(fake, n)  # even with a new commit, unreadable output counts as no progress
-    return 1, "Error: something broke {"
-
-
-class Fake:
-    def __init__(self, states=None, sessions=(), week=50, branch="dev", dirty=""):
-        self.desc, self.states = DESC, dict(states or {1: "open", 2: "open", 3: "open"})
-        self.prs, self.sessions, self.comments, self.claude_calls, self.patches = {}, list(sessions), [], [], 0
-        self.usage = f"CODEX USAGE: 5h 10%, week {week}%\nCODEX WEEK RESETS: 2026-12-01T00:00:00Z (epoch 1)\n"
-        self.branch, self.dirty = branch, dirty
-        self.closeouts, self.closeout = 0, lambda f: (0, json.dumps({"usage": {}}))  # default: milestone passes
-
-    def __call__(self, cmd, env=None):
-        c = list(cmd)
-        if c[:2] == ["git", "rev-parse"]:
-            return 0, self.branch + "\n"
-        if c[:2] == ["git", "status"]:
-            return 0, self.dirty
-        if c[:2] == ["git", "pull"] or c[:3] == ["gh", "repo", "view"]:
-            return 0, "o/r\n"
-        if c[:2] == ["gh", "api"]:
-            a = c[2:]
-            if a[0].startswith("repos/o/r/milestones?"):
-                return 0, json.dumps([{"number": 3, "title": "M0"}, {"number": 7, "title": "M1: Login"}])
-            if a == ["repos/o/r/milestones/7"]:
-                return 0, json.dumps({"number": 7, "description": self.desc})
-            if a[:3] == ["-X", "PATCH", "repos/o/r/milestones/7"] and a[3] == "-f":
-                self.desc, self.patches = a[4].split("=", 1)[1], self.patches + 1
-                return 0, "{}"
-            m = re.fullmatch(r"repos/o/r/issues/(\d+)", a[0])
-            if m:
-                return 0, self.states[int(m[1])] + "\n"
-        if c[:3] == ["gh", "pr", "list"]:
-            return 0, json.dumps(list(self.prs.values()))
-        if c[:3] == ["gh", "issue", "close"]:
-            self.states[int(c[3])] = "closed"
-            return 0, ""
-        if c[:3] == ["gh", "issue", "comment"]:
-            self.comments.append((int(c[3]), c[-1]))
-            return 0, ""
-        if c[:2] == ["bash", ml.REVIEW] and c[2] == "--usage":
-            return 0, self.usage
-        if c[0] == "claude":
-            assert env["AI_ROLE"] == "task" and c[3:] == ["--model", "sonnet", "--permission-mode", "bypassPermissions", "--output-format", "json"]
-            assert not any(ml.PROD_ENV.search(k) for k in env), "production env leaked"
-            self.claude_calls.append(c)
-            if "close-out" in c[2]:
-                self.closeouts += 1
-                return self.closeout(self)
-            return self.sessions.pop(0)(self, int(re.search(r"#(\d+)", c[2])[1]))
-        raise AssertionError(f"unexpected command: {c}")
-
-    def log(self):
-        return [re.sub(r"^- \S+ ", "", ln) for ln in ml.run_log(self.desc) if " close-out " not in ln]
-
-
-def go(fake, **kw):
-    with redirect_stdout(io.StringIO()):
-        return ml.loop("M1: Login", run=fake, **kw)
-
+from milestone_loop_fakes import CLEAN, DEFECTS, DESC, Fake, garbage, go, merge, ml, nothing, push
 
 def self_test():
     # picking order and dependencies
@@ -131,12 +32,14 @@ def self_test():
     assert ml.parse_tasks(mid) == [(9, "[WEB-009] New", [])] and ml.run_log(mid) == ml.run_log(d)
     assert "## Outcome\nLogin works." in mid and "## Open questions\n- None" in mid
 
-    tmp, cwd = tempfile.mkdtemp(), os.getcwd()
+    tmp, cwd, lock = tempfile.mkdtemp(), os.getcwd(), os.environ.get("AI_SESSION")
     os.chdir(tmp)
+    os.environ["AI_SESSION"] = "test-lock"
     try:
         os.makedirs(".ai/tmp")
         Path(".ai/PROJECT.md").write_text("# P\nIntegration branch: `dev`\n")
         Path(ml.REVIEW).write_text("echo fake\n")
+        Path(".ai/tmp/session.sh").write_text("echo fake\n")
 
         # safety: dirty tree or wrong branch refuses, before any GitHub call
         for fake in (Fake(dirty=" M a.py\n"), Fake(branch="feature/x")):
@@ -156,8 +59,8 @@ def self_test():
         fake = Fake({1: "closed", 2: "closed", 3: "closed", 4: "open"}, [merge])
         def add_fix(f):
             f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + "\n1. #4 [WEB-004] Fix (depends on: None)")
-            f.closeout = lambda f: (0, "{}")
-            return 0, "{}"
+            f.closeout = lambda f: (0, CLEAN)
+            return 0, DEFECTS
         fake.closeout = add_fix
         fake.prs = {}
         assert go(fake) == 0 and fake.closeouts == 2 and fake.states[4] == "closed", fake.log()
@@ -168,9 +71,15 @@ def self_test():
             k = 4 + f.closeouts
             f.states[k] = "open"
             f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + f"\n1. #{k} [WEB-00{k}] Fix (depends on: None)")
-            return 0, "{}"
+            return 0, DEFECTS
         fake.closeout = again
         assert go(fake) == 0 and fake.closeouts == 3, fake.log()
+
+        # a failed pull starts no session, neither a task nor a close-out
+        for states in ({1: "open", 2: "closed", 3: "closed"}, {1: "closed", 2: "closed", 3: "closed"}):
+            fake = Fake(states, [merge])
+            fake.pull = (1, "fatal: Not possible to fast-forward")
+            assert go(fake) == 2 and not fake.claude_calls and not fake.closeouts, fake.log()
 
         # progress then done on the same Issue
         fake = Fake({1: "open", 2: "closed", 3: "closed"}, [push, merge])
@@ -207,16 +116,40 @@ def self_test():
         # malformed claude JSON is no progress, not a crash
         fake = Fake({1: "open", 2: "closed", 3: "closed"}, [garbage, merge])
         fake.desc += "\n## Run log\nnote by a person\n"
-        assert go(fake) == 0
+        assert go(fake) == 2 and len(fake.claude_calls) == 1  # unreadable output: no ID to trust, stop
+        assert ml.run_log(fake.desc)[-1].endswith("desktop failed identity")
+        assert go(fake) == 0  # the retry registers it, then the task runs again
         assert fake.log()[0] == "#1 handoff claude output was not valid JSON (1 of 2 before stuck) (0 tok)", fake.log()
         assert "note by a person" in fake.desc, "text in the Run log must stay"
-        assert ml.session(lambda c, env=None: (0, "[1, 2]"), 1)[0] is None
+        assert ml.session(lambda c, env=None: (0, "[1, 2]"), "p", "n", {})[0] is None
+
+        # an unrelated merged PR that only mentions #1 neither closes #1 nor skips its session
+        fake = Fake({1: "open", 2: "closed", 3: "closed"}, [merge])
+        fake.prs["x"] = {"number": 50, "state": "MERGED", "headRefOid": "e" * 40, "title": "Docs for #1",
+                         "body": "Issue: #12\nSee #1 and closes #1 later."}
+        assert go(fake) == 0 and len(fake.claude_calls) == 2 and fake.log() == ["#1 done PR #11 merged (125 tok)"], fake.log()
+
+        # a pending registration is retried before the probe: a failing probe cannot block it, and #1 stays done
+        fake = Fake({1: "open", 2: "open", 3: "closed"}, [merge, merge])
+        fake.desktop = lambda sid: 1
+        assert go(fake) == 2 and fake.states[1] == "closed"
+        sid = fake.registered[0]
+        fake.desktop, fake.probe = (lambda sid: 0), (lambda f: (0, json.dumps({"permission_denials": []})))
+        assert go(fake) == 2 and fake.registered == [sid, sid] and len(fake.claude_calls) == 1
+        assert fake.log() == ["#1 done PR #11 merged (125 tok)"] and f"retry session {sid} desktop ok" in fake.desc
 
         # dry run changes nothing
         fake = Fake(sessions=[merge])
         assert go(fake, dry=True) == 0 and fake.patches == 0 and not fake.claude_calls
+
+        from milestone_launch_test import launch_tests  # AIW-076 cases, own file to stay under 300 lines
+        launch_tests()
     finally:
         os.chdir(cwd)
+        if lock is None:
+            os.environ.pop("AI_SESSION", None)
+        else:
+            os.environ["AI_SESSION"] = lock
         shutil.rmtree(tmp, ignore_errors=True)
     print("milestone-loop: self-test passed")
     return 0
