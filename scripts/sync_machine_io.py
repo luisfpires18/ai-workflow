@@ -20,7 +20,7 @@ import tools_loading  # noqa: E402
 CLONE = Path(__file__).resolve().parents[1]
 MANIFEST = CLONE / "presets" / "machine-manifest.json"
 STATE_NAME = "ai-workflow-machine.json"
-SECRET_KEY = re.compile(r"TOKEN|KEY|SECRET|PAT|PASSWORD|AUTH", re.I)
+SECRET_KEY = re.compile(r"TOKEN|KEY|SECRET|PAT(?!H)|PASSWORD|AUTH", re.I)  # PAT(?!H): HOMEPATH is not a secret
 
 
 def load_manifest(path: Path = MANIFEST) -> dict:

@@ -2,7 +2,8 @@
 """Keep this PC's Claude Code and Codex setup in line with presets/machine-manifest.json.
 
   python scripts/sync_machine.py check [--quiet] [--hooks]   read-only drift report
-  python scripts/sync_machine.py apply | restore             not implemented yet (AIW-087 step 2)
+  python scripts/sync_machine.py apply [--yes [--prune] [--overwrite-skills]]   dry run unless --yes
+  python scripts/sync_machine.py restore [<timestamp>]       list run folders, or undo one run
   python scripts/sync_machine.py --test                      self-tests (temp HOME only)
 
 check exits 0 when clean and 1 on drift; --quiet prints one summary line and always exits 0.
@@ -15,8 +16,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sync_machine_apply as sm_apply  # noqa: E402
 import sync_machine_check as chk  # noqa: E402
 import sync_machine_io as io  # noqa: E402
+import sync_machine_journal as jn  # noqa: E402
 
 
 def run_check(home: Path, quiet: bool = False, hooks: bool = False, manifest: dict | None = None,
@@ -38,6 +41,16 @@ def run_check(home: Path, quiet: bool = False, hooks: bool = False, manifest: di
     return 1 if failures else 0
 
 
+def run_restore(home: Path, ts: str | None, runner=sm_apply.cli) -> int:
+    if ts:
+        return jn.restore(home, ts, runner)
+    found = jn.runs(home)
+    for r in found:
+        io.emit(r.name + ("  (incomplete)" if r.name == jn.incomplete(home) else ""))
+    io.emit(f"restore: {len(found)} run folders" + ("; run: restore <timestamp>" if found else ""))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Machine sync: check this PC against presets/machine-manifest.json.")
     ap.add_argument("--test", action="store_true", help="Run self-tests")
@@ -45,18 +58,25 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="Read-only drift report")
     c.add_argument("--quiet", action="store_true", help="One summary line, always exit 0")
     c.add_argument("--hooks", action="store_true", help="Replay real hook events through the registered commands")
-    sub.add_parser("apply", help="Not implemented yet")
-    sub.add_parser("restore", help="Not implemented yet")
+    a = sub.add_parser("apply", help="Show planned changes; --yes applies them with a journal and backups")
+    a.add_argument("--yes", action="store_true", help="Write the changes")
+    a.add_argument("--prune", action="store_true", help="Also uninstall retired plugins and marketplaces (not reversible)")
+    a.add_argument("--overwrite-skills", action="store_true", help="Replace vendored skills that differ from the repo")
+    r = sub.add_parser("restore", help="List run folders, or undo the run <timestamp>")
+    r.add_argument("timestamp", nargs="?")
     args, _ = ap.parse_known_args(argv)
     if args.test:
         from sync_machine_test import self_test  # kept in its own file so each stays under 300 lines
         from sync_machine_mcp_test import self_test as mcp_test
-        return self_test() or mcp_test()
+        from sync_machine_safety_test import self_test as safety_test
+        from sync_machine_crash_test import self_test as crash_test
+        return self_test() or mcp_test() or safety_test() or crash_test()
     if args.cmd == "check":
         return run_check(Path.home(), args.quiet, args.hooks)
-    if args.cmd in ("apply", "restore"):
-        print(f"sync_machine {args.cmd}: not implemented yet (AIW-087 step 2). Nothing was changed.", file=sys.stderr)
-        return 2
+    if args.cmd == "apply":
+        return sm_apply.apply(Path.home(), yes=args.yes, prune=args.prune, overwrite=args.overwrite_skills)
+    if args.cmd == "restore":
+        return run_restore(Path.home(), args.timestamp)
     ap.print_help()
     return 2
 

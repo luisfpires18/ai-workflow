@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Self-tests for sync_machine check, fixtures 1-5 and 8 (temp HOME; check never writes).
-Apply-side fixtures (6, 7) come with apply in AIW-087 step 2. Run: python scripts/sync_machine.py --test"""
+Apply-side fixtures live in sync_machine_safety_test.py. Run: python scripts/sync_machine.py --test"""
 from __future__ import annotations
 
 import contextlib
@@ -184,8 +184,6 @@ def t_cli(root: Path) -> None:
     home, clone = make_clean(root)
     code, out = run_cli(home, clone, quiet=True)
     assert code == 0 and out.startswith("machine-sync: "), out
-    with contextlib.redirect_stderr(stdio.StringIO()):
-        assert sync_machine.main(["apply"]) == 2 and sync_machine.main(["restore"]) == 2
     for cmd in ('python "C:\\x\\scripts\\file-size-hook.py"', "python 'C:/a b/scripts/file-size-hook.py' --x",
                 "python C:/x/scripts/file-size-hook.py"):
         assert io.script_of(cmd)[1] == "file-size-hook.py", cmd
