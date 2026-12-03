@@ -102,7 +102,10 @@ def step_plugins(c: jn.Ctx) -> None:
     p, pl = c.m["plugins"], c.home / ".claude" / "plugins"
     installed, known = set(_load(pl / "installed_plugins.json").get("plugins", {})), _load(pl / "known_marketplaces.json")
     builtin = {n for n, s in c.m["marketplaces"].items() if s.get("builtin") and n not in known}
-    want = [x for x in p["core_on"] + p["domain_off"] if x not in installed and x.partition("@")[2] not in builtin]
+    excluded = io.excluded_plugins(c.home, c.m)
+    c.notes += [f"excluded-plugin {x}: NOT APPLICABLE" for x in p["domain_off"] if x in excluded]
+    want = [x for x in p["core_on"] + [d for d in p["domain_off"] if d not in excluded]
+            if x not in installed and x.partition("@")[2] not in builtin]
     for pid in want:
         c.cli("plugin-install", pid, ["plugin", "install", pid], ["plugin", "uninstall", pid], ["plugin", "list", "--json"])
     listed = io.parse_cli_json_ids(*c.runner(["plugin", "list", "--json"]), key="id") if (c.j and want) or c.prune else set()
@@ -127,13 +130,14 @@ def step_plugins(c: jn.Ctx) -> None:
                        f"{src.get('repo') or src.get('url') or src.get('path')}")
 
 
-def merge_settings(s: dict, m: dict, clone: Path, prune: bool) -> None:
+def merge_settings(s: dict, m: dict, clone: Path, prune: bool, excluded: set[str] = frozenset()) -> None:
     """Steps 5-6 on a fresh copy: enabledPlugins booleans and our hook entries. No other key is touched."""
     p, ep = m["plugins"], s.setdefault("enabledPlugins", {})
     for pid in p["core_on"]:
         ep[pid] = True
     for pid in p["domain_off"]:
-        ep[pid] = False
+        if pid not in excluded:
+            ep[pid] = False
     for pid in list(ep):
         name, _, market = pid.partition("@")
         if ep[pid] and (pid in p["optional_off"] or name in p["retired_names"] or market in m["retired_marketplaces"]
@@ -163,7 +167,7 @@ def step_merge(c: jn.Ctx) -> None:
     path = c.home / ".claude" / "settings.json"
     s = _load(path)
     before = json.dumps(s, sort_keys=True)
-    merge_settings(s, c.m, c.clone, c.prune)
+    merge_settings(s, c.m, c.clone, c.prune, io.excluded_plugins(c.home, c.m))
     if json.dumps(s, sort_keys=True) != before:
         c.write(path, json.dumps(s, indent=2) + "\n")
 

@@ -84,6 +84,15 @@
   "codex_settings": {"managed_top_level": [], "managed_tables": ["mcp_servers.github-projects"]},
   "machine_local": ["env.BLENDER_BIN", "env.GODOT_PATH", "permissions", "model*", "service_tier", "theme", "notify",
     "desktop", "windows", "projects.*", "marketplaces.openai-*", "plugins.*@openai-*", "mcp_servers.node_repl", "mcp_servers.*.env"],
+  "domain_capabilities": {
+    "unreal": [
+      "unreal@awesome-gamedev-agent-skills",
+      "unreal-engine-skills-for-claude-code@claude-plugins-official"
+    ]
+  },
+  "machine_profiles": {
+    "VICTUS": {"exclude_capabilities": ["unreal"]}
+  },
   "binaries": {"rtk": "optional", "blender": "optional", "godot": "optional", "unreal": "optional", "codex": "optional"},
   "agents": []
 }
