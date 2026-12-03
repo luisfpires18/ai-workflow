@@ -29,3 +29,14 @@ Branch `aiw-087-machine-sync`, draft PR #115. Plan Codex ACCEPTED (round 7 of 12
 
 ## Open findings
 - None from review yet (code review not run).
+
+## Session 2026-12-03 (aiw087-s3)
+- Gate PASS on b5c0deb; pushed.
+- Skill audit done: 26 of 27 pinned/marketplace verified (byte-identical blobs via gh api); table in PR #115 body section "Skill sources (revision 8)". awesome-design-md UNVERIFIED. pixijs -> official marketplace pixijs/pixijs-skills.
+- #114 comment posted: https://github.com/luisfpires18/ai-workflow/issues/114#issuecomment-7376195205
+- Codex review ran (review.sh has no plan mode once a diff exists, so it ran code phase round 1): NEED CHANGES. (1) step_marketplaces() cannot repair a wrong-source marketplace; fix plus test that check is clean after. (2) self-tests not registered in checks.sh/CI: conflicts with owner decision (protected paths go in separate workflow-only PR); answer in PR with that decision, report real check results (gate, tools_loading --audit, shell checks). Codex did not explicitly ACCEPT or reject revision 8.
+
+## Left (next session)
+1. Get Codex to explicitly ACCEPT plan revision 8. Before implementing, ask the owner, or the session that started this one, whether an ACCEPTED on the code phase that covers the amendment counts.
+2. Fix review finding 1. Reply to finding 2 with the owner decision. Implement revision 8 (scripts/sync_machine_sources.py and tests (a)-(i), manifest skill_sources, pixijs marketplace). Then gate, push, review.
+3. Then steps 3-6 above unchanged.
