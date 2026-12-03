@@ -1,23 +1,19 @@
 # Handoff: #114 [AIW-088] role-specific agents (PR #120)
 
-Branch `aiw-088-role-agents`, draft PR #120. Tier Standard, risk Medium, M3 task 3. Plan Codex ACCEPTED (round 3 of 12); the accepted plan is the PR #120 body. Fable needs usage credits on this account: every Fable role runs on `opus`. #102 (PR #119) is open on another PC: do not depend on it, avoid its WORKFLOW.md hunks.
+Branch `aiw-088-role-agents`, draft PR #120. Tier Standard, risk Medium, M3 task 3. Plan Codex ACCEPTED (round 3). Fable needs usage credits on this account: every Fable role runs on `opus`. #102 (PR #119) is open on another PC: do not depend on it. Never change the real `~/.claude` before Codex ACCEPTED on the exact head.
 
 ## Done
-- Plan PR #120, Codex plan rounds 1-3 (ACCEPTED r3).
-- Step 1 probes F1-F11 (haiku, scratch project `.ai/tmp/aiw088-scratch`, real `~/.claude` untouched). Results: `.ai/tmp/aiw088-probes.md` (gitignored, local only); summary below.
-  - F1 VERIFIED project agents load by `subagent_type`. F2 VERIFIED `tools` allowlist enforced.
-  - F3 partial: no `tools` line inherits all 218 tools (46.8k startup); `tools` set means zero MCP unless listed; `mcpServers: [github]` did not narrow. List `mcp__*` explicitly where needed.
-  - F4 `skills:` preload +1.0k. F5 skill listing about 8.4k. F6 REFUTED: `ENABLE_TOOL_SEARCH` auto/auto:5/true no delta; do not change.
-  - F7 VERIFIED `agent-model-hook.py` fires in subagents.
-  - F8 REFUTED here: per-call `model` did not override frontmatter (ran haiku). Cause unresolved (parent `--model haiku` or model-router plugin). Must be isolated before relying on "explicit model overrides frontmatter" (plan's Preserved dispatch table and WORKFLOW.md model rules depend on it).
-  - F9 `Skill` must be listed to invoke skills; costs about 11.2k per dispatch. F10 plugin skill reachable only with `Skill`.
-  - F11 `skillListingBudgetFraction` / `skillListingMaxDescChars` cut startup 14-18% in one scratch pair; live-setting change, keep-rule candidate for step 5.
-  - Startup by tools (haiku): Read 6.2k, +ToolSearch 6.2k, +Grep 7.5k, +Bash 8.1k, +Skill 17.4k, none 46.8k.
+- Plan rounds 1-3; step 1 probes F1-F11 (`.ai/tmp/aiw088-probes.md`, local only).
+- F8 isolated: per-call `model` does override frontmatter. The model-router plugin (ai-toolkits) re-picks non-Fable subagent models at spawn by design. No plan revision; WORKFLOW.md and the PR body note the router.
+- PR body updated: probe summary, step 5 table, profile changes (ToolSearch in all; `Skill` in none, F9 costs about 11.2k; prose roles preload `stop-slop`, not lp-humanizer, which is project-only).
+- Steps 2-4: `agents/wf-{planner,reviewer,coder,asset,tester}.md`; `reconcile_agents` (copy new, `stale-agent` note, `--overwrite-skills` replaces with backup in the run folder); `replace_dir` handles files; `check_agents` + `state["agents"]`; hook blocks `wf-*` without `model`; `tools_loading` lists agents and `ENABLE_TOOL_SEARCH`; WORKFLOW.md role bullet; presets/README line. Tests: `sync_machine.py --test` 41/41, `agent_profiles_test.py` 5/5, hook `--test` ok, `tools_loading.py --test` PASS. Commit 388efe4.
+- Step 5: 5 pairs / 10 runs, startup drop 75-82%, all succeeded, keep rule met.
+- CI wiring (`.ai/checks.sh` loop + check.yml step for `agent_profiles_test.py`): edited, in a separate workflow-only commit (protected path, call out in PR).
 
 ## Left
-1. Isolate F8 (one cheap probe: parent without `--model`, plugin model-router on/off in scratch settings). If override really fails, revise the plan (frontmatter model per role, or keep `general-purpose` for non-default models) and get Codex plan ACCEPTED again before step 2.
-2. Update PR #120 body: probe summary, adjusted Role profiles (ToolSearch everywhere; `Skill` only for roles that need skills; explicit `mcp__*` for wf-asset).
-3. Steps 2-7 of the accepted plan (profiles, install, hook/workflow, measure, Codex code review, close-out).
+1. Confirm `.ai/checks.sh` passes (log `.ai/tmp/aiw088-checks.log`), push both commits, call out the checks.sh push in a PR comment.
+2. Step 6: Codex code review per REVIEW.md (`bash .ai/tmp/review.sh 120 114`). Fix NEED CHANGES items.
+3. Step 7 after ACCEPTED: STATE.md, PR ready, merge, close #114, worktree cleanup. Then owner-deferred live `sync_machine.py apply --yes` (PR body checklist).
 
 ## Next
-Fresh session: claim folder (`bash .ai/tmp/session.sh claim <id>`), read PR #120 body and this file, do Left 1.
+Fresh session: claim folder, read this file and PR #120 body, do Left 1.
