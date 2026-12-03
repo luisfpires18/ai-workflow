@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Claude Code PreToolUse hook for Agent (and the older Task name): blocks a general-purpose
-subagent call that has no `model`. Without it the subagent inherits the session's model, so Fable
+or wf-<role> subagent call that has no `model`. Without it the subagent inherits the session's model, so Fable
 steps (plan, plan revision, review consolidation, final cap review) silently run on Opus
 (WORKFLOW.md "Task subagents and handoff"). Other agent types keep their own frontmatter model;
 forks ignore `model`. Exit 2 blocks with the reason on stderr; any other problem allows (fail open).
@@ -20,7 +20,8 @@ def verdict(tool, inp):
     """Returns a block reason, or None to allow."""
     if tool not in TOOLS or not isinstance(inp, dict):
         return None
-    if (inp.get("subagent_type") or "") not in CHECKED_TYPES or inp.get("model"):
+    kind = inp.get("subagent_type") or ""
+    if (kind not in CHECKED_TYPES and not kind.startswith("wf-")) or inp.get("model"):
         return None
     return REASON
 
@@ -43,6 +44,8 @@ def test():
     assert verdict("Agent", {"prompt": "x", "subagent_type": "Plan"}) == REASON
     assert verdict("Task", {"prompt": "x"}) == REASON
     assert verdict("Agent", {"prompt": "x", "model": "fable"}) is None
+    assert verdict("Agent", {"prompt": "x", "subagent_type": "wf-coder"}) == REASON
+    assert verdict("Agent", {"prompt": "x", "subagent_type": "wf-coder", "model": "sonnet"}) is None
     assert verdict("Agent", {"prompt": "x", "subagent_type": "Explore"}) is None
     assert verdict("Agent", {"prompt": "x", "subagent_type": "fork"}) is None
     assert verdict("Bash", {"command": "ls"}) is None

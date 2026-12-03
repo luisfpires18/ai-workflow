@@ -202,6 +202,9 @@ def collect_state(repo: Path, home: Path) -> dict:
         "skills_on": skills_on,
         "skills_off": skills_off,
         "warnings": warnings,
+        "agents": sorted(p.stem for p in (home / ".claude" / "agents").glob("wf-*.md")),
+        "tool_search": next((str(l["env"]["ENABLE_TOOL_SEARCH"]) for l in (local_s, proj_s, user_s)
+                             if "ENABLE_TOOL_SEARCH" in l.get("env", {})), os.environ.get("ENABLE_TOOL_SEARCH", "default")),
     }
 
 
@@ -223,6 +226,8 @@ def render_markdown(state: dict) -> str:
     lines += [f"- `{p}`" for p in state["plugins_on"]] or ["- None"]
     lines += ["", f"### Skills ({len(state['skills_on'])})"]
     lines += [f"- `{s}` ({src})" for s, src in state["skills_on"]] or ["- None"]
+    lines += ["", f"### Agents ({len(state['agents'])})"] + ([f"- `{a}`" for a in state["agents"]] or ["- None"])
+    lines += ["", f"ENABLE_TOOL_SEARCH: `{state['tool_search']}`"]
     lines += ["", "## Unloaded", "", f"### MCP servers ({len(state['mcps_off'])})"]
     lines += [f"- `{n}` ({why})" for n, why in state["mcps_off"]] or ["- None"]
     lines += ["", f"### Connectors ({len(state['connectors_off'])})"]

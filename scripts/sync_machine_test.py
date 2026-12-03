@@ -67,6 +67,10 @@ def make_clean(root: Path) -> tuple[Path, Path]:
                 _w(sd / "UPSTREAM.json", M["skill_sources"][name])
             elif name not in M.get("unverified_skills", []):
                 (clone / "skills" / name).mkdir(parents=True, exist_ok=True)
+    for a in M["agents"]:
+        for root_ in (clone / "agents", home / ".claude" / "agents"):
+            root_.mkdir(parents=True, exist_ok=True)
+            (root_ / f"{a}.md").write_text(f"---\nname: {a}\n---\n", encoding="utf-8")
     gh = M["mcp"]["claude_user"]["github"]
     _w(home / ".claude.json", {"mcpServers": {"github": {"type": gh["type"], "url": gh["url"],
                                                           "headers": {"Authorization": "Bearer xyz"}}}})

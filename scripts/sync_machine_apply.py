@@ -78,7 +78,18 @@ def reconcile_skills(c: jn.Ctx) -> None:
 
 
 def reconcile_agents(c: jn.Ctx) -> None:
-    """Global agents sync lands in AIW-088; the manifest's agents list is empty until then."""
+    """Copy manifest agents/<name>.md to ~/.claude/agents; only manifest names are touched (skills pattern)."""
+    for name in c.m.get("agents", []):
+        src, dest = c.clone / "agents" / f"{name}.md", c.home / ".claude" / "agents" / f"{name}.md"
+        if not src.is_file():
+            c.notes.append(f"missing-agent-source {name}")
+        elif not dest.exists():
+            c.copy_new(dest, lambda t, s=src: shutil.copy2(s, t))
+        elif dest.read_bytes() != src.read_bytes():
+            if c.overwrite:
+                c.replace_dir(src, dest)
+            else:
+                c.notes.append(f"stale-agent {name}: differs from the repo copy (--overwrite-skills replaces it)")
 
 
 def step_marketplaces(c: jn.Ctx) -> None:

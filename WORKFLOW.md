@@ -86,8 +86,9 @@ Every created or edited code/markup file:
 Exempt: Markdown, generated, vendored, lock files (`skills/`, `mods/`, `package-lock.json`, migrations, build output). Past 500 lines = NEED CHANGES (`scripts/file-size-hook.py` blocks).
 
 ## Task subagents and handoff
-Every step (plan, implement, fix, review consolidation) runs as a fresh `general-purpose` subagent (never fork; main session only dispatches and checks GitHub). Skip delegation under ~3 tool calls.
-- **Models** (always pass explicit `model` on every Agent call, including `AI_ROLE=task`; `scripts/agent-model-hook.py` blocks `general-purpose`/`Plan` calls without it):
+Every step (plan, implement, fix, review consolidation) runs as a fresh `wf-<role>` subagent, fallback `general-purpose` (never fork; main session only dispatches and checks GitHub). Skip delegation under ~3 tool calls.
+- **Models** (always pass explicit `model` on every Agent call, including `AI_ROLE=task`; `scripts/agent-model-hook.py` blocks `general-purpose`/`Plan`/`wf-*` calls without it; the model-router plugin may still re-pick a non-Fable model):
+  - Roles (`agents/`, installed by `sync_machine.py apply`): `wf-planner` plan/revision/consolidation, `wf-reviewer` Claude review, `wf-coder` implement/fix, `wf-asset` ai-toolkit CLIs, `wf-tester` tests/gates. Use `general-purpose` with the same model (say "fallback" in the status line) when the profile is missing, lacks a needed tool, or failed once on the task; one fallback per task.
   - Master (`sonnet`): orchestrates only; never changes model or asks owner to switch.
   - Plan, plan revision, consolidation, final cap review: `fable` (else `opus` if unavailable/out of usage; note in status line).
   - Implement and fix: `sonnet` default; `opus` for complex/design work or after a failed attempt.
