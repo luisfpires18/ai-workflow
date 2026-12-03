@@ -164,12 +164,13 @@ def launch_tests():
     except KeyboardInterrupt:
         pass
     sid = opt(fake.claude_calls[0], "--session-id")
-    assert ml.run_log(fake.desc)[-1].endswith(f"session {sid} desktop failed pending")
+    assert ml.run_log(fake.desc)[-1].endswith(f"session {sid} desktop failed pending for #1")
     fake.desktop = lambda sid: 1  # cannot register: nothing advances
     assert go(fake) == 2 and fake.states[1] == "open"
     fake.desktop = lambda sid: 0
     assert go(fake) == 0 and fake.states[1] == "closed" and fake.registered[:2] == [sid, sid]
     assert [opt(c, "--name") for c in fake.claude_calls[1:]] == ["M1: Login close-out 1"]
+    assert f"session {sid} desktop failed pending for #1" in fake.desc  # issue-to-session link kept
 
     # 10. M<n> resolves to its Milestone; an ambiguous or unknown prefix refuses
     fake = Fake(DONE_1, [merge])

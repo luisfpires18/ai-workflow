@@ -25,13 +25,13 @@ import re
 import shutil
 import subprocess
 import sys
-import uuid
 from collections import Counter
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from milestone_launch import (BOUNDARY, GATE, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
-                              log_tail, probe, register, release)
+                              log_tail, pend, probe, release, reregister,
+                              session, unregistered, update)
 from milestone_state import (LOG_LINE, add_lines, api, find_pr, now, parse_tasks, pick, run_log, section,  # noqa: E402,F401
                              set_section, stuck_issues)
 
@@ -67,29 +67,6 @@ def codex_usage(run):
     return (int(pct[1]) if pct else None), (reset[1] if reset else "unknown")
 
 
-def session(run, prompt, name, env, sid=None):
-    """One fresh session: (claude JSON or None if malformed, tokens, cost in USD, session ID, ok).
-    ok needs exit 0, no is_error and the JSON session_id equal to the one passed in."""
-    sid = sid or str(uuid.uuid4())
-    code, out = run(["claude", "-p", prompt, *flags("sonnet"), "--session-id", sid, "--name", name], env=env)
-    try:
-        data = json.loads(out)
-        usage = data.get("usage") or {}
-        tokens = sum(v for k, v in usage.items() if k.endswith("tokens") and isinstance(v, int))
-        cost = float(data.get("total_cost_usd") or 0)
-    except (ValueError, AttributeError, TypeError):
-        return None, 0, 0.0, sid, False
-    return data, tokens, cost, sid, code == 0 and not data.get("is_error") and data.get("session_id") == sid
-
-
-def pend(run, repo, ms):
-    """Log a session as unregistered BEFORE it starts, so a crash cannot lose it. Returns (ID, line to drop later)."""
-    sid = str(uuid.uuid4())
-    line = f"- {now()} session {sid} desktop failed pending"
-    add_lines(run, repo, ms, "Run log", [line])
-    return sid, line
-
-
 def unsafe(run):
     """Why the loop must not run here, or None."""
     try:
@@ -105,28 +82,6 @@ def unsafe(run):
     code, dirty = run(["git", "status", "--porcelain"])
     if code != 0 or dirty.strip():
         return "the working tree is not clean"
-    return None
-
-
-def update(run):
-    code, out = run(["git", "pull", "--ff-only", "-q"])
-    return None if code == 0 else f"git pull --ff-only failed: {out.strip()[-200:]}"
-
-
-def unregistered(tail):
-    """Why the run must stop when the Run log tail says Desktop registration failed, else None."""
-    return f"Desktop registration failed:{tail}" if " desktop failed " in tail else None
-
-
-def reregister(run, repo, ms, env):
-    """Retry every registration the Run log still shows as failed (no model call). None, or why the run must not go on."""
-    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    last = dict(m.groups() for m in (re.search(r" session (\S+) desktop (ok|failed)\b", ln) for ln in run_log(desc)) if m)
-    for sid in [s for s, word in last.items() if word == "failed"]:
-        word = register(run, sid, env)
-        add_lines(run, repo, ms, "Run log", [f"- {now()} retry session {sid} {word}"])
-        if word != "desktop ok":
-            return f"Desktop registration still failing for session {sid} ({word})"
     return None
 
 
@@ -198,7 +153,7 @@ def work(run, repo, ms, title, dry, env, lock):
                 stop = f"stopped: {why}"
                 break
             seen, closeouts = len(tasks), closeouts + 1
-            sid, pending = pend(run, repo, ms)
+            sid, pending = pend(run, repo, ms, f"close-out {closeouts}")
             data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env, sid)
             tokens_total, cost_total = tokens_total + tokens, cost_total + cost
             clean = ok and "CLOSEOUT: CLEAN" in str(data.get("result"))
@@ -232,7 +187,7 @@ def work(run, repo, ms, title, dry, env, lock):
                 stop = f"stopped: {why}"
                 break
             print(f"milestone-loop: session for #{n} {task[1]}")
-            sid, pending = pend(run, repo, ms)
+            sid, pending = pend(run, repo, ms, f"#{n}")
             data, tokens, cost, sid, ok = session(run, PROMPT.format(n=n), f"{title} #{n} {task[1]}", env, sid)
             tokens_total, cost_total, ran = tokens_total + tokens, cost_total + cost, ran + 1
             tail = log_tail(run, sid, data, env)

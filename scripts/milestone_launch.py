@@ -6,6 +6,9 @@ import json
 import os
 import re
 import subprocess
+import uuid
+
+from milestone_state import add_lines, api, now, run_log
 
 LOG = ".ai/tmp/milestone-loop.log"
 # shortcut: drops env vars by name only (PROD, PRODUCTION, LIVE); upgrade to an allowlist if a repo keeps other secrets in env.
@@ -120,3 +123,48 @@ def detach(argv, env, popen=subprocess.Popen, nt=os.name == "nt"):
             out.write(f"milestone-loop: breakaway from job refused ({e}); started without it\n")
             out.flush()
             return popen(argv, creationflags=base, **kw).pid
+
+
+def session(run, prompt, name, env, sid=None):
+    """One fresh session: (claude JSON or None if malformed, tokens, cost in USD, session ID, ok).
+    ok needs exit 0, no is_error and the JSON session_id equal to the one passed in."""
+    sid = sid or str(uuid.uuid4())
+    code, out = run(["claude", "-p", prompt, *flags("sonnet"), "--session-id", sid, "--name", name], env=env)
+    try:
+        data = json.loads(out)
+        usage = data.get("usage") or {}
+        tokens = sum(v for k, v in usage.items() if k.endswith("tokens") and isinstance(v, int))
+        cost = float(data.get("total_cost_usd") or 0)
+    except (ValueError, AttributeError, TypeError):
+        return None, 0, 0.0, sid, False
+    return data, tokens, cost, sid, code == 0 and not data.get("is_error") and data.get("session_id") == sid
+
+
+def pend(run, repo, ms, what):
+    """Log a session as unregistered BEFORE it starts, so a crash cannot lose it. Returns (ID, line to drop later)."""
+    sid = str(uuid.uuid4())
+    line = f"- {now()} session {sid} desktop failed pending for {what}"
+    add_lines(run, repo, ms, "Run log", [line])
+    return sid, line
+
+
+def unregistered(tail):
+    """Why the run must stop when the Run log tail says Desktop registration failed, else None."""
+    return f"Desktop registration failed:{tail}" if " desktop failed " in tail else None
+
+
+def reregister(run, repo, ms, env):
+    """Retry every registration the Run log still shows as failed (no model call). None, or why the run must not go on."""
+    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
+    last = dict(m.groups() for m in (re.search(r" session (\S+) desktop (ok|failed)\b", ln) for ln in run_log(desc)) if m)
+    for sid in [s for s, word in last.items() if word == "failed"]:
+        word = register(run, sid, env)
+        add_lines(run, repo, ms, "Run log", [f"- {now()} retry session {sid} {word}"])
+        if word != "desktop ok":
+            return f"Desktop registration still failing for session {sid} ({word})"
+    return None
+
+
+def update(run):
+    code, out = run(["git", "pull", "--ff-only", "-q"])
+    return None if code == 0 else f"git pull --ff-only failed: {out.strip()[-200:]}"
