@@ -11,7 +11,8 @@ Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed
 (unless `MILESTONE_STRICT_CODEX=1` is set to pause), checks billing and claims the folder lock (AI_SESSION),
 runs one fresh `claude -p` session (own --session-id and --name), registers it in Claude Desktop, then logs
 to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
-A failed Desktop registration stops the run after logging: register by hand (`claude --desktop --resume <id>`), rerun.
+A failed Desktop registration stops the run after logging: the next run
+retries it before any other work. If it can never succeed, register by hand and delete its Run log line.
 --accept-unverified-boundary: owner only; without it a real run refuses (owner-only boundary NOT VERIFIED).
 --detach: preflight here, then continue in the background (log .ai/tmp/milestone-loop.log). --dry-run changes nothing.
 When every task is closed, a close-out session verifies the milestone and may add fix tasks (max 3 close-outs).
@@ -30,7 +31,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from milestone_launch import (BOUNDARY, GATE, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
-                              log_tail, probe, release)
+                              log_tail, probe, register, release)
 from milestone_state import (LOG_LINE, add_lines, api, find_pr, now, parse_tasks, pick, run_log, section,  # noqa: E402,F401
                              set_section, stuck_issues)
 
@@ -109,6 +110,18 @@ def unregistered(tail):
     return f"Desktop registration failed:{tail}" if " desktop failed " in tail else None
 
 
+def reregister(run, repo, ms, env):
+    """Retry every registration the Run log still shows as failed (no model call). None, or why the run must not go on."""
+    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
+    last = dict(m.groups() for m in (re.search(r" session (\S+) desktop (ok|failed)\b", ln) for ln in run_log(desc)) if m)
+    for sid in [s for s, word in last.items() if word == "failed"]:
+        word = register(run, sid, env)
+        add_lines(run, repo, ms, "Run log", [f"- {now()} retry session {sid} {word}"])
+        if word != "desktop ok":
+            return f"Desktop registration still failing for session {sid} ({word})"
+    return None
+
+
 def loop(title, dry=False, run=sh, accept=False, launch=None):
     why = unsafe(run)
     if why:
@@ -141,7 +154,7 @@ def loop(title, dry=False, run=sh, accept=False, launch=None):
 
 def work(run, repo, ms, title, dry, env, lock):
     if not dry:
-        why = probe(run, env)
+        why = probe(run, env) or reregister(run, repo, ms, env)
         if why:
             print(f"milestone-loop: refusing to run: {why}")
             return 2
@@ -216,6 +229,8 @@ def work(run, repo, ms, title, dry, env, lock):
             pr = find_pr(run, repo, n)
         head = (pr or {}).get("headRefOid")
         merged = bool(pr and pr.get("state") == "MERGED")
+        if merged and tail and " desktop " not in tail:  # finished, but no trustworthy session ID
+            tail += " desktop failed identity"
         if merged:
             run(["gh", "issue", "close", str(n), "--repo", repo])
             kind, note, misses[n] = "done", f"PR #{pr['number']} merged", 0

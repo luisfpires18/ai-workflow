@@ -134,12 +134,23 @@ def launch_tests():
         assert go(fake) == 2 and len(fake.claude_calls) == 1 and fake.states == {1: "closed", 2: "open", 3: "closed"}
         assert fake.log() == ["#1 done PR #11 merged (125 tok)"] and ml.run_log(fake.desc)[1].endswith(word)
         assert "stopped: Desktop registration failed" in summary(fake)
+        calls = len(fake.claude_calls)
+        fake.desktop = desk  # still failing: the next run starts nothing
+        assert go(fake) == 2 and len(fake.claude_calls) == calls
         fake.desktop = lambda sid: 0
         assert go(fake) == 0 and [opt(c, "--name").split()[2] for c in fake.claude_calls[1:2]] == ["#2"]
         # the same on a close-out: a clean result is not reported as verified
         fake = Fake({1: "closed", 2: "closed", 3: "closed"})
         fake.desktop = desk
         assert go(fake) == 2 and fake.closeouts == 1 and "milestone verified" not in summary(fake)
+        assert go(fake) == 2 and fake.closeouts == 1  # no new close-out while its registration is unresolved
+        fake.desktop = lambda sid: 0
+        assert go(fake) == 0 and fake.closeouts == 2 and "milestone verified" in summary(fake)
+    # merged, but the child reported another session ID: logged as a registration failure, nothing advances
+    other = (0, json.dumps({**json.loads(OK), "session_id": "other"}))
+    fake = Fake({1: "open", 2: "open", 3: "closed"}, [lambda f, n: (merge(f, n), other)[1], merge])
+    assert go(fake) == 2 and len(fake.claude_calls) == 1 and fake.states[1] == "closed" and not fake.registered
+    assert ml.run_log(fake.desc)[1].endswith("desktop failed identity")
 
     # 10. M<n> resolves to its Milestone; an ambiguous or unknown prefix refuses
     fake = Fake(DONE_1, [merge])
