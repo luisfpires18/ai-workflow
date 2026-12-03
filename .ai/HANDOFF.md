@@ -1,6 +1,6 @@
 # Handoff: #113 [AIW-087] machine sync (PR #115)
 
-Branch `aiw-087-machine-sync`, draft PR #115. Plan Codex ACCEPTED (round 7 of 12). Tier Standard, risk Medium. Owner directions (2026-12-03): no gate override, no hash approval; keep #115 free of protected-path edits; VICTUS untouched until ACCEPTED.
+Branch `aiw-087-machine-sync`, draft PR #115. Plan Codex ACCEPTED (round 7 of 12). Tier Standard, risk Medium. Owner directions (2026-12-03): 4fab133 changes approved in principle; no gate override, no hash approval; keep #115 free of protected-path edits; VICTUS untouched until ACCEPTED.
 
 ## Done
 - Commits 6787c24, dacfdf7, ef2cf90, 13b546b pushed earlier. LP-UFOROG real apply ran before code review (plan-sanctioned; backup `~/.claude/ai-workflow-backups/20261203T092834Z`).
@@ -11,11 +11,16 @@ Branch `aiw-087-machine-sync`, draft PR #115. Plan Codex ACCEPTED (round 7 of 12
 
 ## Left
 1. Run `python .ai/tmp/gate.py` (slow: takes over 2 min, run in background) on the committed tree. Push only on PASS.
-2. Missing skills (26 pack skills + `tech-debt-audit`): owner has not decided. Provenance found: `pixijs` = `pixijs/pixijs-skills` (MIT); godot-* appear to be `thedivergentai` agentic-skills (path unconfirmed); `game-feel-audit` appears in `mike007jd/game-superpowers`; others no source found; no licences or pinned commits; repo is PUBLIC, so vendoring unlicensed content is an owner decision. Options: pin upstream (manifest records repo/commit/licence only where verified; plan has no fetch code, so needs a plan amendment) or vendor only MIT/owner-confirmed ones. Ask again if not answered.
+2. Missing skills (26 pack skills + `tech-debt-audit`): OWNER APPROVED pin-upstream (2026-12-03). Do not vendor third-party skills by default. Registration patch is durable at https://github.com/luisfpires18/ai-workflow/pull/115#issuecomment-7376012257.
+   - Audit each skill: provenance, licence, relevance, duplication (the four packs; 26 listed by `build_skill_packs.PACKS` minus `skills/`). Known leads: `pixijs` = `pixijs/pixijs-skills` (MIT, official marketplace `/plugin marketplace add pixijs/pixijs-skills`); godot-* maybe `thedivergentai/gd-agentic-skills` (unconfirmed); `game-feel-audit` maybe `mike007jd/game-superpowers`; `playwright-cli` (also in `~/.agents/skills`); others no source found.
+   - Reuse official marketplace install where one exists. For standalone third-party skills the manifest declares canonical repo, immutable commit SHA, skill path and verified licence. Never download from an unverified source; never run upstream install scripts. Preserve personal skills and local config.
+   - Unresolved sources: report UNVERIFIED. Do not downgrade required skills to optional or claim full machine parity.
+   - Coordinate the mandatory skill baseline with #114 (comment only), do not implement #114. No new issue; it belongs to #113.
+   - Amend the #113 plan (PR body) for the source-reconciliation behaviour and get Codex plan ACCEPTED (round 8+) BEFORE implementing. Then implement, tests, gate, code review.
 3. Update PR #115 body: tick proven boxes, Checks table with real results, `Tested commit`, Done / Not done, Known limits (skills).
 4. Re-verify LP-UFOROG against the final head: `python scripts/sync_machine.py check`, `apply` dry run, `check --hooks`. Live `apply --yes` only after ACCEPTED.
 5. Codex code review: `AI_SESSION=<id> bash .ai/tmp/review.sh 115 113 medium`. Fix in-scope findings, re-review until ACCEPTED.
-6. On ACCEPTED: update `.ai/STATE.md`, mark PR ready, merge, close #113, M3 Run log line, lp-config follow-up issue (check existing issues first), then the workflow-only registration PR.
+6. After code ACCEPTED: re-check and reconcile LP-UFOROG against the final head; verify VICTUS when available. Then: update `.ai/STATE.md`, mark PR ready, merge, close #113, M3 Run log line, lp-config follow-up issue (check existing issues first), then the workflow-only registration PR.
 
 ## Next
 - Remaining LP-UFOROG drift is intentional: 4 `retired-plugin`, 3 `unsupported` `anthropic-plugin-directory` items.
