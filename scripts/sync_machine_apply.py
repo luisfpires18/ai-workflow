@@ -81,6 +81,11 @@ def step_marketplaces(c: jn.Ctx) -> None:
             continue
         if name in known and chk._source_ok(spec, known[name].get("source", {}), c.home):
             continue
+        if name in known:  # wrong source: remove the entry first so add registers the manifest source
+            old = known[name].get("source", {})
+            c.cli("marketplace-remove", name, ["plugin", "marketplace", "remove", name],
+                  ["plugin", "marketplace", "add", old.get("repo") or old.get("url") or old.get("path")],
+                  ["plugin", "marketplace", "list", "--json"])
         src = spec.get("github") or spec.get("git") or spec["directory"].replace("${HOME}", str(c.home))
         c.cli("marketplace-add", name, ["plugin", "marketplace", "add", src],
               ["plugin", "marketplace", "remove", name], ["plugin", "marketplace", "list", "--json"])

@@ -237,7 +237,23 @@ def t15_skill_packs(root: Path) -> None:
         bsp.build_packs = real
 
 
-TESTS = [t1_t7_fresh_idempotent, t6_failure_recovery, t10_codex, t13_migration, t14_session_start, t15_skill_packs]
+def t19_wrong_source(root: Path) -> None:
+    home, clone = make_clean(root)
+    name = next(n for n, s in M["marketplaces"].items() if "github" in s and not s.get("optional"))
+    km = home / ".claude" / "plugins" / "known_marketplaces.json"
+    known = _load(km)
+    known[name] = {"source": {"source": "github", "repo": "someone/elsewhere"}}
+    _w(km, known)
+    assert f"wrong-source {name}" in chk.check_marketplaces(io.read_state(home, M, clone), M)
+    stub = Stub(home)
+    code, out = go(home, clone, stub, yes=True)
+    assert code == 0, out
+    flat = [" ".join(c) for c in stub.calls]
+    assert flat.index(f"plugin marketplace remove {name}") < flat.index(f"plugin marketplace add {M['marketplaces'][name]['github']}"), flat
+    assert chk.check_marketplaces(io.read_state(home, M, clone), M) == [], chk.check_marketplaces(io.read_state(home, M, clone), M)
+
+
+TESTS = [t1_t7_fresh_idempotent, t6_failure_recovery, t10_codex, t13_migration, t14_session_start, t15_skill_packs, t19_wrong_source]
 
 
 def self_test() -> int:
