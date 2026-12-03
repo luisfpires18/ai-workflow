@@ -40,3 +40,17 @@ Branch `aiw-087-machine-sync`, draft PR #115. Plan Codex ACCEPTED (round 7 of 12
 1. Get Codex to explicitly ACCEPT plan revision 8. Before implementing, ask the owner, or the session that started this one, whether an ACCEPTED on the code phase that covers the amendment counts.
 2. Fix review finding 1. Reply to finding 2 with the owner decision. Implement revision 8 (scripts/sync_machine_sources.py and tests (a)-(i), manifest skill_sources, pixijs marketplace). Then gate, push, review.
 3. Then steps 3-6 above unchanged.
+
+## Session 2026-12-03 (aiw087-s4, orchestrator)
+### Done
+- fa6548f verified: `python scripts/sync_machine.py --test` 25/25 ok (sync 8, mcp 6, safety 7 incl. t19_wrong_source, crash 4).
+- Plan phase finished. Plan-only Codex rounds 9-12 (`codex exec -m gpt-6.1-terra -c model_reasoning_effort="medium" -s read-only`, input `.ai/tmp/planreview/`: PR body plus plan-phase comments, no diff; prompt `.ai/tmp/planreview/prompt.txt`). Each NEED CHANGES answered in PR body (revisions 9-12). Cap reached; REVIEW.md "At the cap" final Claude review (opus; fable 429) ACCEPTED revision 12: https://github.com/luisfpires18/ai-workflow/pull/115#issuecomment-7377055620
+- Revision 12 key points: PixiJS pinned `pixijs/pixijs-skills` `83760c6f53462ca9cecd68055041f5a8c94758ce` `skills/pixijs` (no marketplace switch, no renamed/domain_off change); UPSTREAM-NOTICES/ + UPSTREAM.json per fetched skill; failure cleanup in `<run>/fetch/<name>/`; `local-skill-copy` note; parity rule covers pack and universal (`tech-debt-audit`); file/line budget table.
+### Left
+1. Implement revision 12 exactly as in the PR body section "Skill sources": `scripts/sync_machine_sources.py`, `scripts/sync_machine_sources_test.py` (fixtures a, b, b2, b3, c, d, e, f, f2, g, h, i), apply/check/io/sync_machine.py edits within budgets, manifest `skill_sources` (26) + `unverified_skills` (awesome-design-md). Use amendment labels (`unverified-skill-source`, not `unavailable-skill-source`; tech-debt-audit `missing-skill`, not `unsupported`); update older fixtures that assert the old labels.
+2. Tests, then gate in background, push on PASS only, no override, no protected paths.
+3. PR body: Checks table real results, Tested commit, Done/Not done, Known limits; fix stale "Done"/"Review" lines (still say revision 8 / round 6 pending).
+4. Code review `AI_SESSION=<id> bash .ai/tmp/review.sh 115 113 medium` (code phase round 2; round 1 findings: 1 fixed in fa6548f, 2 answered with owner decision in comment 7376836842). Loop to ACCEPTED.
+5. Then merge steps, live LP-UFOROG reconcile, workflow-only registration PR (patch in comment 7376012257), VICTUS UNVERIFIED if unavailable.
+### Open findings
+- None open in plan phase. Code phase round 1 items addressed; re-review pending.
