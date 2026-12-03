@@ -25,8 +25,8 @@ def cli(args: list[str]) -> tuple[int, str]:  # the only place that runs the Cla
     exe = shutil.which("claude")
     if not exe:
         return 127, "claude CLI not found"
-    r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=600)
-    return r.returncode, r.stdout
+    r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    return r.returncode, r.stdout if r.returncode == 0 else (r.stderr or r.stdout)
 
 
 def _new_pack(tmp: Path, pack: str, desc: str) -> None:
@@ -112,14 +112,14 @@ def step_plugins(c: jn.Ctx) -> None:
     want = [x for x in p["core_on"] + p["domain_off"] if x not in installed and x.partition("@")[2] not in builtin]
     for pid in want:
         c.cli("plugin-install", pid, ["plugin", "install", pid], ["plugin", "uninstall", pid], ["plugin", "list", "--json"])
-    listed = c.runner(["plugin", "list", "--json"])[1] if c.j and want or c.prune else ""
-    miss = [x for x in want if c.j and f'"{x}"' not in listed]
+    listed = io.parse_cli_json_ids(*c.runner(["plugin", "list", "--json"]), key="id") if (c.j and want) or c.prune else set()
+    miss = [x for x in want if c.j and x not in listed]
     if miss:
         raise RuntimeError("not listed by claude plugin list --json after install: " + ", ".join(miss))
     if not c.prune:
         return
     new = [x for x in p["core_on"] if x.endswith("@ai-toolkits")]
-    absent = [x for x in new if f'"{x}"' not in listed]
+    absent = [x for x in new if x not in listed]
     if absent:
         c.notes.append(f"prune skipped: {len(absent)} of {len(new)} @ai-toolkits ids not installed")
         return
@@ -215,7 +215,10 @@ def step_codex(c: jn.Ctx) -> None:
 def step_state(c: jn.Ctx) -> None:
     if c.j and c.probe:
         settings = _load(c.home / ".claude" / "settings.json")
-        c.notes += [f"hook-probe {label}: {fail}" for label, fail in chk.replay_hooks(settings, c.m) if fail]
+        bad = [(label, fail) for label, fail in chk.replay_hooks(settings, c.m) if fail]
+        c.notes += [f"hook-probe {label}: {fail}" for label, fail in bad]
+        if bad:
+            raise RuntimeError(f"{len(bad)} mandatory hook probe(s) failed")
     path, cur = c.home / ".claude" / io.STATE_NAME, _load(c.home / ".claude" / io.STATE_NAME)
     want = {"manifest_sha256": io.manifest_sha256(), "clone": c.clone.as_posix()}
     if any(cur.get(k) != v for k, v in want.items()):

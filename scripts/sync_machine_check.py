@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import gate
 import sync_machine_io as io
 import sync_machine_sources as sources
 
@@ -218,10 +219,10 @@ def _verdict(r, event: str, code: int, stream: str, prefix: str | None) -> str |
 
 
 def replay_hooks(settings: dict, manifest: dict, run=subprocess.run) -> list[tuple[str, str | None]]:
-    """(case label, failure or None) for every probe case. Runs the registered command via bash -c."""
-    bash = shutil.which("bash")  # full path: a bare "bash" on Windows can start WSL's System32 bash
+    """(case label, failure or None) for every probe case. Runs the registered command via Git Bash (never WSL)."""
+    bash = gate.find_bash()
     if not bash:
-        return [("hook replay", "skipped: bash not found (optional)")]
+        return [("hook replay", "Git Bash not found")]
     hooks, results = settings.get("hooks", {}), []
     env = {k: v for k, v in os.environ.items() if not k.startswith("AI_CONTEXT_") and k != "AI_ROLE"}
     env["AI_CONTEXT_WINDOW"] = "1000000"
@@ -236,6 +237,6 @@ def replay_hooks(settings: dict, manifest: dict, run=subprocess.run) -> list[tup
             data = {"hook_event_name": event, "cwd": tmp.as_posix(), **payload}
             child = dict(env, **({"AI_ROLE": role} if role else {}))
             r = run([bash, "-c", found[1]], input=json.dumps(data), cwd=tmp, env=child,
-                    capture_output=True, text=True, timeout=30)
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
             results.append((label, _verdict(r, event, code, stream, prefix)))
     return results
