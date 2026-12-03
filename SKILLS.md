@@ -3,6 +3,8 @@
 Tool inventory and decisions. Bundles: `presets/README.md`. Setup: `SETUP.md`.
 Safety tiers: **official** (vendor/Anthropic, unaudited), **reviewed** (read/scanned), **signals** (repo health only), **caution** (named risk), **unreviewed**. Inspect `SKILL.md` and hooks before installing anything not official or reviewed.
 
+Skill packs: `scripts/sync_machine.py` reconciles `~/.claude/skill-packs/` copy-only (never moves or deletes a skill). `build_skill_packs.py` is destructive and a one-time migration tool; sync does not call it. Core plugin ids and marketplace names come from `presets/machine-manifest.json`.
+
 ## Security & code quality
 | Name | State | Decision | Link | Notes |
 |---|---|---|---|---|

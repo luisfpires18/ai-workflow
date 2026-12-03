@@ -188,8 +188,8 @@ def t13_migration(root: Path) -> None:
 
 def t14_session_start(root: Path) -> None:
     bash = shutil.which("bash")
-    if not bash:
-        return  # skipped: bash not found
+    if not (bash and shutil.which("python")):
+        return  # skipped: session.sh runs `python`
     home, repo = root / "home", root / "repo"
     (home / ".claude").mkdir(parents=True)
     repo.mkdir()

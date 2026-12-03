@@ -2,6 +2,8 @@
 
 Each preset contains `.claude/settings.json` (plugins + `claude.ai` connector scoping) and `.mcp.json` (portable project MCPs). Optional overlays in `presets/overlays/` add per-repo capabilities (`azure`, `cloudflare`, `lorevolve`, `claude-docs`, `pixijs`). `scripts/preset_apply.py` (invoked by `scripts/adopt.sh` and `scripts/sync-preset.sh`) merges the preset and overlays, then regenerates `tools_loading.md`.
 
+User-level baseline (hooks, marketplaces, core plugins, retired ids, `github` MCP): `machine-manifest.json`, applied by `scripts/sync_machine.py` (see `SETUP.md` "Machine sync"). Its `agents` array is the AIW-088 extension point; v1 reads it only.
+
 ## Bundles
 | Bundle | Plugins | Skill packs & MCPs | Connectors (`claude.ai`) |
 |---|---|---|---|

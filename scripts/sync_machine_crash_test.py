@@ -47,7 +47,7 @@ def t16_partial_failure(root: Path) -> None:
 
 
 def t17_hook_replay(root: Path) -> None:
-    if not shutil.which("bash"):
+    if not (shutil.which("bash") and shutil.which("python")):
         return  # skipped: bash not found
     home, _ = fresh(root)
     assert go(home, io.CLONE, Stub(home), yes=True)[0] == 0

@@ -104,8 +104,8 @@ def t13_migration(root: Path) -> None:
 
 def t_hook_replay(root: Path) -> None:
     """Fixture 17 check side: the registered commands (this clone's real hooks) give the planned results."""
-    if not shutil.which("bash"):
-        print("sync_machine_mcp_test: hook replay skipped (no bash)")
+    if not (shutil.which("bash") and shutil.which("python")):  # hook commands run `python`; a Linux runner may only have python3
+        print("sync_machine_mcp_test: hook replay skipped (no bash or python)")
         return
     settings = {"hooks": {}}
     for h in M["hooks"]:

@@ -3,6 +3,7 @@
 Matches the main PC (VICTUS) on any second PC (UFO). Record every install/removal here, in `SKILLS.md`, and in `presets/` in the same change.
 
 ## Automated setup ("Set up this PC using luisfpires18/ai-workflow")
+Steps 3, 4 and 7 are covered by `python scripts/sync_machine.py apply --yes` (see "Machine sync"); the lists below are the reference it follows.
 Run in order; check first and skip anything present. Routine installs below are authorized.
 1. **Basics:** check `gh auth status`, `node -v`, `python --version`, `ffmpeg -version`, `codex --version`, `agy --version`, `claude --version`; install missing ("Tools"). Ask owner to complete browser logins (`gh auth login`, `codex login`, first `agy` run).
 2. **Repo:** `gh repo clone luisfpires18/ai-workflow` into a temporary folder.
@@ -15,6 +16,26 @@ Run in order; check first and skip anything present. Routine installs below are 
 9. **Codex config:** create `~/.codex/config.toml` if missing (do not put project MCPs like `cloudflare` or `meshy-mcp-server` globally in Codex).
 10. **Memory:** per-PC only; do not migrate (durable rules live in `OWNER.md` and `WORKFLOW.md`).
 11. **Verify:** rerun `claude plugin list`, `claude mcp list`, `python scripts/tools_loading.py --repo . --audit`; report installed, existing, skipped (+ reason), and owner steps.
+
+## Machine sync
+`presets/machine-manifest.json` is the user-level baseline: hooks, marketplaces, plugins, skill packs, the `github` MCP and one Codex table. `scripts/sync_machine.py` checks and applies it. Run from the ai-workflow clone:
+```bash
+python scripts/sync_machine.py check                    # read-only drift report, exit 1 on drift; --hooks replays hook events
+python scripts/sync_machine.py apply                    # dry run: lists planned changes
+python scripts/sync_machine.py apply --yes              # writes, with backups and a journal in ~/.claude/ai-workflow-backups/
+python scripts/sync_machine.py apply --yes --prune      # also uninstalls retired plugins and marketplaces (not undoable)
+python scripts/sync_machine.py restore                  # lists runs; restore <timestamp> undoes one
+```
+Update a PC: `git pull --ff-only` on a clean tree, then `apply`. `session.sh claim` prints one `machine-sync:` line (drift count, or "not applied on this PC"); it never blocks.
+
+`apply` never writes `~/.claude.json`. When the user-scope `github` MCP is missing or wrong, it prints this one-time command; run it in your own shell:
+```bash
+claude mcp add -s user -t http github https://api.githubcopilot.com/mcp/readonly -H "Authorization: Bearer <your GitHub PAT>"
+```
+Never commit or paste a token. Check reports env and header names, never values.
+
+## Ownership
+ai-workflow owns every key in `machine-manifest.json`. `lp-config` (private) owns personal settings: theme, model, permissions, machine env, `desktop`, `windows`. Its `claude/settings.json` and `codex/config.toml` still list plugins, marketplaces and MCP that overlap the manifest. Dropping them is a separate lp-config issue. Nothing is deleted from lp-config here.
 
 ## Paths
 | Item | Path |
@@ -62,8 +83,9 @@ claude plugin marketplace add kotaroyamazaki/godot-agent-kit
 claude plugin marketplace add mksglu/context-mode
 claude plugin marketplace add Leonxlnx/taste-skill
 claude plugin marketplace add pbakaus/impeccable
+claude plugin marketplace add upstash/context7
 ```
-`anthropic-plugin-directory` is built in.
+`upstash/context7` registers as `context7-marketplace` (plugin `context7@context7-marketplace`). `ai-toolkits` and `tripo-studio` come from "Desktop mods" and "MCP servers". `anthropic-plugin-directory` is built in.
 
 | Bundle | Plugins |
 |---|---|
