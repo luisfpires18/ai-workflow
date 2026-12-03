@@ -138,7 +138,7 @@ def work(run, repo, ms, title, dry, env, lock):
     heads, misses, kinds = {}, Counter(), Counter()
     tokens_total, cost_total, closeouts, seen, ran, clean = 0, 0.0, 0, 0, 0, False
 
-    def ready():  # before every session: a login change or a lost folder stops the run
+    def ready():  # before every session: a login change, a lost folder or a stale branch stops the run
         return billing(run, env) or claim(run, lock)
 
     while True:
