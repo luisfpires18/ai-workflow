@@ -112,6 +112,7 @@ def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
         "skills": {p.name for p in skills_root.iterdir()} if skills_root.is_dir() else set(),
         "skill_upstreams": {p.name: _read_upstream(p) for p in skills_root.iterdir() if p.is_dir()} if skills_root.is_dir() else {},
         "packs": packs,
+        "agents": {p.stem: p.read_bytes() for p in (claude / "agents").glob("wf-*.md")},
         "pack_skills": {pk: {p.name: _read_upstream(p) for p in (packs_root / pk / "skills").iterdir() if p.is_dir()}
                         for pk in packs if (packs_root / pk / "skills").is_dir()},
         "vendored": set(tools_loading._list_skill_dirs(clone / "skills")),

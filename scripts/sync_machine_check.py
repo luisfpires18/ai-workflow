@@ -111,6 +111,19 @@ def check_skills(state: dict, manifest: dict) -> list[str]:
     return sources.check_sources(state, manifest)
 
 
+def check_agents(state: dict, manifest: dict) -> list[str]:
+    out, have = [], state.get("agents", {})
+    for name in manifest.get("agents", []):
+        src = state["clone"] / "agents" / f"{name}.md"
+        if not src.is_file():
+            out.append(f"missing-agent-source {name}")
+        elif name not in have:
+            out.append(f"missing-agent {name}")
+        elif have[name] != src.read_bytes():
+            out.append(f"stale-agent {name}")
+    return out
+
+
 def check_mcp(state: dict, manifest: dict) -> list[str]:
     mcp, out = manifest.get("mcp", {}), []
     have = state["claude_mcp"]
@@ -154,7 +167,7 @@ def check_revision(state: dict) -> list[str]:
 def check(state: dict, manifest: dict) -> list[str]:
     bins = [f"missing-binary {b} ({kind})" for b, kind in manifest.get("binaries", {}).items() if not state["binaries"].get(b)]
     return (check_hooks(state, manifest) + check_marketplaces(state, manifest) + check_plugins(state, manifest)
-            + check_skills(state, manifest) + check_mcp(state, manifest) + bins + check_revision(state))
+            + check_skills(state, manifest) + check_agents(state, manifest) + check_mcp(state, manifest) + bins + check_revision(state))
 
 
 # --- check --hooks: replay real events through the registered commands (no model calls) ---

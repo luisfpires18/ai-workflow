@@ -219,7 +219,7 @@ class Ctx:
         tmp, bk = dest.with_name(f"{dest.name}.tmp-{self.ts}"), self.j.run / "skills" / dest.name
 
         def go():
-            shutil.copytree(src, tmp)
+            shutil.copytree(src, tmp) if src.is_dir() else shutil.copy2(src, tmp)  # dirs (skills) or files (agents)
             bk.parent.mkdir(exist_ok=True)
             os.rename(dest, bk)
             os.rename(tmp, dest)

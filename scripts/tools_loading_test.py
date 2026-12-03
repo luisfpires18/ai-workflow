@@ -17,6 +17,9 @@ def self_test() -> int:
             "enabledPlugins": {"ponytail@ponytail": True, "game-skills@lp-skill-packs": False, "godot-skills@lp-skill-packs": False}
         }), encoding="utf-8")
         (home / ".claude.json").write_text(json.dumps({"mcpServers": {"github": {"type": "http", "url": "https://api.githubcopilot.com/mcp/"}}}), encoding="utf-8")
+        (home / ".claude" / "agents").mkdir(parents=True)
+        (home / ".claude" / "agents" / "wf-coder.md").write_text("x", encoding="utf-8")
+        (home / ".claude" / "agents" / "mine.md").write_text("x", encoding="utf-8")
         (repo / ".claude").mkdir(parents=True)
         (repo / ".claude" / "settings.json").write_text(json.dumps({
             "enabledPlugins": {"ponytail@ponytail": True, "game-skills@lp-skill-packs": True, "godot-skills@lp-skill-packs": False},
@@ -32,6 +35,7 @@ def self_test() -> int:
         assert ("godot-genre-rts", "pack off:godot-skills") in st["skills_off"]
         md = render_markdown(st)
         assert "Status: **CLEAN**" in md and "## Unloaded" in md
+        assert st["agents"] == ["wf-coder"] and "### Agents (1)" in md and "ENABLE_TOOL_SEARCH: `" in md
         # Verify leak detection
         (home / ".claude.json").write_text(json.dumps({"mcpServers": {"github": {}, "azure": {}}}), encoding="utf-8")
         st2 = collect_state(repo, home)

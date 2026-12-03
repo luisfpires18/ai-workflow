@@ -94,5 +94,5 @@
     "VICTUS": {"exclude_capabilities": ["unreal"]}
   },
   "binaries": {"rtk": "optional", "blender": "optional", "godot": "optional", "unreal": "optional", "codex": "optional"},
-  "agents": []
+  "agents": ["wf-planner", "wf-reviewer", "wf-coder", "wf-asset", "wf-tester"]
 }

@@ -7,7 +7,7 @@ User-level baseline (hooks, marketplaces, core plugins, retired ids, `github` MC
 ## Bundles
 | Bundle | Plugins | Skill packs & MCPs | Connectors (`claude.ai`) |
 |---|---|---|---|
-| **Core** (all repos) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `ai-toolkits` mods | Universal skills (`code-audit`, `tech-debt-audit`, `stop-slop`); `github` MCP (user scope); RTK hook | None (`disableClaudeAiConnectors: true` in `base`) |
+| **Core** (all repos) | `ponytail` (mandatory), `caveman`, `context-mode`, `humanizer`, `ai-toolkits` mods | Universal skills (`code-audit`, `tech-debt-audit`, `stop-slop`); role agents `wf-*` (`agents/` to `~/.claude/agents`, by `sync_machine.py apply`); `github` MCP (user scope); RTK hook | None (`disableClaudeAiConnectors: true` in `base`) |
 | **Game** (all games) | `genres`, `disciplines`, `workflows`, `router` (`@awesome-gamedev-agent-skills`), `tripo-studio-mcp@tripo-studio` | `game-skills@lp-skill-packs` (14: GameDevelopmentAudit, `game-review`, `game-assets-enhancer`, `blender-image-to-3d`); `.mcp.json`: `blender`, `meshy-mcp-server`, `tripo`, `elevenlabs`; `scripts/blender.sh` | `lorevolve-woo` only |
 | **Unity** | `unity@awesome-gamedev-agent-skills`, `unity@anthropic-plugin-directory`, `unity-perf@anthropic-plugin-directory` | `unity-mcp` (`--scope local`) | Inherited from Game |
 | **Godot** | `godot@awesome-gamedev-agent-skills`, `godot-agent-kit@godot-agent-kit` | `godot-skills@lp-skill-packs` (7 Godot genre skills); `godot`, `godot-playtest` MCP (`--scope local`) | Inherited from Game |
