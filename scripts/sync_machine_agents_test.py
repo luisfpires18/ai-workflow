@@ -77,7 +77,34 @@ def t_missing_source(root: Path) -> None:
     assert "missing-agent-source wf-tester" in c.notes and not (home / ".claude" / "agents" / "wf-tester.md").exists()
 
 
-TESTS = [t_fresh, t_stale_and_overwrite, t_user_agent_untouched, t_missing_source]
+def t_failed_replace_recovers(root: Path) -> None:
+    import os
+    for kill_at in (1, 2):  # 1: before dest moves to the backup; 2: after, before tmp moves in
+        home, clone = _setup(root / str(kill_at))
+        _run(home, clone)
+        dest = home / ".claude" / "agents" / "wf-coder.md"
+        dest.write_text("user edit\n", encoding="utf-8")
+        real, n = os.rename, [0]
+
+        def rename(a, b):
+            n[0] += 1
+            if n[0] == kill_at:
+                raise SystemExit("killed")
+            real(a, b)
+        os.rename = rename
+        try:
+            _run(home, clone, overwrite=True)
+        except SystemExit:
+            pass
+        finally:
+            os.rename = real
+        run_dir = jn.runs(home)[-1]
+        assert jn.restore(home, run_dir.name, lambda a: (0, "")) == 0, kill_at
+        assert dest.read_text(encoding="utf-8") == "user edit\n", kill_at
+        assert not list(dest.parent.glob("wf-coder.md.tmp-*")) and not (run_dir / "skills" / "wf-coder.md").exists(), kill_at
+
+
+TESTS = [t_fresh, t_stale_and_overwrite, t_user_agent_untouched, t_missing_source, t_failed_replace_recovers]
 
 
 def self_test() -> int:
