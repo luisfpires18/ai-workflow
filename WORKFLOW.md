@@ -88,7 +88,7 @@ Exempt: Markdown, generated, vendored, lock files (`skills/`, `mods/`, `package-
 ## Task subagents and handoff
 Every step (plan, implement, fix, review consolidation) runs as a fresh `wf-<role>` subagent, fallback `general-purpose` (never fork; main session only dispatches and checks GitHub). Skip delegation under ~3 tool calls.
 - **Models** (always pass explicit `model` on every Agent call, including `AI_ROLE=task`; `scripts/agent-model-hook.py` blocks `general-purpose`/`Plan`/`wf-*` calls without it; the model-router plugin may still re-pick a non-Fable model):
-  - Roles (`agents/`, installed by `sync_machine.py apply`): `wf-planner` plan/revision/consolidation, `wf-reviewer` Claude review, `wf-coder` implement/fix, `wf-asset` ai-toolkit CLIs, `wf-tester` tests/gates. Use `general-purpose` with the same model (say "fallback" in the status line) when the profile is missing, lacks a needed tool, or failed once on the task; one fallback per task. A task that needs a skill the profile does not preload (for example a pack skill) goes to `general-purpose` before dispatch.
+  - Roles (`agents/`, installed by `sync_machine.py apply`): `wf-planner` plan/revision/consolidation, `wf-reviewer` Claude review, `wf-coder` implement/fix, `wf-asset` ai-toolkit CLIs, `wf-tester` tests/gates. Use `general-purpose` with the same model (say "fallback" in the status line) when the profile is missing, lacks a needed tool, or failed once on the task; one fallback per task. A task that needs a skill the profile does not preload (for example a pack skill) goes to `general-purpose` before dispatch; a skill need found mid-task makes the profile stop and report, and the master dispatches the same task once to `general-purpose`.
   - Master (`sonnet`): orchestrates only; never changes model or asks owner to switch.
   - Plan, plan revision, consolidation, final cap review: `fable` (else `opus` if unavailable/out of usage; note in status line).
   - Implement and fix: `sonnet` default; `opus` for complex/design work or after a failed attempt.
@@ -132,6 +132,7 @@ Milestones are GitHub Milestones (never Issues); description holds Outcome, Out 
 ## Evidence and handoff
 - **Frontend apps (mandatory):** verify UI changes in a real browser via `playwright-cli` (`npx playwright cli`) and commit screenshots with the PR (if unable, explain why).
 - Before ending any session, publish a report on the active PR (else Issue): refs (Issue, PR, commit), done/not done, commands + results, known limits, owner decision needed.
+- **Role-dispatch metadata (#106/#103):** per subagent run record only `{task_id, role_agent, model, fallback, startup_tokens, cache_create, cache_read, input, output, wall_s, success, retries, handoffs}`. Never store prompts or transcript text.
 - Draft PR body uses `templates/github/pull_request_template.md` (no auto-closing keywords).
 - Mark every check: `executed`, `reported`, `code inspection`, `image-inspected`, or `video-sampled`. Never claim unrun checks. On publish failure, keep report locally, show exact error, do not claim handoff.
 
