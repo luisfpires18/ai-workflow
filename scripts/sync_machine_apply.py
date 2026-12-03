@@ -19,14 +19,7 @@ import sync_machine_journal as jn
 import sync_machine_sources as sm_src
 
 _load = io.preset_apply._load_json
-
-
-def cli(args: list[str]) -> tuple[int, str]:  # the only place that runs the Claude CLI; tests pass their own runner
-    exe = shutil.which("claude")
-    if not exe:
-        return 127, "claude CLI not found"
-    r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-    return r.returncode, r.stdout if r.returncode == 0 else (r.stderr or r.stdout)
+cli = io.cli
 
 
 def _new_pack(tmp: Path, pack: str, desc: str) -> None:

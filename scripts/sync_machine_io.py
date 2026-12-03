@@ -106,6 +106,14 @@ def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
     }
 
 
+def cli(args: list[str]) -> tuple[int, str]:  # the only place that runs the Claude CLI; tests pass their own runner
+    exe = shutil.which("claude")
+    if not exe:
+        return 127, "claude CLI not found"
+    r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    return r.returncode, r.stdout if r.returncode == 0 else (r.stderr or r.stdout)
+
+
 def parse_cli_json_ids(code: int, out: str, key: str = "id") -> set[str]:
     """Validate CLI JSON list output and extract string values of `key`. Fails closed on bad exit or JSON."""
     if code != 0:

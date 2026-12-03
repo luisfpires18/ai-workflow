@@ -140,21 +140,21 @@ def t20_victus_regressions(root: Path) -> None:
             pass
     ids = io.parse_cli_json_ids(0, json.dumps([{"id": "a@m", "extra": "b@m"}]), key="id")
     assert ids == {"a@m"} and "b@m" not in ids, ids
-    # 2. UTF-8 subprocess decoding (byte 0x9d in UTF-8 smart quote) and stderr preservation in ap.cli
-    real_which, real_run = ap.shutil.which, ap.subprocess.run
+    # 2. UTF-8 subprocess decoding (byte 0x9d in UTF-8 smart quote) and stderr preservation in io.cli
+    real_which, real_run = io.shutil.which, io.subprocess.run
     try:
-        ap.shutil.which = lambda _: "fake-claude"
+        io.shutil.which = lambda _: "fake-claude"
         seen = {}
 
         def fake_run(cmd, **kw):
             seen.update(kw)
-            return ap.subprocess.CompletedProcess(cmd, 1, stdout="", stderr="err \u201d fail")
+            return io.subprocess.CompletedProcess(cmd, 1, stdout="", stderr="err \u201d fail")
 
-        ap.subprocess.run = fake_run
+        io.subprocess.run = fake_run
         code, out = ap.cli(["plugin", "list", "--json"])
         assert code == 1 and "err \u201d fail" in out and seen.get("encoding") == "utf-8", (code, out, seen)
     finally:
-        ap.shutil.which, ap.subprocess.run = real_which, real_run
+        io.shutil.which, io.subprocess.run = real_which, real_run
     # 3. Missing Git Bash fails closed (not optional) in replay_hooks
     import gate
     real_find = gate.find_bash

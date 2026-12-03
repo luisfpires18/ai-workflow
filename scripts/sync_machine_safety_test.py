@@ -187,8 +187,7 @@ def t13_migration(root: Path) -> None:
 
 
 def t14_session_start(root: Path) -> None:
-    import gate
-    bash = gate.find_bash()
+    bash = chk.gate.find_bash()
     if not (bash and shutil.which("python")):
         return  # skipped: session.sh runs `python`
     home, repo = root / "home", root / "repo"
