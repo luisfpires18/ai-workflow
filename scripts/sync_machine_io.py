@@ -70,13 +70,19 @@ def read_codex(home: Path, manifest: dict) -> dict:
     return {n: {k: servers[n].get(k) for k in want[n]} for n in want if isinstance(servers.get(n), dict)}
 
 
+def _read_upstream(skill_dir: Path) -> dict | None:
+    p = skill_dir / "UPSTREAM.json"
+    return tools_loading._load_json(p) if p.is_file() else None
+
+
 def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
     """Everything check needs, read once. No writes."""
     claude = home / ".claude"
     inv = tools_loading.collect_state(home, home)  # installed ids; home doubles as a repo with no own layer
     env_names = [s.get("bearer_token_env_var") for s in manifest.get("mcp", {}).get("codex", {}).values()]
-    skills_root = claude / "skills"
+    skills_root, packs_root = claude / "skills", claude / "skill-packs" / "plugins"
     settings = preset_apply._load_json(claude / "settings.json")
+    packs = set(tools_loading._list_skill_dirs(packs_root))
     return {
         "home": home,
         "clone": clone,
@@ -87,7 +93,10 @@ def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
         "codex": read_codex(home, manifest),
         "env_set": {n for n in env_names if n and os.environ.get(n)},
         "skills": {p.name for p in skills_root.iterdir()} if skills_root.is_dir() else set(),
-        "packs": set(tools_loading._list_skill_dirs(claude / "skill-packs" / "plugins")),
+        "skill_upstreams": {p.name: _read_upstream(p) for p in skills_root.iterdir() if p.is_dir()} if skills_root.is_dir() else {},
+        "packs": packs,
+        "pack_skills": {pk: {p.name: _read_upstream(p) for p in (packs_root / pk / "skills").iterdir() if p.is_dir()}
+                        for pk in packs if (packs_root / pk / "skills").is_dir()},
         "vendored": set(tools_loading._list_skill_dirs(clone / "skills")),
         "binaries": {b: bool(shutil.which(b)) for b in manifest.get("binaries", {})},
         "machine": tools_loading._load_json(claude / STATE_NAME),

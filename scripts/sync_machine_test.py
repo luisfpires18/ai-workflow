@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_skill_packs as bsp  # noqa: E402
 import sync_machine  # noqa: E402
 import sync_machine_check as chk  # noqa: E402
 import sync_machine_io as io  # noqa: E402
@@ -55,8 +56,17 @@ def make_clean(root: Path) -> tuple[Path, Path]:
        {n: {"source": _src(s, home)} for n, s in M["marketplaces"].items()})
     for s in M["skills"]["universal"]:
         (home / ".claude" / "skills" / s).mkdir(parents=True)
+        if s in M.get("skill_sources", {}):
+            _w(home / ".claude" / "skills" / s / "UPSTREAM.json", M["skill_sources"][s])
     for pack in M["skills"]["packs"]:
         (home / ".claude" / "skill-packs" / "plugins" / pack / "skills" / "x").mkdir(parents=True)
+        for name in bsp.PACKS[pack][1]:
+            sd = home / ".claude" / "skill-packs" / "plugins" / pack / "skills" / name
+            sd.mkdir(parents=True, exist_ok=True)
+            if name in M.get("skill_sources", {}):
+                _w(sd / "UPSTREAM.json", M["skill_sources"][name])
+            elif name not in M.get("unverified_skills", []):
+                (clone / "skills" / name).mkdir(parents=True, exist_ok=True)
     gh = M["mcp"]["claude_user"]["github"]
     _w(home / ".claude.json", {"mcpServers": {"github": {"type": gh["type"], "url": gh["url"],
                                                           "headers": {"Authorization": "Bearer xyz"}}}})
@@ -97,7 +107,7 @@ def _kinds(lines: list[str]) -> list[str]:
 
 def t_clean(root: Path) -> None:
     home, clone = make_clean(root)
-    assert chk.check(state_of(home, clone), M) == [], chk.check(state_of(home, clone), M)
+    assert chk.check(state_of(home, clone), M) == ["unverified-skill-source awesome-design-md"], chk.check(state_of(home, clone), M)
 
 
 def t1_fresh(root: Path) -> None:
@@ -122,7 +132,7 @@ def t2_partial(root: Path) -> None:
     s["hooks"]["PreToolUse"] = [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]},
                                 {"matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": io.hook_command("jarvis-hook.py", clone)}]}]
     _w(home / ".claude" / "settings.json", s)
-    lines = chk.check(state_of(home, clone), M)
+    lines = [x for x in chk.check(state_of(home, clone), M) if x != "unverified-skill-source awesome-design-md"]
     assert sorted(lines) == sorted(f"missing-hook PreToolUse {h['matcher']} {h['script']}" for h in M["hooks"]
                                    if h["event"] == "PreToolUse"), lines
 
@@ -139,7 +149,7 @@ def t3_clone_paths(root: Path) -> None:
 def t4_binaries(root: Path) -> None:
     home, clone = make_clean(root)
     st = state_of(home, clone, binaries={"rtk": False, "blender": False, "godot": False, "unreal": True, "codex": True})
-    lines = chk.check(st, M)
+    lines = [x for x in chk.check(st, M) if x != "unverified-skill-source awesome-design-md"]
     assert lines == ["missing-binary rtk (optional)", "missing-binary blender (optional)", "missing-binary godot (optional)"], lines
     assert not [x for x in lines if chk.is_failure(x)]
 

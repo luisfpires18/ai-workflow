@@ -71,9 +71,9 @@ def t11_revision(root: Path) -> None:
     (repo / "f").write_text("x")
     assert io.read_revision(repo)["dirty"]
     home, clone = make_clean(root)
-    lines = chk.check(state_of(home, clone, revision=rev), M)
+    lines = [x for x in chk.check(state_of(home, clone, revision=rev), M) if x != "unverified-skill-source awesome-design-md"]
     assert lines == ["stale-clone: 1 commits behind origin/master (last fetch never)"], lines
-    lines = chk.check(state_of(home, clone, machine={"manifest_sha256": "old"}), M)
+    lines = [x for x in chk.check(state_of(home, clone, machine={"manifest_sha256": "old"}), M) if x != "unverified-skill-source awesome-design-md"]
     assert lines == ["unapplied-manifest: manifest changed since last apply"], lines
 
 
@@ -86,7 +86,7 @@ def t12_hook_matching(root: Path) -> None:
     block["hooks"].append({"type": "command", "command": "foreign-hook --x"})
     s["hooks"]["PreToolUse"].append({"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]})
     _w(home / ".claude" / "settings.json", s)
-    assert chk.check(state_of(home, clone), M) == []
+    assert chk.check(state_of(home, clone), M) == ["unverified-skill-source awesome-design-md"]
 
 
 def t13_migration(root: Path) -> None:
@@ -96,10 +96,10 @@ def t13_migration(root: Path) -> None:
     s = json.loads((home / ".claude" / "settings.json").read_text())
     s["enabledPlugins"]["mods@token-saving-mods"] = False  # migrated: old id off, new id installed
     _w(home / ".claude" / "settings.json", s)
-    assert chk.check(state_of(home, clone), M) == []
+    assert chk.check(state_of(home, clone), M) == ["unverified-skill-source awesome-design-md"]
     s["enabledPlugins"]["mods@token-saving-mods"] = True
     _w(home / ".claude" / "settings.json", s)
-    assert chk.check(state_of(home, clone), M) == ["renamed-plugin mods@token-saving-mods -> mods@ai-toolkits"]
+    assert chk.check(state_of(home, clone), M) == ["renamed-plugin mods@token-saving-mods -> mods@ai-toolkits", "unverified-skill-source awesome-design-md"]
 
 
 def t_hook_replay(root: Path) -> None:

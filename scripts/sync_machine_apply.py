@@ -16,6 +16,7 @@ import build_skill_packs as bsp
 import sync_machine_check as chk
 import sync_machine_io as io
 import sync_machine_journal as jn
+import sync_machine_sources as sm_src
 
 _load = io.preset_apply._load_json
 
@@ -38,17 +39,26 @@ def reconcile_skills(c: jn.Ctx) -> None:
     """Copy-only: never moves or deletes a skill and never calls build_skill_packs.build_packs."""
     packs, skills = c.home / ".claude" / "skill-packs", c.home / ".claude" / "skills"
     sources = [p.name for p in skills.iterdir() if p.is_dir()] if skills.is_dir() else []
+    pinned = c.m.get("skill_sources", {})
+    base, git = c.source_base or sm_src.DEFAULT_BASE, c.git or sm_src.run_git
     for pack, (desc, names) in bsp.PACKS.items():
         pdir = packs / "plugins" / pack
         if not pdir.is_dir():
             c.copy_new(pdir, lambda t, p=pack, d=desc: _new_pack(t, p, d))
         for name in sorted(set(names) | {s for s in sources if bsp._pack_for(s) == pack}):
-            if (pdir / "skills" / name).exists():
+            dest = pdir / "skills" / name
+            if dest.exists():
+                if name not in pinned and not (c.clone / "skills" / name).is_dir() and name in names:
+                    c.notes.append(f"unverified-skill-source {name}")
                 continue
             if (skills / name).is_dir():
-                c.copy_new(pdir / "skills" / name, lambda t, s=skills / name: shutil.copytree(s, t))
+                c.copy_new(dest, lambda t, s=skills / name: shutil.copytree(s, t))
+            elif (c.clone / "skills" / name).is_dir():
+                c.copy_new(dest, lambda t, s=c.clone / "skills" / name: shutil.copytree(s, t))
+            elif name in pinned:
+                sm_src.fetch_skill(c, name, pinned[name], dest, base=base, git=git)
             else:
-                c.notes.append(f"unavailable-skill-source {name}")
+                c.notes.append(f"unverified-skill-source {name}")
     mj = packs / ".claude-plugin" / "marketplace.json"
     cur = _load(mj)
     want = [{"name": p, "source": f"./plugins/{p}", "description": d, "version": "1.0.0"} for p, (d, _) in bsp.PACKS.items()]
@@ -60,14 +70,18 @@ def reconcile_skills(c: jn.Ctx) -> None:
         c.write(mj, json.dumps(doc, indent=2) + "\n")
     for name in c.m["skills"]["universal"]:
         src, dest = c.clone / "skills" / name, skills / name
-        if not src.is_dir():
-            continue  # not vendored: check reports it
-        if not dest.exists():
-            c.copy_new(dest, lambda t, s=src: shutil.copytree(s, t))
-        elif jn.tree_hash(dest) != jn.tree_hash(src) and c.overwrite:
-            c.replace_dir(src, dest)
-        elif jn.tree_hash(dest) != jn.tree_hash(src):
-            c.notes.append(f"stale-skill {name}: differs from the repo copy (--overwrite-skills replaces it)")
+        if src.is_dir():
+            if not dest.exists():
+                c.copy_new(dest, lambda t, s=src: shutil.copytree(s, t))
+            elif jn.tree_hash(dest) != jn.tree_hash(src) and c.overwrite:
+                c.replace_dir(src, dest)
+            elif jn.tree_hash(dest) != jn.tree_hash(src):
+                c.notes.append(f"stale-skill {name}: differs from the repo copy (--overwrite-skills replaces it)")
+        elif name in pinned:
+            if not dest.exists():
+                sm_src.fetch_skill(c, name, pinned[name], dest, base=base, git=git)
+        elif not dest.exists():
+            c.notes.append(f"unverified-skill-source {name}")
 
 
 def reconcile_agents(c: jn.Ctx) -> None:
@@ -229,14 +243,14 @@ def _show(c: jn.Ctx, setup: list[str]) -> None:
 
 
 def apply(home: Path, clone: Path = io.CLONE, manifest: dict | None = None, yes: bool = False, prune: bool = False,
-          overwrite: bool = False, runner=cli, probe: bool = True) -> int:
+          overwrite: bool = False, runner=cli, probe: bool = True, source_base: str | None = None, git=None) -> int:
     m = manifest if manifest is not None else io.load_manifest()
     ts = jn.incomplete(home) if yes else None
     if ts:
         io.emit(f"apply refused: run {ts} did not finish; run: python scripts/sync_machine.py restore {ts}", sys.stderr)
         return 1
     setup = [x for x in chk.check_mcp(io.read_state(home, m, clone), m) if x.startswith("needs-setup")]
-    dry = jn.Ctx(home, clone, m, runner, None, prune, overwrite)  # j=None: no run folder, no file write, no CLI change
+    dry = jn.Ctx(home, clone, m, runner, None, prune, overwrite, source_base=source_base, git=git)  # j=None: dry run
     failed = _run(dry)
     if failed or not dry.changes or not yes:
         _show(dry, setup)
@@ -245,7 +259,7 @@ def apply(home: Path, clone: Path = io.CLONE, manifest: dict | None = None, yes:
         return 1 if failed else 0
     j = jn.Journal(home)
     try:
-        failed = _run(c := jn.Ctx(home, clone, m, runner, j, prune, overwrite, probe))
+        failed = _run(c := jn.Ctx(home, clone, m, runner, j, prune, overwrite, probe, source_base=source_base, git=git))
     finally:
         j.close()
     _show(c, setup)

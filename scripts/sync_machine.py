@@ -70,7 +70,8 @@ def main(argv: list[str] | None = None) -> int:
         from sync_machine_mcp_test import self_test as mcp_test
         from sync_machine_safety_test import self_test as safety_test
         from sync_machine_crash_test import self_test as crash_test
-        return self_test() or mcp_test() or safety_test() or crash_test()
+        from sync_machine_sources_test import self_test as sources_test
+        return self_test() or mcp_test() or safety_test() or crash_test() or sources_test()
     if args.cmd == "check":
         return run_check(Path.home(), args.quiet, args.hooks)
     if args.cmd == "apply":

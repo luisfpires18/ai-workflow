@@ -208,6 +208,9 @@ def t15_skill_packs(root: Path) -> None:
     home, clone = make_clean(root)
     packs, skills = home / ".claude" / "skill-packs", home / ".claude" / "skills"
     shutil.rmtree(packs / "plugins" / "godot-skills")
+    shutil.rmtree(packs / "plugins" / "game-skills" / "skills" / "game-review")
+    for name in bsp.PACKS["godot-skills"][1]:
+        _w(skills / name / "SKILL.md", f"# {name}\n")
     _w(skills / "game-review" / "SKILL.md", "# game review\n")
     _w(skills / "my-skill" / "SKILL.md", "mine\n")
     _w(home / ".agents" / "skills" / "dev" / "SKILL.md", "dev\n")
@@ -221,7 +224,7 @@ def t15_skill_packs(root: Path) -> None:
     bsp.build_packs, real = (lambda *a, **k: (_ for _ in ()).throw(AssertionError("build_packs called"))), bsp.build_packs
     try:
         code, out = go(home, clone, Stub(home), yes=True)
-        assert code == 0 and "stale-skill code-audit" in out and "unavailable-skill-source game-feel-audit" in out, out
+        assert code == 0 and "stale-skill code-audit" in out and "unverified-skill-source awesome-design-md" in out, out
         assert (skills / "code-audit" / "SKILL.md").read_text() == "old\n"
         assert (packs / "plugins" / "game-skills" / "skills" / "game-review" / "SKILL.md").is_file() and (skills / "game-review").is_dir()
         assert (packs / "plugins" / "godot-skills" / ".claude-plugin" / "plugin.json").is_file()

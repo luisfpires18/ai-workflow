@@ -174,9 +174,11 @@ def restore(home: Path, ts: str, runner) -> int:
 class Ctx:
     """One pass over the steps. j is None for the dry run: every write helper then only records the change."""
 
-    def __init__(self, home, clone, manifest, runner, j=None, prune=False, overwrite=False, probe=True):
+    def __init__(self, home, clone, manifest, runner, j=None, prune=False, overwrite=False, probe=True,
+                 source_base=None, git=None):
         self.home, self.clone, self.m, self.runner, self.j = home, clone, manifest, runner, j
         self.prune, self.overwrite, self.probe = prune, overwrite, probe
+        self.source_base, self.git = source_base, git
         self.ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         self.changes: list[str] = []
         self.notes: list[str] = []

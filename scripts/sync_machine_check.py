@@ -11,13 +11,14 @@ import tempfile
 from pathlib import Path
 
 import sync_machine_io as io
+import sync_machine_sources as sources
 
 GITHUB_MCP_CMD = ('claude mcp add -s user -t http github https://api.githubcopilot.com/mcp/readonly '
                   '-H "Authorization: Bearer <your GitHub PAT>"')
 
 
 def is_failure(line: str) -> bool:
-    return not line.endswith(("(optional)", ": ok"))
+    return not line.endswith(("(optional)", ": ok")) and not line.startswith("local-skill-copy ")
 
 
 def check_hooks(state: dict, manifest: dict) -> list[str]:
@@ -103,13 +104,7 @@ def check_plugins(state: dict, manifest: dict) -> list[str]:
 
 
 def check_skills(state: dict, manifest: dict) -> list[str]:
-    s, out = manifest.get("skills", {}), []
-    for name in s.get("universal", []):
-        if name not in state["skills"]:
-            out.append(f"missing-skill {name}" if name in state["vendored"]
-                       else f"unsupported skill {name}: not vendored, no source to copy from")
-    out += [f"missing-pack {n}" for n in s.get("packs", []) if n not in state["packs"]]
-    return out
+    return sources.check_sources(state, manifest)
 
 
 def check_mcp(state: dict, manifest: dict) -> list[str]:
