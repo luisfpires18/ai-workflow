@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -21,6 +22,7 @@ import tools_loading  # noqa: E402
 CLONE = Path(__file__).resolve().parents[1]
 MANIFEST = CLONE / "presets" / "machine-manifest.json"
 STATE_NAME = "ai-workflow-machine.json"
+LOCAL_NAME = "ai-workflow-machine-local.json"
 SECRET_KEY = re.compile(r"TOKEN|KEY|SECRET|PAT(?!H)|PASSWORD|AUTH", re.I)  # PAT(?!H): HOMEPATH is not a secret
 
 
@@ -71,6 +73,19 @@ def read_codex(home: Path, manifest: dict) -> dict:
     return {n: {k: servers[n].get(k) for k in want[n]} for n in want if isinstance(servers.get(n), dict)}
 
 
+def excluded_plugins(home: Path, manifest: dict, host: str | None = None) -> set[str]:
+    """Domain plugins excluded on this PC via manifest machine_profiles (by hostname) or ~/.claude/ai-workflow-machine-local.json."""
+    h = (host or socket.gethostname() or "").lower()
+    profiles = {k.lower(): v for k, v in manifest.get("machine_profiles", {}).items() if isinstance(v, dict)}
+    local = tools_loading._load_json(home / ".claude" / LOCAL_NAME)
+    caps = set(profiles.get(h, {}).get("exclude_capabilities", [])) | set(local.get("exclude_capabilities", []))
+    cap_map = manifest.get("domain_capabilities", {})
+    out = set(local.get("exclude_plugins", []))
+    for cap in caps:
+        out.update(cap_map.get(cap, []))
+    return out
+
+
 def _read_upstream(skill_dir: Path) -> dict | None:
     p = skill_dir / "UPSTREAM.json"
     return tools_loading._load_json(p) if p.is_file() else None
@@ -90,6 +105,7 @@ def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
         "settings": {k: settings.get(k) or {} for k in ("hooks", "enabledPlugins")},  # never env or other values
         "marketplaces": tools_loading._load_json(claude / "plugins" / "known_marketplaces.json"),
         "installed": set(inv["plugins_on"]) | set(inv["plugins_off"]),
+        "excluded_plugins": excluded_plugins(home, manifest),
         "claude_mcp": read_claude_mcp(home),
         "codex": read_codex(home, manifest),
         "env_set": {n for n in env_names if n and os.environ.get(n)},

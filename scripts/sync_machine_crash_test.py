@@ -187,7 +187,51 @@ def t20_victus_regressions(root: Path) -> None:
         chk.replay_hooks = real_replay
 
 
-TESTS = [t16_partial_failure, t17_hook_replay, t18_crash_recovery, t18b_path_replaced, t20_victus_regressions]
+def t21_excluded_capability(root: Path) -> None:
+    """Machine without Unreal (VICTUS profile or machine-local file) skips Unreal plugins and reports NOT APPLICABLE."""
+    home, clone = make_clean(root)
+    unreal_ids = set(M["domain_capabilities"]["unreal"])
+    assert "unreal-engine-skills-for-claude-code@claude-plugins-official" in unreal_ids
+    # Remove Unreal plugins from installed & settings; also force a real apply (drop state file)
+    ip = home / ".claude" / "plugins" / "installed_plugins.json"
+    inst = _load(ip)
+    for u in unreal_ids:
+        inst["plugins"].pop(u, None)
+    _w(ip, inst)
+    s = _load(home / ".claude" / "settings.json")
+    for u in unreal_ids:
+        s["enabledPlugins"].pop(u, None)
+    _w(home / ".claude" / "settings.json", s)
+    (home / ".claude" / io.STATE_NAME).unlink()
+    # Stub hostname as VICTUS; also verify machine-local file works on any host
+    real_host = io.socket.gethostname
+    try:
+        io.socket.gethostname = lambda: "VICTUS"
+        stub = Stub(home)
+        code, out = run(ap.apply, home, clone, M, runner=stub, yes=True, probe=False)
+        assert code == 0 and (home / ".claude" / io.STATE_NAME).is_file(), out
+        assert not any(c[0:2] == ["plugin", "install"] and c[2] in unreal_ids for c in stub.calls), stub.calls
+        assert not any(c[0:2] == ["plugin", "uninstall"] for c in stub.calls), stub.calls
+        assert all(f"excluded-plugin {u}: NOT APPLICABLE" in out for u in unreal_ids), out
+        # Second apply reports no changes
+        code2, out2 = run(ap.apply, home, clone, M, runner=stub, yes=True, probe=False)
+        assert code2 == 0 and "no changes" in out2, out2
+        # Check reports NOT APPLICABLE (non-failing) and no missing-plugin for Unreal
+        lines = chk.check(io.read_state(home, M, clone), M)
+        for u in unreal_ids:
+            line = f"excluded-plugin {u}: NOT APPLICABLE"
+            assert line in lines and not chk.is_failure(line), lines
+            assert f"missing-plugin {u}" not in lines, lines
+        # Also verify ~/.claude/ai-workflow-machine-local.json works on a non-VICTUS host
+        io.socket.gethostname = lambda: "OTHER-PC"
+        assert not (io.excluded_plugins(home, M) & unreal_ids)
+        _w(home / ".claude" / io.LOCAL_NAME, {"exclude_capabilities": ["unreal"]})
+        assert unreal_ids <= io.excluded_plugins(home, M)
+    finally:
+        io.socket.gethostname = real_host
+
+
+TESTS = [t16_partial_failure, t17_hook_replay, t18_crash_recovery, t18b_path_replaced, t20_victus_regressions, t21_excluded_capability]
 
 
 def self_test() -> int:

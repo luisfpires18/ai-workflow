@@ -19,7 +19,7 @@ GITHUB_MCP_CMD = ('claude mcp add -s user -t http github https://api.githubcopil
 
 
 def is_failure(line: str) -> bool:
-    return not line.endswith(("(optional)", ": ok")) and not line.startswith("local-skill-copy ")
+    return not line.endswith(("(optional)", ": ok", "NOT APPLICABLE")) and not line.startswith("local-skill-copy ")
 
 
 def check_hooks(state: dict, manifest: dict) -> list[str]:
@@ -91,8 +91,11 @@ def check_plugins(state: dict, manifest: dict) -> list[str]:
                 out.append(f"renamed-plugin {pid} -> {new}")
         elif present and (name in p.get("retired_names", []) or market in retired_markets):
             out.append(f"retired-plugin {pid}")
+    excluded = state.get("excluded_plugins", set())
     for pid, want in [(x, True) for x in p.get("core_on", [])] + [(x, False) for x in p.get("domain_off", [])]:
-        if pid.partition("@")[2] in builtin and pid.partition("@")[2] not in state["marketplaces"]:
+        if not want and pid in excluded:
+            out.append(f"excluded-plugin {pid}: NOT APPLICABLE")
+        elif pid.partition("@")[2] in builtin and pid.partition("@")[2] not in state["marketplaces"]:
             out.append(f"unsupported plugin {pid}: built-in source does not resolve")
         elif pid not in installed:
             out.append(f"missing-plugin {pid}")

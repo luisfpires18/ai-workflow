@@ -28,6 +28,8 @@ python scripts/sync_machine.py restore                  # lists runs; restore <t
 ```
 Update a PC: `git pull --ff-only` on a clean tree, then `apply`. `session.sh claim` prints one `machine-sync:` line (drift count, or "not applied on this PC"); it never blocks.
 
+Machine-specific domain exclusions: `presets/machine-manifest.json` maps domain capabilities (`domain_capabilities`) and per-host defaults (`machine_profiles`, e.g. `VICTUS` excludes `unreal`). Any PC can also add local exclusions in `~/.claude/ai-workflow-machine-local.json` (`{"exclude_capabilities": ["unreal"]}` or `exclude_plugins`). Excluded domain plugins are reported `NOT APPLICABLE` (non-failing), are never installed, replaced, or uninstalled by `apply`, and never block core tooling or hook reconciliation.
+
 `apply` never writes `~/.claude.json`. When the user-scope `github` MCP is missing or wrong, it prints this one-time command; run it in your own shell:
 ```bash
 claude mcp add -s user -t http github https://api.githubcopilot.com/mcp/readonly -H "Authorization: Bearer <your GitHub PAT>"
