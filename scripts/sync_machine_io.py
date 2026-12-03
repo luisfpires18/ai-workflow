@@ -4,6 +4,7 @@ Readers keep names, urls and env-var names only; header values and env values ar
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -105,9 +106,36 @@ def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
     }
 
 
+def cli(args: list[str]) -> tuple[int, str]:  # the only place that runs the Claude CLI; tests pass their own runner
+    exe = shutil.which("claude")
+    if not exe:
+        return 127, "claude CLI not found"
+    r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    return r.returncode, r.stdout if r.returncode == 0 else (r.stderr or r.stdout)
+
+
+def parse_cli_json_ids(code: int, out: str, key: str = "id") -> set[str]:
+    """Validate CLI JSON list output and extract string values of `key`. Fails closed on bad exit or JSON."""
+    if code != 0:
+        raise RuntimeError(f"CLI exited {code}: {(out or '').strip()[:200]}")
+    try:
+        data = json.loads(out)
+    except (ValueError, TypeError) as e:
+        raise RuntimeError(f"CLI did not return valid JSON: {e}") from e
+    if not isinstance(data, list):
+        raise RuntimeError(f"CLI JSON expected list, got {type(data).__name__}")
+    ids: set[str] = set()
+    for i, item in enumerate(data):
+        if not isinstance(item, dict) or not isinstance(item.get(key), str) or not item[key]:
+            raise RuntimeError(f"CLI JSON entry {i} missing string {key!r}")
+        ids.add(item[key])
+    return ids
+
+
 def _git(clone: Path, *args: str) -> str | None:
     try:
-        r = subprocess.run(["git", "-C", str(clone), *args], capture_output=True, text=True, timeout=10)
+        r = subprocess.run(["git", "-C", str(clone), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.strip() if r.returncode == 0 else None

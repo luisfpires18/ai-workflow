@@ -115,12 +115,14 @@ def _undo(e: dict, done: bool, runner) -> str | None:
         return f"not reversible {kind} {target}"
     if "args" in u:
         if not done:
-            _, out = runner(u["probe"])
-            if f'"{target}"' not in out:  # shortcut: substring probe of the --json list, parse ids if the format changes
+            code, out = runner(u["probe"])
+            key = "name" if "marketplace" in u["probe"] else "id"
+            if target not in io.parse_cli_json_ids(code, out, key=key):
                 return f"skip {kind} {target}: probe shows it was not applied"
-        code, _ = runner(u["args"])
+        code, out = runner(u["args"])
         if code:
-            raise RuntimeError(f"claude {' '.join(u['args'])} exited {code}")
+            detail = f": {out.strip()[:200]}" if (out or "").strip() else ""
+            raise RuntimeError(f"claude {' '.join(u['args'])} exited {code}{detail}")
         return f"undone {kind} {target}"
     p, tmp = Path(u["path"]), Path(u["tmp"])
     if kind == "path-created":
@@ -229,9 +231,10 @@ class Ctx:
             return
 
         def go():
-            code, _ = self.runner(args)
+            code, out = self.runner(args)
             if code:
-                raise RuntimeError(f"claude {' '.join(args)} exited {code}")
+                detail = f": {out.strip()[:200]}" if (out or "").strip() else ""
+                raise RuntimeError(f"claude {' '.join(args)} exited {code}{detail}")
         self.j.op(kind, target, {"args": undo, "probe": probe} if undo else None, go)
 
 

@@ -187,7 +187,7 @@ def t13_migration(root: Path) -> None:
 
 
 def t14_session_start(root: Path) -> None:
-    bash = shutil.which("bash")
+    bash = chk.gate.find_bash()
     if not (bash and shutil.which("python")):
         return  # skipped: session.sh runs `python`
     home, repo = root / "home", root / "repo"
@@ -198,7 +198,7 @@ def t14_session_start(root: Path) -> None:
         if state:
             _w(home / ".claude" / io.STATE_NAME, {"clone": io.CLONE.as_posix()})
         r = subprocess.run([bash, (io.CLONE / "scripts" / "session.sh").as_posix(), "claim", "t14"], cwd=repo, env=env,
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         out = r.stdout + r.stderr
         assert r.returncode == 0 and "Traceback" not in out and len(r.stdout.splitlines()) == 2, out
         assert r.stdout.splitlines()[1].startswith("machine-sync: "), out

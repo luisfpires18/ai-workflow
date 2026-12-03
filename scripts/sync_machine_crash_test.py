@@ -3,6 +3,7 @@
 Temp HOME only; the Claude CLI is the Stub from sync_machine_safety_test. Run: python scripts/sync_machine.py --test"""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -129,7 +130,64 @@ def t18b_path_replaced(root: Path) -> None:
         assert not (run_dir / "skills" / "code-audit").exists()
 
 
-TESTS = [t16_partial_failure, t17_hook_replay, t18_crash_recovery, t18b_path_replaced]
+def t20_victus_regressions(root: Path) -> None:
+    # 1. Structured JSON parsing: fails closed on non-zero exit, invalid JSON, non-list, malformed entries, and substring traps
+    for bad in [(1, "[]"), (0, "not-json"), (0, "{}"), (0, '[{"wrong": "x"}]'), (0, '["raw"]')]:
+        try:
+            io.parse_cli_json_ids(*bad)
+            raise AssertionError(f"expected RuntimeError for {bad}")
+        except RuntimeError:
+            pass
+    ids = io.parse_cli_json_ids(0, json.dumps([{"id": "a@m", "extra": "b@m"}]), key="id")
+    assert ids == {"a@m"} and "b@m" not in ids, ids
+    # Malformed probe JSON during restore must raise (not silently skip undo)
+    try:
+        jn._undo({"kind": "plugin-install", "target": "a@m", "undo": {"args": ["plugin", "uninstall", "a@m"], "probe": ["plugin", "list", "--json"]}},
+                 False, lambda _: (0, '[{"wrong": "a@m"}]'))
+        raise AssertionError("expected RuntimeError on malformed probe entry")
+    except RuntimeError:
+        pass
+    # 2. UTF-8 subprocess decoding (byte 0x9d in UTF-8 smart quote) and stderr preservation in io.cli
+    real_which, real_run = io.shutil.which, io.subprocess.run
+    try:
+        io.shutil.which = lambda _: "fake-claude"
+        seen = {}
+
+        def fake_run(cmd, **kw):
+            seen.update(kw)
+            return io.subprocess.CompletedProcess(cmd, 1, stdout="", stderr="err \u201d fail")
+
+        io.subprocess.run = fake_run
+        code, out = ap.cli(["plugin", "list", "--json"])
+        assert code == 1 and "err \u201d fail" in out and seen.get("encoding") == "utf-8", (code, out, seen)
+    finally:
+        io.shutil.which, io.subprocess.run = real_which, real_run
+    # 3. Missing Git Bash fails closed (not optional) in replay_hooks
+    import gate
+    real_find = gate.find_bash
+    try:
+        gate.find_bash = lambda: None
+        res = chk.replay_hooks({}, M)
+        assert res == [("hook replay", "Git Bash not found")] and chk.is_failure(f"hook-probe {res[0][0]}: {res[0][1]}")
+    finally:
+        gate.find_bash = real_find
+    # 4. Failed mandatory hook probe stops apply at step 8, does NOT write state file, and remains observable on retry even with prior state
+    home, clone = make_clean(root)
+    (home / ".claude" / io.STATE_NAME).unlink()
+    real_replay = chk.replay_hooks
+    try:
+        chk.replay_hooks = lambda *a, **k: [("file-size 501 lines", "exit 1, want 2")]
+        code, out = run(ap.apply, home, clone, M, runner=Stub(home), yes=True, probe=True)
+        assert code == 1 and "step 8 failed" in out and not (home / ".claude" / io.STATE_NAME).exists(), out
+        # Even if a prior state file exists and dry run finds no changes, retry still fails on hook probes
+        _w(home / ".claude" / io.STATE_NAME, {"manifest_sha256": io.manifest_sha256(), "clone": clone.as_posix()})
+        code2, out2 = run(ap.apply, home, clone, M, runner=Stub(home), yes=True, probe=True)
+        assert code2 == 1 and "hook-probe file-size 501 lines" in out2 and "no changes" not in out2, out2
+    finally:
+        chk.replay_hooks = real_replay
+
+
+TESTS = [t16_partial_failure, t17_hook_replay, t18_crash_recovery, t18b_path_replaced, t20_victus_regressions]
 
 
 def self_test() -> int:
