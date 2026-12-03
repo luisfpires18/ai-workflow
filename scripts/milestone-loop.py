@@ -30,11 +30,11 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from milestone_launch import (BOUNDARY, GATE, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
                               log_tail, probe, release)
+from milestone_state import (LOG_LINE, add_lines, api, find_pr, now, parse_tasks, pick, run_log, section,  # noqa: E402,F401
+                             set_section, stuck_issues)
 
 PAUSE_AT = 97
 REVIEW = ".ai/tmp/review.sh"
-LOG_LINE = re.compile(r"^- \S+ #(\d+) (done|handoff|stuck|paused)\b")
-TASK_LINE = re.compile(r"^\d+\.\s+#(\d+)\s+(.*?)\s*\(depends on:\s*(.*?)\)\s*$")
 LOCK = "The folder lock is already held for you as `$AI_SESSION`. Use that ID. Do not claim a new one and do not release it."
 PROMPT = ("Continue #{n} from its latest handoff comment (or start it if none) per WORKFLOW.md, REVIEW.md, and OWNER.md. "
           "Pass explicit `model` on every Agent call per WORKFLOW.md (`fable` else `opus` for plan/revision/consolidation/final cap review). "
@@ -56,69 +56,6 @@ def sh(cmd, env=None, timeout=None, console=False):
     return res.returncode, res.stdout if res.returncode == 0 else res.stdout + res.stderr
 
 
-def now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-
-
-def api(run, *args):
-    code, out = run(["gh", "api", *args])
-    if code != 0:
-        raise SystemExit(f"milestone-loop: gh api {' '.join(args[:3])} failed: {out.strip()}")
-    return out
-
-
-def heading(name):
-    return re.compile(rf"^## {re.escape(name)}[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
-
-
-def section(desc, name):
-    m = heading(name).search(desc)
-    return m.group(1) if m else None
-
-
-def set_section(desc, name, body):
-    """desc with `## name` holding body; every other section stays as it was."""
-    block = f"## {name}\n{body.strip()}\n"
-    pat = heading(name)
-    if pat.search(desc):
-        return pat.sub(lambda _: block + "\n", desc, count=1).rstrip() + "\n"
-    return desc.rstrip() + "\n\n" + block
-
-
-def parse_tasks(desc):
-    """[(issue, title, [dependency issues])] in run order."""
-    tasks = []
-    for line in (section(desc, "Tasks") or "").splitlines():
-        m = TASK_LINE.match(line.strip())
-        if m:
-            tasks.append((int(m[1]), m[2], [int(d) for d in re.findall(r"#(\d+)", m[3])]))
-    return tasks
-
-
-def run_log(desc):
-    return [ln for ln in (section(desc, "Run log") or "").splitlines() if ln.startswith("- ")]
-
-
-def stuck_issues(desc):
-    return {int(m[1]) for m in map(LOG_LINE.match, run_log(desc)) if m and m[2] == "stuck"}
-
-
-def pick(tasks, state, stuck):
-    """First open, non-stuck task whose dependencies are all closed; state(n) is 'open' or 'closed'."""
-    for n, title, deps in tasks:
-        if n not in stuck and state(n) == "open" and all(state(d) == "closed" for d in deps):
-            return n, title
-    return None
-
-
-def add_lines(run, repo, ms, name, lines):
-    """Append lines to a section of the Milestone description, re-read just before writing."""
-    desc = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-    old = [ln for ln in (section(desc, name) or "").splitlines() if ln.strip()]
-    api(run, "-X", "PATCH", f"repos/{repo}/milestones/{ms}", "-f",
-        "description=" + set_section(desc, name, "\n".join(old + lines)))
-
-
 def codex_usage(run):
     """(weekly percent, reset time) or (None, None) when unknown."""
     if not os.path.exists(REVIEW):
@@ -126,17 +63,6 @@ def codex_usage(run):
     _, out = run(["bash", REVIEW, "--usage"])
     pct, reset = re.search(r"week (\d+)%", out), re.search(r"CODEX WEEK RESETS: (\S+)", out)
     return (int(pct[1]) if pct else None), (reset[1] if reset else "unknown")
-
-
-def find_pr(run, repo, n):
-    """Newest PR that names #n in its title or body, or None."""
-    code, out = run(["gh", "pr", "list", "--repo", repo, "--state", "all", "--search", f"{n} in:title,body",
-                     "--json", "number,state,headRefOid,title,body"])
-    try:
-        prs = json.loads(out) if code == 0 else []
-    except ValueError:
-        prs = []
-    return next((p for p in prs if re.search(rf"#{n}\b", f"{p.get('title')} {p.get('body')}")), None)
 
 
 def session(run, prompt, name, env):

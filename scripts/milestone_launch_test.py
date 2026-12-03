@@ -101,6 +101,13 @@ def launch_tests():
     assert go(fake) == 0 and fake.log()[0].startswith("#1 handoff claude session failed"), fake.log()
     assert "desktop" not in ml.run_log(fake.desc)[1] and len(fake.registered) == 2  # wrong ID: not registered
 
+    # 6. blocked: #1 goes stuck, so open #2 (depends on #1) never starts; no close-out, the run ends and says why
+    fake = Fake({1: "open", 2: "open", 3: "closed"}, [fail, fail])
+    code, out = out_of(fake)
+    assert code == 0 and "no startable task left" in out and "no startable task left" in summary(fake)
+    assert [re.search(r"#(\d+)", c[2])[1] for c in fake.claude_calls] == ["1", "1"] and fake.closeouts == 0
+    assert fake.states[2] == "open" and not any("#2 " in ln for ln in fake.log())
+
     # 7. close-out failure: unreadable, is_error, or no CLOSEOUT: CLEAN never reads as verified
     for res in [(1, "crash {"), (0, json.dumps({"is_error": True, "result": "CLOSEOUT: CLEAN"})),
                 (0, json.dumps({"result": "CLOSEOUT: DEFECTS"}))]:
