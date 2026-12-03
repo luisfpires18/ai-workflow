@@ -77,14 +77,19 @@ class PRLookupFailed(Exception):
     pass
 
 
+def known_pr(p):
+    return (isinstance(p, dict) and type(p.get("number")) is int and p.get("state") in ("OPEN", "CLOSED", "MERGED")
+            and all(isinstance(p.get(k), str) for k in ("headRefOid", "title", "body")) and p["headRefOid"] != "")
+
+
 def find_pr(run, repo, n):
     """Newest PR that names #n in its title or body, or None. Raises PRLookupFailed when that is unknown."""
     code, out = run(["gh", "pr", "list", "--repo", repo, "--state", "all", "--search", f"{n} in:title,body",
-                     "--json", "number,state,headRefOid,title,body"])
+                     "--limit", "100", "--json", "number,state,headRefOid,title,body"])
     try:
         prs = json.loads(out) if code == 0 else None
     except ValueError:
         prs = None
-    if not isinstance(prs, list) or not all(isinstance(p, dict) and {"number", "state", "headRefOid"} <= p.keys() for p in prs):
+    if not isinstance(prs, list) or not all(map(known_pr, prs)):
         raise PRLookupFailed(n)
     return next((p for p in prs if re.search(rf"#{n}\b", f"{p.get('title')} {p.get('body')}")), None)

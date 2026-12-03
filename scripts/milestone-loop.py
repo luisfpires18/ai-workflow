@@ -12,7 +12,7 @@ Picks the first open, non-stuck task in `## Tasks` whose dependencies are closed
 runs one fresh `claude -p` session (own --session-id and --name), registers it in Claude Desktop, then logs
 to `## Run log`: merged -> done, new commits -> handoff, 2 runs without progress -> stuck.
 A failed Desktop registration stops the run after logging: the next run
-retries it before any other work. If it can never succeed, register by hand and delete its Run log line.
+retries it before any other work. A close-out without a valid result holds the Milestone until its Run log line is deleted. If it can never succeed, register by hand and delete its Run log line.
 --accept-unverified-boundary: owner only; without it a real run refuses (owner-only boundary NOT VERIFIED).
 --detach: preflight here, then continue in the background (log .ai/tmp/milestone-loop.log). --dry-run changes nothing.
 When every task is closed, a close-out session verifies the milestone and may add fix tasks (max 3 close-outs).
@@ -29,7 +29,8 @@ from collections import Counter
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from milestone_launch import (BOUNDARY, GATE, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
+from milestone_closeout import HOLD, close_out, held  # noqa: E402
+from milestone_launch import (BOUNDARY, GATE, LOCK, LOG, PROD_ENV, billing, child_env, claim, detach, flags,  # noqa: E402,F401
                               log_tail, pend, probe, release, reregister,
                               session, survivors, unregistered, update)
 from milestone_state import (LOG_LINE, PRLookupFailed, add_lines, api, find_pr, now, parse_tasks, pick,  # noqa: E402,F401
@@ -37,13 +38,9 @@ from milestone_state import (LOG_LINE, PRLookupFailed, add_lines, api, find_pr, 
 
 PAUSE_AT = 97
 REVIEW = ".ai/tmp/review.sh"
-LOCK = "The folder lock is already held for you as `$AI_SESSION`. Use that ID. Do not claim a new one and do not release it."
 PROMPT = ("Continue #{n} from its latest handoff comment (or start it if none) per WORKFLOW.md, REVIEW.md, and OWNER.md. "
           "Pass explicit `model` on every Agent call per WORKFLOW.md (`fable` else `opus` for plan/revision/consolidation/final cap review). "
           "End with the PR merged after Codex ACCEPTED, or a handoff comment on #{n} (Done / Left / Next). " + LOCK)
-CLOSEOUT = ("All tasks in Milestone {t!r} are closed. Run close-out (WORKFLOW.md): full check and .ai/PROJECT.md Milestone checks. "
-            "Open a template fix Issue in this Milestone and add it to ## Tasks for each defect (do not fix here); if clean, append ## Run summary. "
-            + LOCK + " Finish with one line: `CLOSEOUT: CLEAN` or `CLOSEOUT: DEFECTS`.")
 CLOSEOUTS = 3  # close-out rounds per run, so a defect that keeps coming back cannot loop forever
 
 
@@ -82,15 +79,6 @@ def unsafe(run):
     code, dirty = run(["git", "status", "--porcelain"])
     if code != 0 or dirty.strip():
         return "the working tree is not clean"
-    return None
-
-
-def verdict(result):
-    """CLEAN or DEFECTS when the final line is that verdict and the other appears nowhere, else None."""
-    text = str(result).strip()
-    for word, other in (("CLEAN", "DEFECTS"), ("DEFECTS", "CLEAN")):
-        if text.splitlines()[-1:] == [f"CLOSEOUT: {word}"] and f"CLOSEOUT: {other}" not in text:
-            return word
     return None
 
 
@@ -149,8 +137,13 @@ def work(run, repo, ms, title, dry, env, lock):
         def state(n):
             if n not in states:
                 states[n] = api(run, f"repos/{repo}/issues/{n}", "--jq", ".state").strip()
+                if states[n] not in ("open", "closed"):  # unknown is neither: nothing may start on it
+                    raise SystemExit(f"milestone-loop: unknown state of #{n}")
             return states[n]
 
+        if not dry and held(desc):
+            stop = f"stopped: {HOLD}: check ## Tasks, delete that Run log line, then rerun"
+            break
         task = pick(parse_tasks(desc), state, stuck_issues(desc))
         if not task:
             stop, tasks = "no startable task left", parse_tasks(desc)
@@ -164,19 +157,8 @@ def work(run, repo, ms, title, dry, env, lock):
                 stop = f"stopped: {why}"
                 break
             closeouts += 1
-            sid, pending = pend(run, repo, ms, f"close-out {closeouts}")
-            data, tokens, cost, sid, ok = session(run, CLOSEOUT.format(t=title), f"{title} close-out {closeouts}", env, sid)
+            found, why, tokens, cost = close_out(run, repo, ms, title, tasks, env, closeouts)
             tokens_total, cost_total = tokens_total + tokens, cost_total + cost
-            found = verdict(data.get("result")) if ok else None
-            tail = log_tail(run, sid, data, env)
-            word = "" if ok else " failed"
-            add_lines(run, repo, ms, "Run log", [f"- {now()} close-out {closeouts}{word} ({tokens} tok)" + tail], drop=pending)
-            print(f"milestone-loop: close-out {closeouts}{word}")
-            after = json.loads(api(run, f"repos/{repo}/milestones/{ms}")).get("description") or ""
-            added = {t[0] for t in parse_tasks(after)} - {t[0] for t in tasks}
-            # DEFECTS must come with fix tasks, CLEAN without any; anything else is not a result
-            good = (found == "DEFECTS" and added) or (found == "CLEAN" and not added)
-            why = (None if good else "close-out failed") or unregistered(tail)
             if why:
                 stop = f"stopped: {why}"
                 break

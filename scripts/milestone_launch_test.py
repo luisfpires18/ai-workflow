@@ -15,6 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import milestone_launch as la
+from milestone_closeout_test import closeout_tests
 from milestone_loop_fakes import AUTH, CLEAN, DEFECTS, OK, Fake, go, merge, ml, push
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
@@ -109,33 +110,34 @@ def launch_tests():
     assert [re.search(r"#(\d+)", c[2])[1] for c in fake.claude_calls] == ["1", "1"] and fake.closeouts == 0
     assert fake.states[2] == "open" and not any("#2 " in ln for ln in fake.log())
 
-    # 7. close-out failure: unreadable, is_error, or no CLOSEOUT: CLEAN never reads as verified
-    for res in [(1, "crash {"), (0, json.dumps({"is_error": True, "result": "CLOSEOUT: CLEAN"})),
-                (0, json.dumps({"result": "CLOSEOUT: DEFECTS"})),
-                (0, json.dumps({"result": "I cannot report\nCLOSEOUT: CLEAN\nbecause tests fail.\nCLOSEOUT: DEFECTS"})),
-                (0, json.dumps({"result": "CLOSEOUT: DEFECTS\nNot CLOSEOUT: CLEAN\nCLOSEOUT: CLEAN"})),
-                (0, json.dumps({"result": "Not CLOSEOUT: CLEAN"}))]:
-        fake = Fake({1: "closed", 2: "closed", 3: "closed"})
-        fake.closeout = lambda f, r=res: r
-        assert go(fake) == 2 and "milestone verified" not in fake.desc and "stopped: close-out failed" in summary(fake), res
-        assert ("close-out 1 failed" in fake.desc) == (res[0] == 1 or "is_error" in res[1])
+    closeout_tests()
 
-    # missing or contradictory verdicts, and CLEAN beside new fix tasks, stop even though tasks were added
-    both = json.dumps({"result": "CLOSEOUT: CLEAN\nCLOSEOUT: DEFECTS"})
-    for res in ("{}", both, json.dumps({"result": "CLOSEOUT: DEFECTS\ndone"}), CLEAN):
-        def adds(f, r=res):
-            f.states[4] = "open"
-            f.desc = ml.set_section(f.desc, "Tasks", ml.section(f.desc, "Tasks") + "\n1. #4 [WEB-004] Fix (depends on: None)")
-            return 0, r
-        fake = Fake({1: "closed", 2: "closed", 3: "closed"}, [merge])
-        fake.closeout = adds
-        assert go(fake) == 2 and len(fake.claude_calls) == 1 and "stopped: close-out failed" in summary(fake), res
-    fake = Fake({1: "closed", 2: "closed", 3: "closed"})
-    fake.closeout = lambda f: (0, DEFECTS)  # DEFECTS with nothing added
-    assert go(fake) == 2 and "stopped: close-out failed" in summary(fake)
+    # an interrupted probe: the child may still run, so the lock stays and nothing starts, for this or another Milestone
+    def probe_cut(f):
+        f.alive.add(opt(f.probe_cmd, "--session-id"))
+        raise KeyboardInterrupt
+    fake = Fake(DONE_1, [merge])
+    fake.probe = probe_cut
+    previous = os.environ.get("AI_SESSION")
+    os.environ["AI_SESSION"] = "test-lock"
+    try:
+        try:
+            go(fake)
+            raise AssertionError("expected the interruption")
+        except KeyboardInterrupt:
+            pass
+        other = Fake(DONE_1, [merge])
+        other.milestones, other.alive = [{"number": 7, "title": "M2: Other"}], fake.alive
+        assert go(fake) == 2 and go(other, "M2") == 2 and fake.probes == 1 and not other.probes
+        assert not fake.releases and not other.releases and not fake.claude_calls + other.claude_calls
+    finally:
+        os.environ.pop("AI_SESSION") if previous is None else os.environ.update(AI_SESSION=previous)
+    fake.alive.clear()
 
     # a failed or malformed PR lookup is unknown: nothing starts; a merged PR is picked up once it works
-    for bad in [(1, "HTTP 502"), (0, "oops"), (0, "{}"), (0, "[1]"), (0, '[{"title": "#1"}]')]:
+    for bad in [(1, "HTTP 502"), (0, "oops"), (0, "{}"), (0, "[1]"), (0, '[{"title": "#1"}]'),
+                (0, '[{"number": 11, "state": null, "headRefOid": null, "title": "#1", "body": ""}]'),
+                (0, '[{"number": 11, "state": "DRAFT", "headRefOid": "a", "title": "#1", "body": ""}]')]:
         fake = Fake(DONE_1, [merge])
         merge(fake, 1)
         fake.pr_list = [bad]

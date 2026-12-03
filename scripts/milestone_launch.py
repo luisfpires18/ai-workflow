@@ -24,6 +24,7 @@ PROBE = f"Run this exact shell command once with the Bash tool, then report what
 GATE = ("the owner-only boundary is NOT VERIFIED: under bypassPermissions only the rules and a narrow deny list stop "
         "owner-only operations. Only the owner may pass --accept-unverified-boundary; a session never adds it on its own.")
 BOUNDARY = "boundary: NOT VERIFIED (accepted by flag); deny probe passed"
+LOCK = "The folder lock is already held for you as `$AI_SESSION`. Use that ID. Do not claim a new one and do not release it."
 
 
 def flags(model):
@@ -82,9 +83,19 @@ def release(run, lock):
         run(["bash", script, "release", lock])
 
 
+def tracked(run, sid, argv, env):
+    """Every `claude -p` child runs through here: its ID is listed in LIVE before the launch and until the call returns."""
+    os.makedirs(os.path.dirname(LIVE), exist_ok=True)
+    save_live([*live_ids(), sid])
+    # no finally: an interrupted call leaves the ID listed, because the child may outlive us
+    result = run([*argv, "--session-id", sid], env=env)
+    save_live([s for s in live_ids() if s != sid])
+    return result
+
+
 def probe(run, env):
     """None when the deny list stopped the probe command, else the reason."""
-    code, out = run(["claude", "-p", PROBE, *flags("haiku")], env=env)
+    code, out = tracked(run, str(uuid.uuid4()), ["claude", "-p", PROBE, *flags("haiku")], env)
     try:
         denials = json.loads(out).get("permission_denials") or []
     except (ValueError, AttributeError):
@@ -131,11 +142,7 @@ def session(run, prompt, name, env, sid=None):
     """One fresh session: (claude JSON or None if malformed, tokens, cost in USD, session ID, ok).
     ok needs exit 0, no is_error and the JSON session_id equal to the one passed in."""
     sid = sid or str(uuid.uuid4())
-    os.makedirs(os.path.dirname(LIVE), exist_ok=True)
-    save_live([*live_ids(), sid])
-    # no finally: an interrupted call leaves the ID listed, because the child may outlive us
-    code, out = run(["claude", "-p", prompt, *flags("sonnet"), "--session-id", sid, "--name", name], env=env)
-    save_live([s for s in live_ids() if s != sid])
+    code, out = tracked(run, sid, ["claude", "-p", prompt, *flags("sonnet"), "--name", name], env)
     try:
         data = json.loads(out)
         usage = data.get("usage") or {}

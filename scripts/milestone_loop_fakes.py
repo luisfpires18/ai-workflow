@@ -126,11 +126,12 @@ class Fake:
             assert env["AI_ROLE"] == "task" and env["AI_SESSION"] and env["MILESTONE_RUN"] == "M1: Login"
             self.envs.append(env)
             if c[4] == "haiku":
-                assert c[3:] == ml.flags("haiku"), c
+                assert c[3:-2] == ml.flags("haiku") and c[-2] == "--session-id", c
+                self.probe_cmd = c
                 self.probes += 1
                 return self.probe(self)
             i = c.index("--session-id")
-            assert c[3:i] == ml.flags("sonnet") and c[i + 2] == "--name" and len(c) == i + 4 and not FORBIDDEN & set(c), c
+            assert c[3:i - 2] == ml.flags("sonnet") and c[i - 2] == "--name" and len(c) == i + 2 and not FORBIDDEN & set(c), c
             self.claude_calls.append(c)
             if "close-out" in c[2]:
                 self.closeouts += 1
