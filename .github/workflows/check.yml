@@ -44,6 +44,8 @@ jobs:
           python3 scripts/build_skill_packs.py --test
       - name: Machine sync self-checks
         run: python3 scripts/sync_machine.py --test
+      - name: agent profiles
+        run: python3 scripts/agent_profiles_test.py
       - name: Issue form and workflows are valid YAML
         run: python3 -c "import sys,yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" templates/github/ISSUE_TEMPLATE/*.yml .github/workflows/*.yml
       - name: adopt.sh copies no shared template (templates/README.md)
