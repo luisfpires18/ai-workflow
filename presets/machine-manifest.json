@@ -82,6 +82,10 @@
     "codex": {"github-projects": {"url": "https://api.githubcopilot.com/mcp/x/projects", "bearer_token_env_var": "WOO_GITHUB_MCP_PAT"}}
   },
   "codex_settings": {"managed_top_level": [], "managed_tables": ["mcp_servers.github-projects"]},
+  "claude_settings": {
+    "managed_top_level": {"autoCompactWindow": 120000},
+    "claude_md_rule": {"id": "session-hierarchy", "text": "Session hierarchy, compaction and handoff rules live in `WORKFLOW.md` (section 'Session hierarchy') in the ai-workflow clone. Native auto-compaction is managed by `autoCompactWindow` in settings."}
+  },
   "machine_local": ["env.BLENDER_BIN", "env.GODOT_PATH", "permissions", "model*", "service_tier", "theme", "notify",
     "desktop", "windows", "projects.*", "marketplaces.openai-*", "plugins.*@openai-*", "mcp_servers.node_repl", "mcp_servers.*.env"],
   "domain_capabilities": {

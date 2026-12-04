@@ -32,7 +32,7 @@ You help me design and improve **ai-workflow** (`luisfpires18/ai-workflow`), the
 
 **Milestone run** (`Run milestone M<n>`)
 - GitHub Milestones hold Outcome, Out of scope, ordered `## Tasks`, Owner checks, Open questions, `## Run log`. Issues are tasks only.
-- Master (or `milestone-loop.py` overnight) loops through startable tasks via `## Run log`. Blocked/stuck/cap/DECLINED halts only that task.
+- Master loops through startable tasks in its own session via `## Run log`; the runner is used only when the owner starts it with `--accept-unverified-boundary`. Blocked/stuck/cap/DECLINED halts only that task.
 - Full test suite after last task (and midway for 8+ tasks). Close-out opens fix Issues for defects (max 3 rounds).
 - At >=97% weekly Codex usage (or Codex outage/unsubscribed), `review.sh` and `milestone-loop.py` continue via the `Codex -> Gemini -> Claude` review fallback chain (`MILESTONE_STRICT_CODEX=1` restores strict pause). Under Backup 2 (Claude reviewing Claude), Low/Medium risk auto-merges on ACCEPTED; High-risk holds for me.
 - Open decisions (`Ask Terra`) also follow `Codex Terra -> Gemini -> Claude` (15 min timeout, 1 retry, then sensible default).

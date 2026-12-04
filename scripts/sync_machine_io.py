@@ -102,7 +102,9 @@ def read_state(home: Path, manifest: dict, clone: Path = CLONE) -> dict:
     return {
         "home": home,
         "clone": clone,
-        "settings": {k: settings.get(k) or {} for k in ("hooks", "enabledPlugins")},  # never env or other values
+        "settings": {k: settings.get(k) or {} for k in ("hooks", "enabledPlugins")}
+                    | {k: settings.get(k) for k in manifest.get("claude_settings", {}).get("managed_top_level", {})},  # never env or other values
+        "claude_md": md.read_bytes().decode("utf-8") if (md := claude / "CLAUDE.md").is_file() else "",
         "marketplaces": tools_loading._load_json(claude / "plugins" / "known_marketplaces.json"),
         "installed": set(inv["plugins_on"]) | set(inv["plugins_off"]),
         "excluded_plugins": excluded_plugins(home, manifest),

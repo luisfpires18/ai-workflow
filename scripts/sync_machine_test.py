@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_skill_packs as bsp  # noqa: E402
 import sync_machine  # noqa: E402
 import sync_machine_check as chk  # noqa: E402
+import sync_machine_claude as cl  # noqa: E402
 import sync_machine_io as io  # noqa: E402
 
 M = io.load_manifest()
@@ -49,7 +50,8 @@ def make_clean(root: Path) -> tuple[Path, Path]:
         block["hooks"].append({"type": "command", "command": io.hook_command(h["script"], clone), "timeout": h["timeout"]})
     p = M["plugins"]
     enabled = {x: True for x in p["core_on"]} | {x: False for x in p["domain_off"]}
-    _w(home / ".claude" / "settings.json", {"hooks": hooks, "enabledPlugins": enabled})
+    _w(home / ".claude" / "settings.json", {"hooks": hooks, "enabledPlugins": enabled, **M["claude_settings"]["managed_top_level"]})
+    _w(home / ".claude" / "CLAUDE.md", cl.merge_claude_md("", M))
     _w(home / ".claude" / "plugins" / "installed_plugins.json",
        {"version": 2, "plugins": {x: [{"scope": "user"}] for x in enabled}})
     _w(home / ".claude" / "plugins" / "known_marketplaces.json",

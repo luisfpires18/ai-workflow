@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 import sync_machine_check as chk
+import sync_machine_claude as cl
 import sync_machine_io as io
 import sync_machine_journal as jn
 
@@ -108,6 +109,7 @@ def step_merge(c: jn.Ctx) -> None:
     s = _load(path)
     before = json.dumps(s, sort_keys=True)
     merge_settings(s, c.m, c.clone, c.prune, io.excluded_plugins(c.home, c.m))
+    cl.merge_claude_settings(s, c.m)
     if json.dumps(s, sort_keys=True) != before:
         c.write(path, json.dumps(s, indent=2) + "\n")
 
@@ -149,6 +151,14 @@ def step_codex(c: jn.Ctx) -> None:
         c.write(path, new)
 
 
+def step_claude_md(c: jn.Ctx) -> None:
+    path = c.home / ".claude" / "CLAUDE.md"
+    cur = path.read_bytes().decode("utf-8") if path.is_file() else ""
+    new = cl.merge_claude_md(cur, c.m)
+    if new != cur:
+        c.write(path, new)
+
+
 def step_state(c: jn.Ctx) -> None:
     if c.j and c.probe:
         settings = _load(c.home / ".claude" / "settings.json")
@@ -164,7 +174,7 @@ def step_state(c: jn.Ctx) -> None:
 
 
 STEPS = [(2, reconcile_skills), (2, reconcile_agents), (3, step_marketplaces), (4, step_plugins),
-         (6, step_merge), (7, step_codex), (8, step_state)]
+         (6, step_merge), (6, step_claude_md), (7, step_codex), (8, step_state)]
 
 
 def _run(c: jn.Ctx) -> int:

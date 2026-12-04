@@ -138,9 +138,9 @@ def decide(data, env):
     elif n < stop:
         return 0, "", ""
     else:
-        msg = (f"Context is {k}k ({pct}%). Continue fresh: finish the current step, commit, write Done / Left / Next "
-               "to .ai/HANDOFF.md (master: Milestone Run log), then start a fresh session with that brief "
-               "(start_session, context fresh, initiation user_asked) and stop here. No session tool: run /compact.")
+        msg = (f"Context is {k}k ({pct}%). Native auto-compaction will run; finish the current step, commit, and write a "
+               "handoff in the six-field format from WORKFLOW.md:133 (Done / Left / Next / Open findings / Issue-PR / "
+               "Checkpoint = branch, commit SHA, pushed or local, gate result) to .ai/HANDOFF.md (master: Milestone Run log).")
     return 0, json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": msg}}), ""
 
 
@@ -159,5 +159,6 @@ def main():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--test"]:
         from context_hook_test import self_test
-        sys.exit(self_test())
+        from context_hook_compact_test import compact_test
+        sys.exit(self_test() or compact_test())
     sys.exit(main())
