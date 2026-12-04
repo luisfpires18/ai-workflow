@@ -19,6 +19,15 @@ Finish #107 only, then stop.
 - Owner instruction 2 (2026-12-04, chat): run the mandatory final read-only Opus review; if NEED CHANGES/DECLINED, park #107 (keep PR and evidence) and proceed to #124, then #123; return to #107 after the revised orchestration architecture exists. No cap increase, no child Issues, no routine owner decision.
 - Final Claude review (opus) = NEED CHANGES (PR #125 issuecomment-7410740328). #107 PARKED (issuecomment-7410740762). PR #125 stays draft.
 
+- Owner instruction 3 (2026-12-04, chat, verbatim):
+  > Proceed with #124 followed by #123. Keep #107 parked and preserve PR #125.
+  > Prioritize native Claude features over custom orchestration. Use automatic compaction as the default recovery mechanism, fresh native subagents for execution, and automatic successors only as an emergency fallback.
+  > PR #126 must remain functional until its replacement is verified.
+  > Read the latest GitHub Issue descriptions before implementation. Synchronize the resulting configuration and workflow instructions/memory on both PCs through the existing machine-sync mechanism.
+  > Keep the implementation simple. Do not expand the scope unnecessarily.
+  > No routine owner confirmations, manual continuation prompts, paid credits or Fable usage. Preserve review requirements and existing safeguards.
+  > Complete #124 and #123, then stop and report. Do not resume #107 yet.
+
 ## Left
 1. #124 (full normal workflow to merge and close).
 2. Then #123.
