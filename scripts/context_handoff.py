@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Strict handoff tool allowlist used by scripts/context-hook.py at the hard context cap."""
-import os, re, shlex
+import glob, os, re, shlex, subprocess
 
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/@-]+$")
 PUSH_ARG = re.compile(r"^[A-Za-z0-9._/-]+(?::[A-Za-z0-9._/-]+)?$")
 MILESTONE_ENDPOINT = re.compile(r"^repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/milestones/\d+$")
 SESSION_SCRIPTS = {".ai/tmp/session.sh", "scripts/session.sh"}
 IDENT = re.compile(r"^[A-Za-z0-9._/-]+$")
+GATE_CMDS = {"python .ai/tmp/gate.py", "python3 .ai/tmp/gate.py"}
 
 
 def _gh_milestone_patch_ok(rest):
@@ -49,7 +50,7 @@ def _gh_pr_issue_ok(sub, rest):
     return True
 
 
-def _git_handoff_ok(args):
+def _git_handoff_ok(args, allow_push=False):
     """Strict per-subcommand flag and argument allowlist for git handoff commands."""
     i = 1
     while i < len(args) and args[i] == "-C":
@@ -78,7 +79,7 @@ def _git_handoff_ok(args):
             else:
                 return False
         return has_msg
-    if sub == "push":
+    if sub == "push" and allow_push:
         pos = []
         for a in rest:
             if a.startswith("-"):
@@ -197,11 +198,70 @@ def _handoff_file_ok(path, cwd=""):
     return target in allowed
 
 
+def _git(cwd, *args):
+    """Stripped stdout of a git command in cwd, or None on any failure."""
+    try:
+        r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
+def gate_passed(root):
+    """True only if the newest gate attempt is a PASS for HEAD, newer than the last hard-cap gate start."""
+    tmp = os.path.join(root, ".ai", "tmp")
+    sha = _git(root, "rev-parse", "--short=12", "HEAD")
+    entries = sorted(glob.glob(os.path.join(tmp, "gate-history", "*.log")))
+    if not sha or not entries or not os.path.basename(entries[-1]).endswith(f"-{sha}-PASS.log"):
+        return False
+    marker = os.path.join(tmp, "gate-pending")
+    if os.path.exists(marker) and os.path.getmtime(marker) >= os.path.getmtime(entries[-1]):
+        return False
+    try:
+        with open(os.path.join(tmp, "gate.log"), encoding="utf-8") as f:
+            return f.read().rstrip().endswith("GATE: PASS")
+    except OSError:
+        return False
+
+
+def push_ok(args, cwd):
+    """Standalone `git push [-u] [-q] origin <current branch>` after a passed gate for HEAD."""
+    root = _repo_root(cwd) if cwd else None
+    if not root or args[:2] != ["git", "push"] or not _git_handoff_ok(args, allow_push=True):
+        return False
+    pos = [a for a in args[2:] if not a.startswith("-")]
+    return pos[0] == "origin" and pos[1] == _git(root, "rev-parse", "--abbrev-ref", "HEAD") and gate_passed(root)
+
+
+def _bash_ok(command, cwd):
+    """Gate and push must each be the whole command; everything else uses the segment allowlist."""
+    if not isinstance(command, str):
+        return False
+    cmd = command.strip()
+    if cmd in GATE_CMDS:
+        root = _repo_root(cwd) if cwd else None
+        if not root:
+            return False
+        os.makedirs(os.path.join(root, ".ai", "tmp"), exist_ok=True)
+        with open(os.path.join(root, ".ai", "tmp", "gate-pending"), "w", encoding="utf-8"):
+            pass  # attempt marker: a gate run that crashes before logging leaves the old PASS stale
+        return True
+    segs = _split_handoff_segments(cmd)
+    if segs and len(segs) == 1:
+        try:
+            args = shlex.split(segs[0])
+        except ValueError:
+            return False
+        if args[:2] == ["git", "push"]:
+            return push_ok(args, cwd)
+    return handoff_bash_ok(cmd)  # denies every push, chained or via git -C
+
+
 def allows_handoff(tool, inp, cwd=""):
     if not isinstance(inp, dict):
         return False
     if tool == "Bash":
-        return handoff_bash_ok(inp.get("command", ""))
+        return _bash_ok(inp.get("command", ""), cwd)
     if tool in ("Write", "Edit", "MultiEdit"):
         return _handoff_file_ok(inp.get("file_path", ""), cwd)
     return False
