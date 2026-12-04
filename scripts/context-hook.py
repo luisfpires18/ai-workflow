@@ -124,8 +124,10 @@ def decide(data, env):
         else:
             err = (f"Context is {k}k ({pct}%), past the {round(hard / 1000)}k cap. Only handoff actions "
                    "(git commit, python .ai/tmp/gate.py alone, git push origin <branch> alone after a gate PASS, gh comment, "
-                   "milestone Run log PATCH, .ai/HANDOFF.md, .ai/STATE.md) are allowed now: write handoff "
-                   "(Done / Left / Next / Open findings / Issue-PR / Checkpoint), then run /compact or start a fresh session.")
+                   "milestone Run log PATCH, .ai/HANDOFF.md, .ai/STATE.md, start_session and the ToolSearch "
+                   "select:mcp__ccd_session__start_session that loads it) are allowed now: write handoff "
+                   "(Done / Left / Next / Open findings / Issue-PR / Checkpoint) to .ai/HANDOFF.md, then start your "
+                   "successor with start_session (context fresh, brief points to .ai/HANDOFF.md) and stop here.")
         return 2, "", err
 
     if n < warn:

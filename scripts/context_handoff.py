@@ -231,6 +231,9 @@ def _bash_ok(command, cwd):
     return handoff_bash_ok(cmd)  # denies every push, chained or via git -C
 
 
+START_SESSION = "mcp__ccd_session__start_session"
+
+
 def allows_handoff(tool, inp, cwd=""):
     if not isinstance(inp, dict):
         return False
@@ -238,4 +241,8 @@ def allows_handoff(tool, inp, cwd=""):
         return _bash_ok(inp.get("command", ""), cwd)
     if tool in ("Write", "Edit", "MultiEdit"):
         return _handoff_file_ok(inp.get("file_path", ""), cwd)
+    if tool == START_SESSION:  # the successor is how a capped session hands off
+        return True
+    if tool == "ToolSearch":  # only loading the start_session schema, which may be deferred
+        return inp.get("query", "") == "select:" + START_SESSION
     return False

@@ -41,6 +41,12 @@ def self_test():
         assert F in run(s2)[1] and run(s2)[0] == 0
         assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"}, cwd=d)[0] == 2
         assert run(b2, tool="Write", inp={"file_path": ".ai/HANDOFF.md"}, cwd=d)[0] == 0
+        # past the cap a session can still start its successor (and load that tool's schema), nothing else
+        assert run(b2, tool="mcp__ccd_session__start_session", inp={"title": "t", "prompt": "p"})[0] == 0
+        assert run(b2, tool="ToolSearch", inp={"query": "select:mcp__ccd_session__start_session"})[0] == 0
+        assert run(b2, tool="ToolSearch", inp={"query": "select:Read"})[0] == 2
+        assert run(b2, tool="SendMessage", inp={"to": "x", "message": "m"})[0] == 2
+        assert "start_session" in run(b2, tool="Read", inp={"file_path": "a"})[2]
         assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "STATE.md")}, cwd=d)[0] == 0
         assert run(b2, tool="Edit", inp={"file_path": os.path.join(d, ".ai", "STATE.md")}, cwd=sub)[0] == 0  # root allowed from subdir
         assert run(b2, tool="Edit", inp={"file_path": os.path.join(sub, ".ai", "STATE.md")}, cwd=sub)[0] == 2  # nested rejected from subdir
