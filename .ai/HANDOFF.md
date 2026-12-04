@@ -1,56 +1,40 @@
-# Handoff: #113 [AIW-087] machine sync (PR #115)
+# Handoff: #107 [AIW-081] watchdog (2026-12-04)
 
-Branch `aiw-087-machine-sync`, draft PR #115. Plan Codex ACCEPTED (round 7 of 12). Tier Standard, risk Medium. Owner directions (2026-12-03): 4fab133 changes approved in principle; no gate override, no hash approval; keep #115 free of protected-path edits; VICTUS untouched until ACCEPTED.
+## Owner instruction (verbatim, chat, 2026-12-04)
+Choose option B. Simplify #107 and finish it.
+Update the Issue and PR #125 to remove deterministic subagent-level outcome attribution and automatic model-selection enforcement from the watchdog's scope. Preserve the existing WORKFLOW.md Opus escalation rule, managed by the Claude orchestrator.
+The watchdog should focus on repeated failures, meaningful progress, bounded retries, verified process ownership, safe timeouts and stuck-task handling.
+Resolve all remaining round-10 findings under the simplified scope. Use UNKNOWN for unverified outcomes, with bounded investigation and truthful blocker reporting. Never count legitimate provider waits as failures.
+Use a fresh Opus planning subagent to consolidate the plan before spending the remaining two Codex review rounds. I authorize continuation past the current same-finding stop, but not an increase to the review cap.
+Continue autonomously through plan acceptance, implementation, testing, gate, code review, merge and Issue closure.
+No routine owner questions, paid credits or Fable usage. Preserve all existing safeguards.
+Finish #107 only, then stop.
 
 ## Done
-- Commits 6787c24, dacfdf7, ef2cf90, 13b546b pushed earlier. LP-UFOROG real apply ran before code review (plan-sanctioned; backup `~/.claude/ai-workflow-backups/20261203T092834Z`).
-- Gate failed on `.ai/checks.sh` and `.github/workflows/check.yml` (protected). Reverted both to `origin/master` on this branch (new commit). The registration is kept in a patch: `C:\Users\luisf\AppData\Local\Temp\claude\s\554563917442\scratchpad\register.patch` (adds `"sync_machine.py --test"` to checks.sh and a "Machine sync self-checks" step to check.yml). Plan: after #115 merges, push it as its own workflow-only PR under WORKFLOW.md "Docs/workflow/settings-only pushes", run the self-tests explicitly, no gate override.
-- `scripts/gate.py`: every attempt now kept in `.ai/tmp/gate-history/<UTC>-<sha>-<PASS|FAIL>.log`; self-test added; `gate.py --test` passes. Copy to `.ai/tmp/gate.py` (gitignored).
-- `WORKFLOW.md`: gate-history note, protected-path rule, live-machine rule (Codex ACCEPTED on exact head before touching real `~/.claude`, `~/.codex` or another PC; temp fixtures and dry runs first).
-- #106: context-hook handoff deadlock recorded (gate command missing from `context_handoff.py` allowlist) plus acceptance addition. No new issue.
+- PR #126 merged (hard-cap start_session allowance).
+- #107 body updated to option B scope; owner instruction posted (issuecomment-7410326401).
+- Plan consolidated by fresh Opus subagent; rounds 11 and 12 run. Both NEED CHANGES. Plan cap 12 of 12 reached.
+- Blocker posted on #107 and PR #125.
+
+- Owner instruction 2 (2026-12-04, chat): run the mandatory final read-only Opus review; if NEED CHANGES/DECLINED, park #107 (keep PR and evidence) and proceed to #124, then #123; return to #107 after the revised orchestration architecture exists. No cap increase, no child Issues, no routine owner decision.
+- Final Claude review (opus) = NEED CHANGES (PR #125 issuecomment-7410740328). #107 PARKED (issuecomment-7410740762). PR #125 stays draft.
+
+- Owner instruction 3 (2026-12-04, chat, verbatim):
+  > Proceed with #124 followed by #123. Keep #107 parked and preserve PR #125.
+  > Prioritize native Claude features over custom orchestration. Use automatic compaction as the default recovery mechanism, fresh native subagents for execution, and automatic successors only as an emergency fallback.
+  > PR #126 must remain functional until its replacement is verified.
+  > Read the latest GitHub Issue descriptions before implementation. Synchronize the resulting configuration and workflow instructions/memory on both PCs through the existing machine-sync mechanism.
+  > Keep the implementation simple. Do not expand the scope unnecessarily.
+  > No routine owner confirmations, manual continuation prompts, paid credits or Fable usage. Preserve review requirements and existing safeguards.
+  > Complete #124 and #123, then stop and report. Do not resume #107 yet.
 
 ## Left
-1. Run `python .ai/tmp/gate.py` (slow: takes over 2 min, run in background) on the committed tree. Push only on PASS.
-2. Missing skills (26 pack skills + `tech-debt-audit`): OWNER APPROVED pin-upstream (2026-12-03). Do not vendor third-party skills by default. Registration patch is durable at https://github.com/luisfpires18/ai-workflow/pull/115#issuecomment-7376012257.
-   - Audit each skill: provenance, licence, relevance, duplication (the four packs; 26 listed by `build_skill_packs.PACKS` minus `skills/`). Known leads: `pixijs` = `pixijs/pixijs-skills` (MIT, official marketplace `/plugin marketplace add pixijs/pixijs-skills`); godot-* maybe `thedivergentai/gd-agentic-skills` (unconfirmed); `game-feel-audit` maybe `mike007jd/game-superpowers`; `playwright-cli` (also in `~/.agents/skills`); others no source found.
-   - Reuse official marketplace install where one exists. For standalone third-party skills the manifest declares canonical repo, immutable commit SHA, skill path and verified licence. Never download from an unverified source; never run upstream install scripts. Preserve personal skills and local config.
-   - Unresolved sources: report UNVERIFIED. Do not downgrade required skills to optional or claim full machine parity.
-   - Coordinate the mandatory skill baseline with #114 (comment only), do not implement #114. No new issue; it belongs to #113.
-   - Amend the #113 plan (PR body) for the source-reconciliation behaviour and get Codex plan ACCEPTED (round 8+) BEFORE implementing. Then implement, tests, gate, code review.
-3. Update PR #115 body: tick proven boxes, Checks table with real results, `Tested commit`, Done / Not done, Known limits (skills).
-4. Re-verify LP-UFOROG against the final head: `python scripts/sync_machine.py check`, `apply` dry run, `check --hooks`. Live `apply --yes` only after ACCEPTED.
-5. Codex code review: `AI_SESSION=<id> bash .ai/tmp/review.sh 115 113 medium`. Fix in-scope findings, re-review until ACCEPTED.
-6. After code ACCEPTED: re-check and reconcile LP-UFOROG against the final head; verify VICTUS when available. Then: update `.ai/STATE.md`, mark PR ready, merge, close #113, M3 Run log line, lp-config follow-up issue (check existing issues first), then the workflow-only registration PR.
+1. #124 (full normal workflow to merge and close).
+2. Then #123.
+3. Later: resume #107 against the final review's 5 required changes, once the revised orchestration architecture is in place.
 
 ## Next
-- Remaining LP-UFOROG drift is intentional: 4 `retired-plugin`, 3 `unsupported` `anthropic-plugin-directory` items.
-- shellcheck not installed locally; CI runs it.
-- VICTUS UNVERIFIED; owner steps in the PR body "Deferred".
+Fresh session: start #124 from master on its own branch. Rules: no Fable (opus for Fable roles), no paid credits, no routine owner questions, never change real ~/.claude before Codex ACCEPTED on the exact head, record blocked checks UNVERIFIED, at the context cap write HANDOFF and start a successor.
 
-## Open findings
-- None from review yet (code review not run).
-
-## Session 2026-12-03 (aiw087-s3)
-- Gate PASS on b5c0deb; pushed.
-- Skill audit done: 26 of 27 pinned/marketplace verified (byte-identical blobs via gh api); table in PR #115 body section "Skill sources (revision 8)". awesome-design-md UNVERIFIED. pixijs -> official marketplace pixijs/pixijs-skills.
-- #114 comment posted: https://github.com/luisfpires18/ai-workflow/issues/114#issuecomment-7376195205
-- Codex review ran (review.sh has no plan mode once a diff exists, so it ran code phase round 1): NEED CHANGES. (1) step_marketplaces() cannot repair a wrong-source marketplace; fix plus test that check is clean after. (2) self-tests not registered in checks.sh/CI: conflicts with owner decision (protected paths go in separate workflow-only PR); answer in PR with that decision, report real check results (gate, tools_loading --audit, shell checks). Codex did not explicitly ACCEPT or reject revision 8.
-
-## Left (next session)
-1. Get Codex to explicitly ACCEPT plan revision 8. Before implementing, ask the owner, or the session that started this one, whether an ACCEPTED on the code phase that covers the amendment counts.
-2. Fix review finding 1. Reply to finding 2 with the owner decision. Implement revision 8 (scripts/sync_machine_sources.py and tests (a)-(i), manifest skill_sources, pixijs marketplace). Then gate, push, review.
-3. Then steps 3-6 above unchanged.
-
-## Session 2026-12-03 (aiw087-s4, orchestrator)
-### Done
-- fa6548f verified: `python scripts/sync_machine.py --test` 25/25 ok (sync 8, mcp 6, safety 7 incl. t19_wrong_source, crash 4).
-- Plan phase finished. Plan-only Codex rounds 9-12 (`codex exec -m gpt-6.1-terra -c model_reasoning_effort="medium" -s read-only`, input `.ai/tmp/planreview/`: PR body plus plan-phase comments, no diff; prompt `.ai/tmp/planreview/prompt.txt`). Each NEED CHANGES answered in PR body (revisions 9-12). Cap reached; REVIEW.md "At the cap" final Claude review (opus; fable 429) ACCEPTED revision 12: https://github.com/luisfpires18/ai-workflow/pull/115#issuecomment-7377055620
-- Revision 12 key points: PixiJS pinned `pixijs/pixijs-skills` `83760c6f53462ca9cecd68055041f5a8c94758ce` `skills/pixijs` (no marketplace switch, no renamed/domain_off change); UPSTREAM-NOTICES/ + UPSTREAM.json per fetched skill; failure cleanup in `<run>/fetch/<name>/`; `local-skill-copy` note; parity rule covers pack and universal (`tech-debt-audit`); file/line budget table.
-### Left
-1. Implement revision 12 exactly as in the PR body section "Skill sources": `scripts/sync_machine_sources.py`, `scripts/sync_machine_sources_test.py` (fixtures a, b, b2, b3, c, d, e, f, f2, g, h, i), apply/check/io/sync_machine.py edits within budgets, manifest `skill_sources` (26) + `unverified_skills` (awesome-design-md). Use amendment labels (`unverified-skill-source`, not `unavailable-skill-source`; tech-debt-audit `missing-skill`, not `unsupported`); update older fixtures that assert the old labels.
-2. Tests, then gate in background, push on PASS only, no override, no protected paths.
-3. PR body: Checks table real results, Tested commit, Done/Not done, Known limits; fix stale "Done"/"Review" lines (still say revision 8 / round 6 pending).
-4. Code review `AI_SESSION=<id> bash .ai/tmp/review.sh 115 113 medium` (code phase round 2; round 1 findings: 1 fixed in fa6548f, 2 answered with owner decision in comment 7376836842). Loop to ACCEPTED.
-5. Then merge steps, live LP-UFOROG reconcile, workflow-only registration PR (patch in comment 7376012257), VICTUS UNVERIFIED if unavailable.
-### Open findings
-- None open in plan phase. Code phase round 1 items addressed; re-review pending.
+## Checkpoint
+Branch `aiw-081-watchdog`; plan = PR #125 body (round 12 version). Review logs: .ai/tmp/rev125-plan11.log, rev125-plan12.log.
