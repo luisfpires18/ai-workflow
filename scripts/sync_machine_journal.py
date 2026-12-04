@@ -30,7 +30,7 @@ def snap_files(home: Path) -> list[Path]:
     c = home / ".claude"
     return [c / "settings.json", c / io.STATE_NAME, home / ".codex" / "config.toml",
             c / "plugins" / "known_marketplaces.json", c / "plugins" / "installed_plugins.json",
-            c / "skill-packs" / ".claude-plugin" / "marketplace.json"]
+            c / "skill-packs" / ".claude-plugin" / "marketplace.json", c / "CLAUDE.md"]
 
 
 def atomic_write(path: Path, text: str) -> None:
@@ -164,6 +164,8 @@ def restore(home: Path, ts: str, runner) -> int:
         if rel in absent:
             if rm(f):
                 io.emit(f"deleted {rel} (absent before apply)")
+        elif not (run / "files" / rel).is_file():  # older snapshot that never tracked this file
+            io.emit(f"not tracked by snapshot {ts}: {rel} left as is")
         else:
             f.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(run / "files" / rel, f)

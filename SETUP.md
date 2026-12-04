@@ -112,7 +112,7 @@ Off in all presets: `gamedev`, `ebitengine`, `other-engines`, `web-engines`, `pl
 | External helpers | `scripts/investigate-gemini.sh`, `scripts/delegate-codex.sh` | Pre-plan read-only Gemini brief (`useG1Credits` false); manual >=85% Claude overflow Codex delegation (`AI_CLAUDE_OVERFLOW=1` or `.ai/tmp/claude-overflow`, fail closed at Codex week >=80% / 5h >=85% / log >2h) |
 | Jarvis voice (Windows) | `ELEVENLABS_API_KEY` user env var; `pip install openwakeword sounddevice numpy`; `claude auth login` | `python "<ai-workflow>/scripts/jarvis-hook.py" --install` (adds hooks + `shell:startup` `jarvis-listen.cmd`; backup: `settings.json.pre-jarvis`; rerun if clone moves). Copy: `scripts/jarvis.json`. Cache/logs: `%LOCALAPPDATA%\jarvis-voice` |
 
-Milestone runner status per machine. The runner stays opt-in everywhere until a hard owner-only boundary is verified; a machine becomes the default path only after the two-issue smoke test passes there.
+Milestone runner status per machine. The runner stays opt-in on every machine; the original interactive session is the default path, and the smoke-test row only records that the runner works there.
 | Machine | Claude CLI | Desktop | Date | Tested sha | Status |
 |---|---|---|---|---|---|
 | VICTUS | 2.1.296 | 18.19841.1 | 2026-12-03 | none (mocked tests only, smoke test not run) | CONDITIONAL GO, opt-in |

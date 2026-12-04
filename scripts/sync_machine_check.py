@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 import gate
+import sync_machine_claude as cl
 import sync_machine_io as io
 import sync_machine_sources as sources
 
@@ -167,7 +168,8 @@ def check_revision(state: dict) -> list[str]:
 def check(state: dict, manifest: dict) -> list[str]:
     bins = [f"missing-binary {b} ({kind})" for b, kind in manifest.get("binaries", {}).items() if not state["binaries"].get(b)]
     return (check_hooks(state, manifest) + check_marketplaces(state, manifest) + check_plugins(state, manifest)
-            + check_skills(state, manifest) + check_agents(state, manifest) + check_mcp(state, manifest) + bins + check_revision(state))
+            + check_skills(state, manifest) + check_agents(state, manifest) + check_mcp(state, manifest) + cl.check_claude(state, manifest)
+            + bins + check_revision(state))
 
 
 # --- check --hooks: replay real events through the registered commands (no model calls) ---
@@ -200,7 +202,7 @@ def hook_cases(tmp: Path) -> list[tuple]:
     ]
     read_tool = {"tool_name": "Read", "tool_input": {"file_path": "x"}}
     for n, role, code, prefix in ((50000, "task", 0, None), (120000, "task", 0, "Context is 120k (12%). Commit and push WIP"),
-                                  (120000, None, 0, None), (150000, None, 0, "Context is 150k (15%). Continue fresh")):
+                                  (120000, None, 0, None), (150000, None, 0, "Context is 150k (15%). Native auto-compaction will run")):
         for ev in (pre, "UserPromptSubmit"):
             extra = read_tool if ev == pre else {}
             cases.append((f"context {n // 1000}k {role or 'master'} {ev}", "context-hook.py", ev,
@@ -208,8 +210,8 @@ def hook_cases(tmp: Path) -> list[tuple]:
     t190 = _ctx(tmp, 190000)
     cases += [
         ("context 190k master Read", "context-hook.py", pre, {"transcript_path": t190, **read_tool}, None, 2, "stderr", "Context is 190k (19%), past the 180k cap"),
-        ("context 190k master Bash git status", "context-hook.py", pre, {"transcript_path": t190, "tool_name": "Bash", "tool_input": {"command": "git status"}}, None, 0, "stdout", "Context is 190k (19%). Continue fresh"),
-        ("context 190k master UserPromptSubmit", "context-hook.py", "UserPromptSubmit", {"transcript_path": t190}, None, 0, "stdout", "Context is 190k (19%). Continue fresh"),
+        ("context 190k master Bash git status", "context-hook.py", pre, {"transcript_path": t190, "tool_name": "Bash", "tool_input": {"command": "git status"}}, None, 0, "stdout", "Context is 190k (19%). Native auto-compaction will run"),
+        ("context 190k master UserPromptSubmit", "context-hook.py", "UserPromptSubmit", {"transcript_path": t190}, None, 0, "stdout", "Context is 190k (19%). Native auto-compaction will run"),
         ("context missing transcript", "context-hook.py", pre, {"transcript_path": _ctx(tmp, None), **read_tool}, None, 0, "", None),
     ]
     return cases

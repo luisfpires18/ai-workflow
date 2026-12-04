@@ -28,7 +28,7 @@ def self_test():
                 payload["cwd"] = cwd
             return ch.decide(payload, env)
 
-        T, F = {"AI_ROLE": "task"}, "Continue fresh"
+        T, F = {"AI_ROLE": "task"}, "Native auto-compaction will run"
         os.mkdir(os.path.join(d, ".git"))
         sub = os.path.join(d, "scripts")
         os.mkdir(sub)
@@ -38,7 +38,9 @@ def self_test():
         assert run(lo, "UserPromptSubmit", **T) == (0, "", "")
         assert "Context is 66k (33%). Commit and push WIP" in run(w2, "UserPromptSubmit", **T)[1]
         assert run(w2) == (0, "", "")
-        assert F in run(s2)[1] and run(s2)[0] == 0
+        m2 = run(s2)[1]
+        assert F in m2 and run(s2)[0] == 0 and "start_session" not in m2 and "fresh session" not in m2
+        assert all(x in m2 for x in ("Done", "Left", "Next", "Open findings", "Issue-PR", "Checkpoint"))
         assert run(b2, tool="Edit", inp={"file_path": "src/a.ts"}, cwd=d)[0] == 2
         assert run(b2, tool="Write", inp={"file_path": ".ai/HANDOFF.md"}, cwd=d)[0] == 0
         # past the cap a session can still start its successor (and load that tool's schema), nothing else
