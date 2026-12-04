@@ -83,7 +83,7 @@
   },
   "codex_settings": {"managed_top_level": [], "managed_tables": ["mcp_servers.github-projects"]},
   "claude_settings": {
-    "managed_top_level": {"autoCompactWindow": 120000},
+    "managed_top_level": {"autoCompactWindow": 100000},
     "claude_md_rule": {"id": "session-hierarchy", "text": "Session hierarchy, compaction and handoff rules live in `WORKFLOW.md` (section 'Session hierarchy') in the ai-workflow clone. Native auto-compaction is managed by `autoCompactWindow` in settings."}
   },
   "machine_local": ["env.BLENDER_BIN", "env.GODOT_PATH", "permissions", "model*", "service_tier", "theme", "notify",

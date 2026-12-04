@@ -52,7 +52,7 @@ def t_apply_check_idempotent(root: Path) -> None:
     code, out = go(home, clone, Stub(home), yes=True)
     assert code == 0 and "applied" in out, out
     after = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert after[KEY] == 120000 and {k: v for k, v in after.items() if k != KEY} == before  # unrelated values equal
+    assert after[KEY] == 100000 and {k: v for k, v in after.items() if k != KEY} == before  # unrelated values equal
     md = (home / ".claude" / "CLAUDE.md").read_bytes()
     assert md.startswith(USER.encode()) and md.count(b"aiw:begin session-hierarchy") == 1 and md.endswith(b"<!-- aiw:end -->\n")
     assert mem.read_bytes() == b"personal\r\nmemory\n" and drift(home, clone) == []
@@ -104,7 +104,7 @@ def t_drift(root: Path) -> None:
     s[KEY] = 150000
     (home / ".claude" / "settings.json").write_text(json.dumps(s), encoding="utf-8")
     assert [x.split(":")[0] for x in drift(home, clone)] == ["claude-setting autoCompactWindow"]
-    s[KEY] = 120000
+    s[KEY] = 100000
     (home / ".claude" / "settings.json").write_text(json.dumps(s), encoding="utf-8")
     p = home / ".claude" / "CLAUDE.md"
     p.write_text("keep\nPlease run /compact often\n" + p.read_text(encoding="utf-8").replace("Native", "Nope"), encoding="utf-8", newline="")

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Threshold ordering for the managed autoCompactWindow (trigger = 120000 - 29000) and the session-hierarchy doc checks."""
+"""Threshold ordering for the managed autoCompactWindow (trigger = 100000 - 29000) and the session-hierarchy doc checks."""
 import json, os, re, shutil, tempfile
 from pathlib import Path
 
 from context_hook_test import ch
 
 ROOT = Path(__file__).resolve().parent.parent
-TRIGGER = 120000 - 29000
+TRIGGER = 100000 - 29000
+OVERSHOOT = 12500  # real probe: 120000 window compacted at ~103.5k, about 12.5k past window - 29000
 
 
 def compact_test():
@@ -24,9 +25,9 @@ def compact_test():
             return ch.decide(payload, {})
 
         lim = lambda w: tuple(ch.limit(k, w, {}) for k in ("AI_CONTEXT_WARN", "AI_CONTEXT_STOP", "AI_CONTEXT_HARD"))
-        # 200k: compaction lands between stop and hard, with at least 9k to spare
+        # 200k: compaction lands past stop and, even with the observed overshoot, before hard
         assert lim(200000) == (60000, 70000, 100000)
-        assert lim(200000)[1] < TRIGGER < lim(200000)[2] and lim(200000)[2] - TRIGGER >= 9000
+        assert lim(200000)[1] < TRIGGER and TRIGGER + OVERSHOOT < lim(200000)[2]
         code, out, err = run(TRIGGER, "claude-sonnet-4-5")
         assert code == 0 and err == "" and "start_session" not in out and "Native auto-compaction will run" in out
         code, out, err = run(100000, "claude-sonnet-4-5")
@@ -34,8 +35,8 @@ def compact_test():
         # 1M: compaction fires before the first hook threshold
         assert lim(1000000) == (110000, 140000, 180000) and TRIGGER < lim(1000000)[0]
         assert run(TRIGGER, "claude-opus-5-5") == (0, "", "")
-        # the setting never reaches the hook: its window comes from the model, so 120000 stays a documented what-if
-        assert lim(120000) == (36000, 42000, 60000) and ch.window("claude-sonnet-4-5", TRIGGER, {}) == 200000
+        # the setting never reaches the hook: its window comes from the model, so 100000 stays a documented what-if
+        assert lim(100000) == (30000, 35000, 50000) and ch.window("claude-sonnet-4-5", TRIGGER, {}) == 200000
         docs_test()
         return 0
     finally:
@@ -46,7 +47,7 @@ def docs_test():
     read = lambda n: (ROOT / n).read_text(encoding="utf-8")
     wf = read("WORKFLOW.md")
     sec = wf[wf.index("## Session hierarchy"):]
-    for s in ("autoCompactWindow", "120000", "#123", "--accept-unverified-boundary", "Reuse first"):
+    for s in ("autoCompactWindow", "100000", "#123", "--accept-unverified-boundary", "Reuse first"):
         assert s in sec, s
     assert "Only the owner gives `--accept-unverified-boundary`" in wf
     for s in ("continues fresh", "/compact", "switch between the two mid-run", "stay the default until"):
