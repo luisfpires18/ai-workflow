@@ -16,8 +16,16 @@ Finish #107 only, then stop.
 - Plan consolidated by fresh Opus subagent; rounds 11 and 12 run. Both NEED CHANGES. Plan cap 12 of 12 reached.
 - Blocker posted on #107 and PR #125.
 
+- Owner instruction 2 (2026-12-04, chat): run the mandatory final read-only Opus review; if NEED CHANGES/DECLINED, park #107 (keep PR and evidence) and proceed to #124, then #123; return to #107 after the revised orchestration architecture exists. No cap increase, no child Issues, no routine owner decision.
+- Final Claude review (opus) = NEED CHANGES (PR #125 issuecomment-7410740328). #107 PARKED (issuecomment-7410740762). PR #125 stays draft.
+
 ## Left
-Owner decision: raise the plan cap, split #107 into child Issues, or park it. Nothing implemented. #123/#124 untouched.
+1. #124 (full normal workflow to merge and close).
+2. Then #123.
+3. Later: resume #107 against the final review's 5 required changes, once the revised orchestration architecture is in place.
+
+## Next
+Fresh session: start #124 from master on its own branch. Rules: no Fable (opus for Fable roles), no paid credits, no routine owner questions, never change real ~/.claude before Codex ACCEPTED on the exact head, record blocked checks UNVERIFIED, at the context cap write HANDOFF and start a successor.
 
 ## Checkpoint
 Branch `aiw-081-watchdog`; plan = PR #125 body (round 12 version). Review logs: .ai/tmp/rev125-plan11.log, rev125-plan12.log.
