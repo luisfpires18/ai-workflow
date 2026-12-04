@@ -130,6 +130,7 @@ Milestones are GitHub Milestones (never Issues); description holds Outcome, Out 
 - **Other:** mostly Small; CI self-tests.
 
 ## Evidence and handoff
+- **Handoff format:** every handoff (PR comment or fresh-session note) has **Done / Left / Next / Open findings / Issue-PR / Checkpoint** (Checkpoint = branch, commit SHA, pushed or local, gate result).
 - **Frontend apps (mandatory):** verify UI changes in a real browser via `playwright-cli` (`npx playwright cli`) and commit screenshots with the PR (if unable, explain why).
 - Before ending any session, publish a report on the active PR (else Issue): refs (Issue, PR, commit), done/not done, commands + results, known limits, owner decision needed.
 - **Role-dispatch metadata (#106/#103):** per subagent run record only `{task_id, role_agent, model, fallback, startup_tokens, cache_create, cache_read, input, output, wall_s, success, retries, handoffs}`. Never store prompts or transcript text.
