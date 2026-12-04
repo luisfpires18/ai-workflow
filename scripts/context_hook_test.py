@@ -56,7 +56,7 @@ def self_test():
         # Handoff Bash allowlist vs bypass attempts
         for ok_cmd in (
             "git status",
-            "git add -A && git commit -m 'wip [AIW-071]' && git push -u origin feat",
+            "git add -A && git commit -m 'wip [AIW-071]'",
             "git worktree list && git worktree prune",
             "gh pr comment 12 --body 'Done:\n- step 1\nLeft:\n- step 2'",
             "gh api -X PATCH repos/o/r/milestones/1 -f \"description=## Run log\n- #1 done\"",
@@ -130,7 +130,7 @@ def self_test():
         assert run(ok1, **T) == (0, "", "") and run(ok1) == (0, "", "")
         assert "Context is 120k (12%)" in run(w1, **T)[1] and run(w1) == (0, "", "")
         assert F in run(s1)[1] and run(s1)[0] == 0
-        assert run(h1, tool="Read", **T)[0] == 2 and run(h1, tool="Bash", inp={"command": "git push origin feat"}, **T)[0] == 0
+        assert run(h1, tool="Read", **T)[0] == 2 and run(h1, tool="Bash", inp={"command": "git commit -m wip"}, **T)[0] == 0
         assert run(h1, tool="Read", AI_CONTEXT_HARD="0", **T)[0] == 0
 
         # explicit overrides: pct and absolute (absolute wins)
@@ -138,6 +138,8 @@ def self_test():
         assert run(h1, AI_CONTEXT_STOP_PCT="30", AI_CONTEXT_HARD="0") == (0, "", "")
         assert run(w1, AI_CONTEXT_WARN="400000", AI_CONTEXT_WARN_PCT="1", **T) == (0, "", "")
         assert run(os.path.join(d, "missing.jsonl")) == (0, "", "")
+        from context_hook_roles_test import roles_test
+        roles_test(ch)
         print("ok")
         return 0
     finally:

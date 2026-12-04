@@ -10,27 +10,35 @@ burn cache-read quota):
 - Hard brake (PreToolUse only): blocks non-handoff tools at min(180k, 50% of window), allowing only
   the strict handoff tools and commands in context_handoff.py so handoff always succeeds without
   bypassing the cap.
-Overrides: AI_CONTEXT_WARN, AI_CONTEXT_STOP, AI_CONTEXT_HARD (0 disables hard block),
-AI_CONTEXT_WARN_PCT, AI_CONTEXT_STOP_PCT, AI_CONTEXT_HARD_PCT, AI_CONTEXT_WINDOW. Fail open.
+Subagent calls (payload has agent_id) measure the child transcript
+<dirname(transcript_path)>/<session_id>/subagents/agent-<agent_id>.jsonl (all sidechain lines) and
+default to role task; a missing or unsafe child path fails open (never the parent's size).
+Roles (AI_ROLE): task, master, mechanical, planning, implementation, complex, consolidation. Every role
+default equals today's caps (the issue's per-role targets are unproven hypotheses).
+Overrides, first wins: AI_CONTEXT_<WARN|STOP|HARD>_<ROLE>, ..._<ROLE>_PCT, AI_CONTEXT_<WARN|STOP|HARD>
+(HARD=0 disables the hard block), AI_CONTEXT_<...>_PCT, then the default. AI_CONTEXT_WINDOW. Fail open.
 Self-check: python scripts/context-hook.py --test
 """
-import json, os, sys
+import json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from context_handoff import allows_handoff
 
 KNOWN_1M = ("claude-fable", "claude-opus-5", "claude-sonnet-5")
+TASK_ROLES = {"task", "mechanical", "planning", "implementation", "complex", "consolidation"}
+SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 DEFAULTS = {"AI_CONTEXT_WARN": (110000, 30), "AI_CONTEXT_STOP": (140000, 35), "AI_CONTEXT_HARD": (180000, 50)}
 
 
-def tokens(line):
-    """(context size, model id) from one JSONL line, or None if not an assistant usage message."""
+def tokens(line, side=False):
+    """(context size, model id) from one JSONL line, or None if not an assistant usage message.
+    side=True reads a subagent transcript, where every line is a sidechain line."""
     if '"usage"' not in line:
         return None
     try:
         d = json.loads(line)
         u = d["message"]["usage"]
-        if d.get("type") != "assistant" or d.get("isSidechain"):
+        if d.get("type") != "assistant" or (d.get("isSidechain") and not side):
             return None
         n = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
     except (ValueError, KeyError, TypeError, AttributeError):
@@ -38,7 +46,7 @@ def tokens(line):
     return (n, d["message"].get("model") or "") if n else None
 
 
-def context_size(path):
+def context_size(path, side=False):
     """Reads the file backwards in chunks until the last usage line; returns (size, model) or None."""
     with open(path, "rb") as f:
         pos = f.seek(0, 2)
@@ -50,7 +58,7 @@ def context_size(path):
             buf = f.read(step) + buf
             lines = buf.split(b"\n")
             for raw in reversed(lines if pos == 0 else lines[1:]):
-                r = tokens(raw.decode("utf-8", errors="replace"))
+                r = tokens(raw.decode("utf-8", errors="replace"), side)
                 if r:
                     return r
             buf = lines[0] if pos else b""
@@ -64,8 +72,24 @@ def window(model, n, env):
     return 1000000 if "[1m]" in m or m.startswith(KNOWN_1M) or n > 200000 else 200000
 
 
-def limit(name, w, env):
-    """Explicit absolute env wins, else explicit pct env, else min(default_abs, default_pct of w)."""
+def transcript_for(data):
+    """(path, side) to measure: the child transcript for a subagent call, else the session transcript."""
+    tp, aid = data.get("transcript_path") or "", data.get("agent_id")
+    if not aid:
+        return tp, False
+    sid = data.get("session_id") or ""
+    if not tp or not SAFE_ID.match(str(aid)) or not SAFE_ID.match(sid):
+        return "", True
+    return os.path.join(os.path.dirname(tp), sid, "subagents", f"agent-{aid}.jsonl"), True
+
+
+def limit(name, w, env, role=""):
+    """Role env (abs, then pct) wins, then generic abs, generic pct, else min(default_abs, default_pct of w)."""
+    key = f"{name}_{role.upper()}" if SAFE_ID.match(role) else ""
+    if key and env.get(key):
+        return int(env[key])
+    if key and env.get(key + "_PCT"):
+        return int(env[key + "_PCT"]) * w // 100
     if env.get(name):
         return int(env[name])
     if env.get(name + "_PCT"):
@@ -77,33 +101,38 @@ def limit(name, w, env):
 def decide(data, env):
     """Returns (exit code, stdout text, stderr text)."""
     try:
-        r = context_size(data.get("transcript_path") or "")
+        path, side = transcript_for(data)
+        r = context_size(path, side) if path else None
     except OSError:
         r = None
     if not r:
         return 0, "", ""
     n, model = r
     w = window(model, n, env)
-    warn, stop, hard = limit("AI_CONTEXT_WARN", w, env), limit("AI_CONTEXT_STOP", w, env), limit("AI_CONTEXT_HARD", w, env)
+    role = env.get("AI_ROLE") or ("task" if data.get("agent_id") else "")
+    warn, stop, hard = (limit(x, w, env, role) for x in ("AI_CONTEXT_WARN", "AI_CONTEXT_STOP", "AI_CONTEXT_HARD"))
     k, pct, event = round(n / 1000), round(100 * n / w), data.get("hook_event_name", "")
-    is_task = env.get("AI_ROLE") == "task"
+    is_task = role in TASK_ROLES
 
     if hard > 0 and n >= hard and event == "PreToolUse" and not allows_handoff(data.get("tool_name", ""), data.get("tool_input"), data.get("cwd", "")):
         if is_task:
             err = (f"Context is {k}k ({pct}%), past the {round(hard / 1000)}k cap. Only handoff actions "
-                   "(git status/add/commit/push, gh pr/issue comment, .ai/HANDOFF.md, .ai/STATE.md, session.sh release) "
-                   "are allowed now: commit/push WIP, post a PR handoff (Done / Left / Next / Open findings), and return.")
+                   "(git status/add/commit, python .ai/tmp/gate.py alone, then git push origin <branch> alone if it passed, "
+                   "gh pr/issue comment, .ai/HANDOFF.md, .ai/STATE.md, session.sh release) are allowed now. Commit WIP, gate, "
+                   "push only on PASS (else keep the local commit and record its SHA), post a PR handoff "
+                   "(Done / Left / Next / Open findings / Issue-PR / Checkpoint), and return.")
         else:
             err = (f"Context is {k}k ({pct}%), past the {round(hard / 1000)}k cap. Only handoff actions "
-                   "(git commit/push, gh comment, milestone Run log PATCH, .ai/HANDOFF.md, .ai/STATE.md) "
-                   "are allowed now: write handoff, then run /compact or start a fresh session.")
+                   "(git commit, python .ai/tmp/gate.py alone, git push origin <branch> alone after a gate PASS, gh comment, "
+                   "milestone Run log PATCH, .ai/HANDOFF.md, .ai/STATE.md) are allowed now: write handoff "
+                   "(Done / Left / Next / Open findings / Issue-PR / Checkpoint), then run /compact or start a fresh session.")
         return 2, "", err
 
     if n < warn:
         return 0, "", ""
     if is_task:
         msg = (f"Context is {k}k ({pct}%). Commit and push WIP, post a PR handoff comment "
-               "(Done / Left / Next / Open findings), and return.")
+               "(Done / Left / Next / Open findings / Issue-PR / Checkpoint), and return.")
     elif n < stop:
         return 0, "", ""
     else:

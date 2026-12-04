@@ -2,11 +2,14 @@
 """Strict handoff tool allowlist used by scripts/context-hook.py at the hard context cap."""
 import os, re, shlex
 
+from context_gate import gate_passed, mark_gate_start, on_branch_passed  # noqa: F401 (gate_passed re-exported)
+
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/@-]+$")
 PUSH_ARG = re.compile(r"^[A-Za-z0-9._/-]+(?::[A-Za-z0-9._/-]+)?$")
 MILESTONE_ENDPOINT = re.compile(r"^repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/milestones/\d+$")
 SESSION_SCRIPTS = {".ai/tmp/session.sh", "scripts/session.sh"}
 IDENT = re.compile(r"^[A-Za-z0-9._/-]+$")
+GATE_CMDS = {"python .ai/tmp/gate.py", "python3 .ai/tmp/gate.py"}
 
 
 def _gh_milestone_patch_ok(rest):
@@ -49,7 +52,7 @@ def _gh_pr_issue_ok(sub, rest):
     return True
 
 
-def _git_handoff_ok(args):
+def _git_handoff_ok(args, allow_push=False):
     """Strict per-subcommand flag and argument allowlist for git handoff commands."""
     i = 1
     while i < len(args) and args[i] == "-C":
@@ -78,7 +81,7 @@ def _git_handoff_ok(args):
             else:
                 return False
         return has_msg
-    if sub == "push":
+    if sub == "push" and allow_push:
         pos = []
         for a in rest:
             if a.startswith("-"):
@@ -197,11 +200,42 @@ def _handoff_file_ok(path, cwd=""):
     return target in allowed
 
 
+def push_ok(args, cwd):
+    """Standalone `git push [-u] [-q] origin <current branch>` after a passed gate for HEAD."""
+    root = _repo_root(cwd) if cwd else None
+    if not root or args[:2] != ["git", "push"] or not _git_handoff_ok(args, allow_push=True):
+        return False
+    pos = [a for a in args[2:] if not a.startswith("-")]
+    return pos[0] == "origin" and on_branch_passed(root, pos[1])
+
+
+def _bash_ok(command, cwd):
+    """Gate and push must each be the whole command; everything else uses the segment allowlist."""
+    if not isinstance(command, str):
+        return False
+    cmd = command.strip()
+    if cmd in GATE_CMDS:
+        root = _repo_root(cwd) if cwd else None
+        if not root:
+            return False
+        mark_gate_start(root)
+        return True
+    segs = _split_handoff_segments(cmd)
+    if segs and len(segs) == 1:
+        try:
+            args = shlex.split(segs[0])
+        except ValueError:
+            return False
+        if args[:2] == ["git", "push"]:
+            return push_ok(args, cwd)
+    return handoff_bash_ok(cmd)  # denies every push, chained or via git -C
+
+
 def allows_handoff(tool, inp, cwd=""):
     if not isinstance(inp, dict):
         return False
     if tool == "Bash":
-        return handoff_bash_ok(inp.get("command", ""))
+        return _bash_ok(inp.get("command", ""), cwd)
     if tool in ("Write", "Edit", "MultiEdit"):
         return _handoff_file_ok(inp.get("file_path", ""), cwd)
     return False
